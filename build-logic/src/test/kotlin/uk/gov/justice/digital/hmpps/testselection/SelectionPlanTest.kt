@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.testselection
 
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
 class SelectionPlanTest {
@@ -97,5 +98,88 @@ class SelectionPlanTest {
     val markdown = plan(*files).toMarkdown(maxRows = 50)
 
     assertThat(markdown).contains("| doc/50.md |").doesNotContain("| doc/51.md |").contains("10 more")
+  }
+
+  @Nested
+  inner class ImportGraphs {
+    private val provider = "$base/alerts/AlertsMappingService.kt"
+    private val graph = buildImportGraph(
+      mapOf(
+        provider to "package $prefix.alerts\n\nclass AlertsMappingService",
+        "$base/casenotes/Consumer.kt" to "package $prefix.casenotes\n\nimport $prefix.alerts.AlertsMappingService",
+        "$base/agency/Consumer.kt" to "package $prefix.agency\n\nimport $prefix.alerts.AlertsMappingService",
+      ),
+      models,
+      prefix,
+    )
+
+    private fun planWithGraph(vararg files: String) = select(files.toList(), false, models, prefix, graph)
+
+    @Test
+    fun `importing suites are added to the sorted union`() {
+      val result = planWithGraph(provider, "$base/health/A.kt")
+
+      assertThat(result.suites).containsExactly("test", "testAgencyRegisters", "testAlerts", "testCasenotes")
+      assertThat(result.reason).isNull()
+    }
+
+    @Test
+    fun `the table shows the extra suites with the reason`() {
+      val plan = planWithGraph(provider)
+
+      assertThat(plan.toText()).contains("testAlerts, testAgencyRegisters (imports alerts/AlertsMappingService.kt), testCasenotes (imports alerts/AlertsMappingService.kt)")
+      assertThat(plan.toMarkdown()).contains("`testAlerts`, `testAgencyRegisters` (imports alerts/AlertsMappingService.kt), `testCasenotes` (imports alerts/AlertsMappingService.kt)")
+    }
+
+    @Test
+    fun `the reason keeps markdown in file names escaped`() {
+      val odd = "$base/alerts/a|b.kt"
+      val oddGraph = buildImportGraph(
+        mapOf(odd to "package $prefix.alerts\n\nclass `a|b`", "$base/casenotes/C.kt" to "package $prefix.casenotes\n\nimport $prefix.alerts.`a|b`"),
+        models,
+        prefix,
+      )
+
+      val markdown = select(listOf(odd), false, models, prefix, oddGraph).toMarkdown()
+
+      assertThat(markdown).contains("(imports alerts/a\\|b.kt)")
+    }
+
+    @Test
+    fun `a spec selects its importers, and test when it has none`() {
+      val specGraph = buildImportGraph(
+        mapOf("$base/casenotes/C.kt" to "package $prefix.casenotes\n\nimport $prefix.alerts.model.Alert"),
+        models,
+        prefix,
+      )
+
+      assertThat(select(listOf("openapi-specs/alerts-api-docs.json"), false, models, prefix, specGraph).suites).containsExactly("testAlerts", "testCasenotes")
+      assertThat(select(listOf("openapi-specs/agency-registers-api-docs.json"), false, models, prefix, specGraph).suites).containsExactly("test", "testAgencyRegisters")
+    }
+
+    @Test
+    fun `a spec of a model without a suite selects only its importers, and test when it has none`() {
+      val withScheduler = models + ModelConfiguration(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost")
+      val specGraph = buildImportGraph(
+        mapOf("$base/casenotes/C.kt" to "package $prefix.casenotes\n\nimport $prefix.courtscheduler.model.CourtEvent"),
+        withScheduler,
+        prefix,
+      )
+
+      val withImporters = select(listOf("openapi-specs/court-scheduler-api-docs.json"), false, withScheduler, prefix, specGraph)
+      assertThat(withImporters.suites).containsExactly("testCasenotes")
+      assertThat(withImporters.toText()).contains("testCasenotes (imports the court-scheduler model)").doesNotContain("none")
+      assertThat(withImporters.toMarkdown()).contains("| `testCasenotes` (imports the court-scheduler model) |")
+
+      assertThat(select(listOf("openapi-specs/court-scheduler-api-docs.json"), false, withScheduler, prefix, ImportGraph.EMPTY).suites).containsExactly("test")
+    }
+
+    @Test
+    fun `a graph failure runs everything and says why`() {
+      val plan = select(listOf(provider), false, models, prefix, ImportGraph.EMPTY, graphFailure = "boom")
+
+      assertThat(plan.suites).isEqualTo(allSuites)
+      assertThat(plan.reason).contains("import graph", "boom")
+    }
   }
 }

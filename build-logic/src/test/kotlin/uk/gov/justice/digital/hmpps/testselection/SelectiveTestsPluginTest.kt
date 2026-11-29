@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
@@ -17,6 +18,7 @@ class SelectiveTestsPluginTest {
   private lateinit var task: SelectTestsTask
 
   private val base = "src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration"
+  private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
   private val allMatrix = """{"tests":["test","testAgencyRegisters"]}"""
 
   @BeforeEach
@@ -141,5 +143,79 @@ class SelectiveTestsPluginTest {
 
     assertThat(out.toString()).contains("Would run 1 of 2", "testAgencyRegisters", "README.md")
       .doesNotContain("|", "`")
+  }
+
+  private fun write(path: String, content: String) = File(dir, path).apply { parentFile.mkdirs() }.writeText(content)
+
+  private fun capture(block: () -> Unit): String {
+    val out = ByteArrayOutputStream()
+    val original = System.out
+    System.setOut(PrintStream(out))
+    try {
+      block()
+    } finally {
+      System.setOut(original)
+    }
+    return out.toString()
+  }
+
+  @Nested
+  inner class ImportGraph {
+    private val summary get() = File(dir, "summary.md")
+
+    private fun shadow(vararg changed: String) {
+      task.mode.set(SelectionMode.SHADOW)
+      task.changedFiles.set(changedFiles(*changed))
+      task.summaryFile.set("summary.md")
+    }
+
+    private fun writeProviderAndConsumer() {
+      write("$base/agency/Provider.kt", "package $prefix.agency\n\nclass Provider")
+      write("src/test/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/other/Consumer.kt", "package $prefix.other\n\nimport $prefix.agency.Provider")
+    }
+
+    @Test
+    fun `shadow reads main and test sources from the project directory`() {
+      writeProviderAndConsumer()
+      shadow("$base/agency/Provider.kt")
+
+      assertThat(run()).isEqualTo(allMatrix)
+      assertThat(summary.readText()).contains("2 of 2", "`test` (imports agency/Provider.kt)")
+    }
+
+    @Test
+    fun `missing source directories give an empty graph`() {
+      shadow("$base/agency/Provider.kt")
+
+      run()
+
+      assertThat(summary.readText()).contains("1 of 2").doesNotContain("imports")
+    }
+
+    @Test
+    fun `a graph that cannot be built runs everything`() {
+      task.sourcesReader = { error("unreadable") }
+      shadow("$base/agency/Provider.kt")
+
+      run()
+
+      assertThat(summary.readText()).contains("2 of 2", "import graph", "unreadable")
+    }
+
+    @Test
+    fun `off does not build the graph`() {
+      task.sourcesReader = { error("must not be called") }
+
+      assertThat(run()).isEqualTo(allMatrix)
+    }
+
+    @Test
+    fun `explainSelectTests reads changed files from the option and shows the extra suites`() {
+      writeProviderAndConsumer()
+      val explain = project.tasks.getByName("explainSelectTests") as ExplainSelectTestsTask
+      explain.changedFiles.set(changedFiles("$base/agency/Provider.kt"))
+
+      assertThat(capture { explain.print() }).contains("Would run 2 of 2", "test (imports agency/Provider.kt)")
+    }
   }
 }

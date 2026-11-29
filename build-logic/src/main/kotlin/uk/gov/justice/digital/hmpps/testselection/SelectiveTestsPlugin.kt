@@ -11,6 +11,7 @@ import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.options.Option
+import java.io.File
 import javax.inject.Inject
 
 abstract class SelectiveTestsExtension {
@@ -46,6 +47,10 @@ abstract class SelectTestsTask : DefaultTask() {
   @get:Inject
   abstract val layout: ProjectLayout
 
+  // lets tests supply the sources instead of reading the project directory
+  @get:Internal
+  var sourcesReader: ((File) -> Map<String, String>)? = null
+
   init {
     runAll.convention(false)
     mode.convention(SelectionMode.OFF)
@@ -59,7 +64,9 @@ abstract class SelectTestsTask : DefaultTask() {
       return
     }
     val changed = changedFiles.orNull?.let { layout.projectDirectory.file(it).asFile }?.takeIf { it.exists() }?.readLines().orEmpty()
-    val plan = select(changed, runAll.get(), models.get(), packagePrefix.get())
+    val plan = selectWithSources(changed, runAll.get(), models.get(), packagePrefix.get()) {
+      (sourcesReader ?: ::readKotlinSources)(layout.projectDirectory.asFile)
+    }
     val suites = if (mode.get() == SelectionMode.ON) plan.suites else plan.allSuites
     if (mode.get() == SelectionMode.SHADOW) {
       summaryFile.orNull?.let { layout.projectDirectory.file(it).asFile.writeText(plan.toMarkdown()) }
@@ -79,6 +86,11 @@ abstract class ExplainSelectTestsTask : DefaultTask() {
   @get:Option(option = "base", description = "Branch to compare against, defaults to origin/main")
   abstract val base: Property<String>
 
+  @get:Input
+  @get:Optional
+  @get:Option(option = "changed-files", description = "File of newline-separated changed paths, instead of asking git")
+  abstract val changedFiles: Property<String>
+
   @get:Inject
   abstract val layout: ProjectLayout
 
@@ -86,14 +98,23 @@ abstract class ExplainSelectTestsTask : DefaultTask() {
   @get:Internal
   var changedFilesProvider: (() -> List<String>)? = null
 
+  // lets tests supply the sources instead of reading the project directory
+  @get:Internal
+  var sourcesReader: ((File) -> Map<String, String>)? = null
+
   init {
     base.convention("origin/main")
   }
 
   @TaskAction
   fun print() {
-    val changed = changedFilesProvider?.invoke() ?: changedFilesSince(base.get(), layout.projectDirectory.asFile)
-    println(select(changed, false, models.get(), packagePrefix.get()).toText())
+    val changed = changedFilesProvider?.invoke()
+      ?: changedFiles.orNull?.let { layout.projectDirectory.file(it).asFile }?.let { if (it.exists()) it.readLines() else emptyList() }
+      ?: changedFilesSince(base.get(), layout.projectDirectory.asFile)
+    val plan = selectWithSources(changed, false, models.get(), packagePrefix.get()) {
+      (sourcesReader ?: ::readKotlinSources)(layout.projectDirectory.asFile)
+    }
+    println(plan.toText())
   }
 }
 
