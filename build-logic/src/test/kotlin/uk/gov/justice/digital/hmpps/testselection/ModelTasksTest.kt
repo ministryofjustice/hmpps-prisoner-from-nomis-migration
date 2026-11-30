@@ -95,6 +95,15 @@ class ModelTasksTest {
   }
 
   @Test
+  fun `write and generate tasks use the model's spec file in openapi-specs`() {
+    evaluate(model("core-person"))
+
+    val specFile = project.file("openapi-specs/core-person-api-docs.json")
+    assertThat((project.tasks.getByName("writeCorePersonJson") as WriteJsonTask).outputFile.get().asFile).isEqualTo(specFile)
+    assertThat((project.tasks.getByName("buildCorePersonApiModel") as GenerateTask).inputSpec.get().toString()).isEqualTo(specFile.path)
+  }
+
+  @Test
   fun `generate tasks use the package prefix, run one at a time and honour ignore file overrides`() {
     project.file("openapi-generator-ignore-visit-balance").writeText("")
     evaluate(model("alerts"), model("visit-balance"))

@@ -66,6 +66,7 @@ class PathRulesTest {
     "src/main/kotlin/<base>/nomismappings/Thing.kt",
     "src/main/kotlin/<base>/HmppsPrisonerFromNomisMigration.kt",
     "src/main/resources/application.yml",
+    "src/main/resources/README.md",
     "src/test/resources/logback-test.xml",
     "build.gradle.kts",
     "settings.gradle.kts",
@@ -80,7 +81,7 @@ class PathRulesTest {
     "openapi-generator-ignore-nomis-prisoner",
     "openapi-generator-ignore-nomis-mapping-service",
   )
-  fun `paths that affect every suite`(path: String) {
+  fun `paths that affect every test suite`(path: String) {
     assertThat(impact(path)).isInstanceOf(AllTestSuites::class.java).isNotEqualTo(unclassified)
   }
 
@@ -99,7 +100,7 @@ class PathRulesTest {
     "openapi-generator-ignore-visit-balance,testVisitBalance",
     "openapi-specs/property-api-docs.json,test",
   )
-  fun `paths that affect one suite`(path: String, task: String) {
+  fun `paths that affect one test suite`(path: String, task: String) {
     assertThat(impact(path)).isInstanceOfSatisfying(SelectedTestSuites::class.java) {
       assertThat(it.testSuite).isEqualTo(TestSuite(task))
     }

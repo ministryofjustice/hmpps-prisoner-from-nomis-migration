@@ -7,7 +7,6 @@ import org.gradle.api.file.ProjectLayout
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.options.Option
@@ -116,10 +115,6 @@ abstract class ExplainSelectTestsTask : TestSelectionTask() {
   @get:Option(option = "changed-files", description = "File of newline-separated changed paths, instead of asking git")
   abstract val changedFilesList: Property<String>
 
-  // lets tests supply the files instead of running git
-  @get:Internal
-  var changedFilesProvider: (() -> List<String>)? = null
-
   init {
     base.convention("origin/main")
   }
@@ -127,8 +122,7 @@ abstract class ExplainSelectTestsTask : TestSelectionTask() {
   @TaskAction
   fun print() = println(planChanges(changedFiles(), runAll = false).toText())
 
-  private fun changedFiles() = changedFilesProvider?.invoke()
-    ?: changedFilesList.orNull?.let(::readChangedFiles)
+  private fun changedFiles() = changedFilesList.orNull?.let(::readChangedFiles)
     ?: changedFilesSince(base.get(), layout.projectDirectory.asFile)
 }
 
