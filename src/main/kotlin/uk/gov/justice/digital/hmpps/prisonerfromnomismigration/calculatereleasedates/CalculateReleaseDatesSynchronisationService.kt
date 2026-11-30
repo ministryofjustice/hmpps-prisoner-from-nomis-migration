@@ -25,6 +25,6 @@ class CalculateReleaseDatesSynchronisationService(
   private fun SentenceCalculationEvent.toTelemetry() = telemetryOf(
     "offenderNo" to offenderIdDisplay,
     "bookingId" to bookingId,
-    "nomisCalculationId" to offenderSentCalculationId,
+    "nomisCalculationId" to sentenceCalculationId,
   )
 }

@@ -36,7 +36,7 @@ internal class CalculateReleaseDatesSynchronisationEventListenerTest(@Autowired 
       runBlocking {
         verify(synchronisationService).sentenceCalculationInserted(
           check {
-            assertThat(it.offenderSentCalculationId).isEqualTo(98765)
+            assertThat(it.sentenceCalculationId).isEqualTo(98765)
             assertThat(it.bookingId).isEqualTo(123456)
             assertThat(it.offenderIdDisplay).isEqualTo("A1234KT")
           },
@@ -89,7 +89,7 @@ internal class CalculateReleaseDatesSynchronisationEventListenerTest(@Autowired 
 fun calculateReleaseDatesEventMessage(eventType: String) = // language=JSON
   """{
     "MessageId": "ae06c49e-1f41-4b9f-b2f2-dcca610d02cd", "Type": "Notification", "Timestamp": "2019-10-21T14:01:18.500Z",
-    "Message": "{\"eventType\":\"$eventType\",\"eventDatetime\":\"2024-07-10T15:00:25.489964\",\"bookingId\":123456,\"offenderIdDisplay\":\"A1234KT\",\"offenderSentCalculationId\":98765}",
+    "Message": "{\"eventType\":\"$eventType\",\"nomisEventType\":\"$eventType\",\"eventDatetime\":\"2026-11-30T13:41:50.0000000Z\",\"auditModuleName\":\"PRISON_API\",\"bookingId\":\"123456\",\"offenderIdDisplay\":\"A1234KT\",\"sentenceCalculationId\":\"98765\"}",
     "TopicArn": "arn:aws:sns:eu-west-1:000000000000:offender_events",
     "MessageAttributes": {
       "eventType": {"Type": "String", "Value": "$eventType"},

@@ -56,6 +56,6 @@ data class SentenceCalculationEvent(
   val eventDatetime: LocalDateTime,
   val offenderIdDisplay: String,
   val bookingId: Long,
-  val offenderSentCalculationId: Long,
+  val sentenceCalculationId: Long,
   override val auditModuleName: String? = null,
 ) : EventAudited
