@@ -11,10 +11,10 @@ internal fun List<TestSuite>.toGithubMatrix(): String = joinToString(",", """{"t
 
 /** The plan as the markdown summary that shadow mode writes, with a row for each of the first [maxRows] files. */
 fun SelectionPlan.toMarkdown(maxRows: Int = 100): String = buildString {
-  appendLine("## Test selection (would run ${selectedTestSuites.size} of ${allTestSuites.size} suites)")
+  appendLine("## Test selection (would run ${selectedTestSuites.size} of ${allTestSuites.size} test suites)")
   appendLine()
   val testSuites = selectedTestSuites.joinToString(", ") { "`$it`" }
-  appendLine(testSuites.ifEmpty { "No suites needed." })
+  appendLine(testSuites.ifEmpty { "No test suites needed." })
   runEverythingReason?.let { appendLine().appendLine("Everything runs: $it") }
   if (files.isNotEmpty()) {
     appendLine()
@@ -26,7 +26,7 @@ fun SelectionPlan.toMarkdown(maxRows: Int = 100): String = buildString {
 /** The plan as the text table that `explainSelectTests` prints, with a row for each of the first [maxRows] files. */
 fun SelectionPlan.toText(maxRows: Int = 100): String = buildString {
   val testSuites = selectedTestSuites.joinToString(", ").ifEmpty { "none" }
-  appendLine("Would run ${selectedTestSuites.size} of ${allTestSuites.size} suites: $testSuites")
+  appendLine("Would run ${selectedTestSuites.size} of ${allTestSuites.size} test suites: $testSuites")
   runEverythingReason?.let { appendLine("Everything runs: $it") }
   if (files.isNotEmpty()) {
     appendLine()
@@ -35,7 +35,7 @@ fun SelectionPlan.toText(maxRows: Int = 100): String = buildString {
   }
 }
 
-private val HEADINGS = listOf("File", "Rule", "Suites")
+private val HEADINGS = listOf("File", "Rule", "Test suites")
 
 // The two reports differ only in how they write a cell: markdown escapes text from the pull request and puts test
 // suites in backticks.

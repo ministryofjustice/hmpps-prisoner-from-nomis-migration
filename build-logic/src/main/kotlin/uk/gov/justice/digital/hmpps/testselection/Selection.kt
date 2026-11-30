@@ -18,7 +18,7 @@ fun select(changedFiles: List<FilePath>, runAll: Boolean, models: ProjectModels)
 private fun reasonToRunEverything(runAll: Boolean, files: List<ClassifiedFile>) = when {
   runAll -> "run-all requested"
   files.isEmpty() -> "no changed files"
-  files.any { it.affectsEverySuite() } -> "a changed file affects every suite"
+  files.any { it.affectsEverySuite() } -> "a changed file affects every test suite"
   else -> null
 }
 

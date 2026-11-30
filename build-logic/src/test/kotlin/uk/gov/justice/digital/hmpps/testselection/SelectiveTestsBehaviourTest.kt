@@ -129,13 +129,13 @@ class SelectiveTestsBehaviourTest {
     assertThat(gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--summary-file=summary.md")).isEqualTo(everyTestSuite)
     assertThat(summary()).isEqualTo(
       """
-      ## Test selection (would run 2 of 3 suites)
+      ## Test selection (would run 2 of 3 test suites)
 
       `test`, `testAgencyRegisters`
 
-      | File | Rule | Suites |
+      | File | Rule | Test suites |
       | --- | --- | --- |
-      | $main/agency/AgencyService.kt | feature package agency | `testAgencyRegisters` |
+      | $main/agency/AgencyService.kt | domain package agency | `testAgencyRegisters` |
       | doc/&lt;b&gt;\|notes\`.md | documentation | none |
       | openapi-specs/person-location-api-docs.json | spec person-location | `test` |
       """.trimIndent(),
@@ -150,13 +150,13 @@ class SelectiveTestsBehaviourTest {
 
     assertThat(summary()).isEqualTo(
       listOf(
-        "## Test selection (would run 3 of 3 suites)",
+        "## Test selection (would run 3 of 3 test suites)",
         "",
         "`test`, `testAgencyRegisters`, `testVisitBalance`",
         "",
-        "Everything runs: a changed file affects every suite",
+        "Everything runs: a changed file affects every test suite",
         "",
-        "| File | Rule | Suites |",
+        "| File | Rule | Test suites |",
         "| --- | --- | --- |",
         *(1..100).map { "| doc/$it.md | documentation | none |" }.toTypedArray(),
         "",
@@ -209,11 +209,11 @@ class SelectiveTestsBehaviourTest {
 
     assertThat(gradle("explainSelectTests", "--changed-files=changed.txt")).isEqualTo(
       """
-      Would run 3 of 3 suites: test, testAgencyRegisters, testVisitBalance
-      Everything runs: a changed file affects every suite
+      Would run 3 of 3 test suites: test, testAgencyRegisters, testVisitBalance
+      Everything runs: a changed file affects every test suite
 
-      File                                                                                                          Rule                                      Suites
-      ------------------------------------------------------------------------------------------------------------  ----------------------------------------  ------
+      File                                                                                                          Rule                                      Test suites
+      ------------------------------------------------------------------------------------------------------------  ----------------------------------------  -----------
       .github/workflows/pipeline.yml                                                                                selector workflow                         all
       .github/workflows/setup_test_matrix.yml                                                                       selector workflow                         all
       .github/workflows/other.yml                                                                                   .github: workflows and repository config  none
@@ -232,11 +232,11 @@ class SelectiveTestsBehaviourTest {
       build-logic/build.gradle.kts                                                                                  build configuration                       all
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/PrisonerFromNomisMigration.kt         application root class                    all
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/service/SharedService.kt              shared package service                    all
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               feature package agency                    testAgencyRegisters
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencySibling.kt               feature package agency                    testAgencyRegisters
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  feature package visitbalances             testVisitBalance
-      src/test/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceIntTest.kt  feature package visitbalances             testVisitBalance
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/incentives/IncentivesService.kt       feature package incentives                test
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               domain package agency                     testAgencyRegisters
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencySibling.kt               domain package agency                     testAgencyRegisters
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  domain package visitbalances              testVisitBalance
+      src/test/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceIntTest.kt  domain package visitbalances              testVisitBalance
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/incentives/IncentivesService.kt       domain package incentives                 test
       openapi-specs/nomis-prisoner-api-docs.json                                                                    shared spec nomis-prisoner                all
       openapi-specs/agency-registers-api-docs.json                                                                  spec agency-registers                     testAgencyRegisters
       openapi-specs/person-location-api-docs.json                                                                   spec person-location                      test
@@ -261,13 +261,13 @@ class SelectiveTestsBehaviourTest {
 
     assertThat(gradle("explainSelectTests", "--base=main")).isEqualTo(
       """
-      Would run 2 of 3 suites: testAgencyRegisters, testVisitBalance
+      Would run 2 of 3 test suites: testAgencyRegisters, testVisitBalance
 
-      File                                                                                                          Rule                           Suites
-      ------------------------------------------------------------------------------------------------------------  -----------------------------  ------
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               feature package agency         testAgencyRegisters
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  feature package visitbalances  testVisitBalance
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/NewFile.kt                     feature package agency         testAgencyRegisters
+      File                                                                                                          Rule                          Test suites
+      ------------------------------------------------------------------------------------------------------------  ----------------------------  -----------
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               domain package agency         testAgencyRegisters
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  domain package visitbalances  testVisitBalance
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/NewFile.kt                     domain package agency         testAgencyRegisters
       """.trimIndent(),
     )
   }
@@ -280,21 +280,21 @@ class SelectiveTestsBehaviourTest {
 
     assertThat(summary()).isEqualTo(
       """
-      ## Test selection (would run 0 of 3 suites)
+      ## Test selection (would run 0 of 3 test suites)
 
-      No suites needed.
+      No test suites needed.
 
-      | File | Rule | Suites |
+      | File | Rule | Test suites |
       | --- | --- | --- |
       | README.md | documentation | none |
       """.trimIndent(),
     )
     assertThat(gradle("explainSelectTests", "--changed-files=changed.txt")).isEqualTo(
       """
-      Would run 0 of 3 suites: none
+      Would run 0 of 3 test suites: none
 
-      File       Rule           Suites
-      ---------  -------------  ------
+      File       Rule           Test suites
+      ---------  -------------  -----------
       README.md  documentation  none
       """.trimIndent(),
     )
@@ -322,10 +322,10 @@ class SelectiveTestsBehaviourTest {
 
     assertThat(gradle("explainSelectTests")).isEqualTo(
       """
-      Would run 0 of 3 suites: none
+      Would run 0 of 3 test suites: none
 
-      File       Rule           Suites
-      ---------  -------------  ------
+      File       Rule           Test suites
+      ---------  -------------  -----------
       README.md  documentation  none
       """.trimIndent(),
     )
@@ -337,13 +337,13 @@ class SelectiveTestsBehaviourTest {
 
     assertThat(gradle("explainSelectTests", "--changed-files=changed.txt")).isEqualTo(
       """
-      Would run 3 of 3 suites: test, testAgencyRegisters, testVisitBalance
+      Would run 3 of 3 test suites: test, testAgencyRegisters, testVisitBalance
       Everything runs: no changed files
       """.trimIndent(),
     )
     assertThat(gradle("explainSelectTests", "--changed-files=missing.txt")).isEqualTo(
       """
-      Would run 3 of 3 suites: test, testAgencyRegisters, testVisitBalance
+      Would run 3 of 3 test suites: test, testAgencyRegisters, testVisitBalance
       Everything runs: no changed files
       """.trimIndent(),
     )

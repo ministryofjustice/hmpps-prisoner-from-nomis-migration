@@ -27,7 +27,7 @@ private fun sourceImpact(path: FilePath, models: ProjectModels): Impact? {
   return when (val pkg = location.topLevelPackage) {
     null -> AllTestSuites("application root class")
     in sharedPackages -> AllTestSuites("shared package $pkg")
-    else -> SelectedTestSuites("feature package $pkg", models.testSuiteOfPackage(pkg))
+    else -> SelectedTestSuites("domain package $pkg", models.testSuiteOfPackage(pkg))
   }
 }
 

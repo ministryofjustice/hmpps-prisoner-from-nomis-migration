@@ -60,13 +60,14 @@ abstract class SelectTestsTask : TestSelectionTask() {
   abstract val changedFilesList: Property<String>
 
   @get:Input
-  @get:Option(option = "run-all", description = "Run every suite regardless of the changed files")
+  @get:Option(option = "run-all", description = "Run every test suite regardless of the changed files")
   abstract val runAll: Property<Boolean>
 
   @get:Input
   @get:Option(
     option = "mode",
-    description = "off prints every suite, shadow also writes the would-run summary, on prints the selected suites",
+    description = "off prints every test suite, shadow also writes the would-run summary, " +
+      "on prints the selected test suites",
   )
   abstract val mode: Property<SelectionMode>
 

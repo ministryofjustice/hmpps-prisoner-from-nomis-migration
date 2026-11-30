@@ -64,11 +64,11 @@ class SelectionPlanTest {
   fun `terminal text aligns the table columns`() {
     val lines = plan("$base/alerts/A.kt", "README.md").toText().lines()
 
-    assertThat(lines.first()).isEqualTo("Would run 1 of 4 suites: testAlerts")
+    assertThat(lines.first()).isEqualTo("Would run 1 of 4 test suites: testAlerts")
     val header = lines.first { it.startsWith("File") }
     val rows = lines.filter { it.contains("A.kt") || it.contains("README.md") }
     assertThat(rows).hasSize(2)
-    assertThat(rows.map { it.indexOf("feature package") }.filter { it >= 0 }).containsExactly(header.indexOf("Rule"))
+    assertThat(rows.map { it.indexOf("domain package") }.filter { it >= 0 }).containsExactly(header.indexOf("Rule"))
     assertThat(rows.map { it.indexOf("documentation") }.filter { it >= 0 }).containsExactly(header.indexOf("Rule"))
     assertThat(rows.single { it.contains("README") }).endsWith("none")
   }
