@@ -3,15 +3,14 @@ package uk.gov.justice.digital.hmpps.testselection
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
-import uk.gov.justice.digital.hmpps.testselection.Impact.All
-import uk.gov.justice.digital.hmpps.testselection.Impact.Feature
-import uk.gov.justice.digital.hmpps.testselection.Impact.None
-import uk.gov.justice.digital.hmpps.testselection.Impact.Unclassified
+import uk.gov.justice.digital.hmpps.testselection.Impact.AllTestSuites
+import uk.gov.justice.digital.hmpps.testselection.Impact.NoTestSuites
+import uk.gov.justice.digital.hmpps.testselection.Impact.SelectedTestSuites
 
 class PathRulesTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
   private val base = "uk/gov/justice/digital/hmpps/prisonerfromnomismigration"
-  private val models = listOf(
+  private val modelList = listOf(
     ModelConfiguration(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
     ModelConfiguration(name = "sentencing-adjustments", packageName = "sentencing.adjustments", testPackageName = "sentencing", url = "http://localhost"),
     ModelConfiguration(name = "visit-balance", packageName = "visit.balance", testPackageName = "visitbalances", url = "http://localhost"),
@@ -20,8 +19,11 @@ class PathRulesTest {
     ModelConfiguration(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
     ModelConfiguration(name = "nomis-mapping-service", packageName = "nomismappings", url = "http://localhost"),
   )
+  private val models = ProjectModels(modelList, prefix)
 
-  private fun impact(path: String) = classify(path.replace("<base>", base), models, prefix).impact
+  private val unclassified = AllTestSuites("unclassified, runs everything")
+
+  private fun impact(path: String) = classify(FilePath(path.replace("<base>", base)), models).impact
 
   @ParameterizedTest
   @CsvSource(
@@ -44,7 +46,7 @@ class PathRulesTest {
     "openapi-generator-ignore-nomis-sync",
   )
   fun `paths that cannot affect the tests`(path: String) {
-    assertThat(impact(path)).isEqualTo(None)
+    assertThat(impact(path)).isInstanceOf(NoTestSuites::class.java)
   }
 
   @ParameterizedTest
@@ -64,6 +66,7 @@ class PathRulesTest {
     "src/main/kotlin/<base>/nomismappings/Thing.kt",
     "src/main/kotlin/<base>/HmppsPrisonerFromNomisMigration.kt",
     "src/main/resources/application.yml",
+    "src/main/resources/README.md",
     "src/test/resources/logback-test.xml",
     "build.gradle.kts",
     "settings.gradle.kts",
@@ -78,8 +81,8 @@ class PathRulesTest {
     "openapi-generator-ignore-nomis-prisoner",
     "openapi-generator-ignore-nomis-mapping-service",
   )
-  fun `paths that affect every suite`(path: String) {
-    assertThat(impact(path)).isEqualTo(All)
+  fun `paths that affect every test suite`(path: String) {
+    assertThat(impact(path)).isInstanceOf(AllTestSuites::class.java).isNotEqualTo(unclassified)
   }
 
   @ParameterizedTest
@@ -97,8 +100,10 @@ class PathRulesTest {
     "openapi-generator-ignore-visit-balance,testVisitBalance",
     "openapi-specs/property-api-docs.json,test",
   )
-  fun `paths that affect one suite`(path: String, task: String) {
-    assertThat(impact(path)).isEqualTo(Feature(task))
+  fun `paths that affect one test suite`(path: String, task: String) {
+    assertThat(impact(path)).isInstanceOfSatisfying(SelectedTestSuites::class.java) {
+      assertThat(it.testSuite).isEqualTo(TestSuite(task))
+    }
   }
 
   @ParameterizedTest
@@ -109,7 +114,7 @@ class PathRulesTest {
     "dps-gradle-spring-boot-suppressions.xml",
   )
   fun `anything else is unclassified`(path: String) {
-    assertThat(impact(path)).isEqualTo(Unclassified)
+    assertThat(impact(path)).isEqualTo(unclassified)
   }
 
   @ParameterizedTest
@@ -119,6 +124,6 @@ class PathRulesTest {
     "something-new.txt,unclassified",
   )
   fun `every file gets a reason`(path: String, expected: String) {
-    assertThat(classify(path.replace("<base>", base), models, prefix).reason).containsIgnoringCase(expected)
+    assertThat(impact(path).rule).containsIgnoringCase(expected)
   }
 }

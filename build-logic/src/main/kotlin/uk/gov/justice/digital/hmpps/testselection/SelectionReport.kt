@@ -1,0 +1,88 @@
+package uk.gov.justice.digital.hmpps.testselection
+
+import uk.gov.justice.digital.hmpps.testselection.Impact.AllTestSuites
+import uk.gov.justice.digital.hmpps.testselection.Impact.NoTestSuites
+import uk.gov.justice.digital.hmpps.testselection.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.testselection.ReportFormat.MARKDOWN
+import uk.gov.justice.digital.hmpps.testselection.ReportFormat.TEXT
+
+/** The test suites as the GitHub matrix CI runs: `{"tests":["test","testAlerts"]}`. */
+internal fun List<TestSuite>.toGithubMatrix(): String = joinToString(",", """{"tests":[""", "]}") { "\"$it\"" }
+
+/** The plan as the markdown summary that shadow mode writes, with a row for each of the first [maxRows] files. */
+fun SelectionPlan.toMarkdown(maxRows: Int = 100): String = buildString {
+  appendLine("## Test selection (would run ${selectedTestSuites.size} of ${allTestSuites.size} test suites)")
+  appendLine()
+  val testSuites = selectedTestSuites.joinToString(", ") { "`$it`" }
+  appendLine(testSuites.ifEmpty { "No test suites needed." })
+  runEverythingReason?.let { appendLine().appendLine("Everything runs: $it") }
+  if (files.isNotEmpty()) {
+    appendLine()
+    markdownTable(rows(maxRows, MARKDOWN)).forEach(::appendLine)
+    appendNotShown(files.size - maxRows)
+  }
+}
+
+/** The plan as the text table that `explainSelectTests` prints, with a row for each of the first [maxRows] files. */
+fun SelectionPlan.toText(maxRows: Int = 100): String = buildString {
+  val testSuites = selectedTestSuites.joinToString(", ").ifEmpty { "none" }
+  appendLine("Would run ${selectedTestSuites.size} of ${allTestSuites.size} test suites: $testSuites")
+  runEverythingReason?.let { appendLine("Everything runs: $it") }
+  if (files.isNotEmpty()) {
+    appendLine()
+    textTable(rows(maxRows, TEXT)).forEach(::appendLine)
+    appendNotShown(files.size - maxRows)
+  }
+}
+
+private val HEADINGS = listOf("File", "Rule", "Test suites")
+
+// The two reports differ only in how they write a cell: markdown escapes text from the pull request and puts test
+// suites in backticks.
+private enum class ReportFormat(val escape: (String) -> String, val code: (String) -> String) {
+  MARKDOWN(escape = ::escapeMarkdown, code = { "`$it`" }),
+  TEXT(escape = { it }, code = { it }),
+}
+
+// file names come from the pull request, so keep them from being rendered as markdown or html
+private fun escapeMarkdown(text: String) = text
+  .replace("<", "&lt;")
+  .replace(">", "&gt;")
+  .replace(markdownCharacters) { "\\${it.value}" }
+
+private val markdownCharacters = Regex("""[\\|`\[\]()]""")
+
+private fun SelectionPlan.rows(maxRows: Int, format: ReportFormat) = files.take(maxRows).map { it.cells(format) }
+
+private fun ClassifiedFile.cells(format: ReportFormat): List<String> {
+  val file = format.escape(path.value)
+  val rule = format.escape(impact.rule)
+  return listOf(file, rule, impact.testSuitesCell(format))
+}
+
+private fun Impact.testSuitesCell(format: ReportFormat) = when (this) {
+  is NoTestSuites -> "none"
+  is AllTestSuites -> "all"
+  is SelectedTestSuites -> format.code(testSuite.taskName)
+}
+
+private fun markdownTable(rows: List<List<String>>): List<String> {
+  val separator = HEADINGS.map { "---" }
+  return (listOf(HEADINGS, separator) + rows).map { it.joinToString(" | ", "| ", " |") }
+}
+
+// columns padded to their widest cell, except the last, which is underlined to the width of its heading
+private fun textTable(rows: List<List<String>>): List<String> {
+  val widths = HEADINGS.indices.map { column -> (rows + listOf(HEADINGS)).maxOf { it[column].length } }
+  fun isLast(column: Int) = column == HEADINGS.lastIndex
+  fun line(cells: List<String>) = cells
+    .mapIndexed { column, cell -> if (isLast(column)) cell else cell.padEnd(widths[column]) }
+    .joinToString("  ")
+  fun underlineWidth(column: Int) = if (isLast(column)) HEADINGS[column].length else widths[column]
+  val underline = HEADINGS.indices.map { "-".repeat(underlineWidth(it)) }
+  return (listOf(HEADINGS, underline) + rows).map(::line)
+}
+
+private fun StringBuilder.appendNotShown(fileCount: Int) {
+  if (fileCount > 0) appendLine().appendLine("... and $fileCount more files")
+}

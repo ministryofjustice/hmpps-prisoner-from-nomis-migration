@@ -122,7 +122,11 @@ private fun Project.registerReadProductionVersionTask(model: ModelConfiguration)
   }
 }
 
-private fun Project.registerBuildModelTask(model: ModelConfiguration, packagePrefix: String, previous: ModelConfiguration?) {
+private fun Project.registerBuildModelTask(
+  model: ModelConfiguration,
+  packagePrefix: String,
+  previous: ModelConfiguration?,
+) {
   tasks.register(model.toBuildModelTaskName(), GenerateTask::class.java) {
     group = "Generate model from API JSON definition"
     description = "Generate model from API JSON definition for ${model.name}"
@@ -132,10 +136,10 @@ private fun Project.registerBuildModelTask(model: ModelConfiguration, packagePre
     inputSpec.set(model.input(projectDir))
     outputDir.set(layout.buildDirectory.dir("generated/${model.output}").get().asFile.path)
     cleanupOutput.set(true)
-    modelPackage.set("$packagePrefix.${model.packageName}.model")
-    apiPackage.set("$packagePrefix.${model.packageName}.api")
+    modelPackage.set(model.generatedModelPackage(packagePrefix))
+    apiPackage.set(model.generatedApiPackage(packagePrefix))
     configOptions.set(generatorConfigOptions)
-    val ignoreFile = file("openapi-generator-ignore-${model.name}")
+    val ignoreFile = file(model.spec.ignoreFile.value)
     if (ignoreFile.exists()) {
       ignoreFileOverride.set(ignoreFile)
     } else {
