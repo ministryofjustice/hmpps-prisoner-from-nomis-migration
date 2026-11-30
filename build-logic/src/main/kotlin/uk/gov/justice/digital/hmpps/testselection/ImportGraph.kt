@@ -132,9 +132,10 @@ class ImportGraph private constructor(private val imports: List<ResolvedImport>)
   }
 }
 
-// Reads every Kotlin source of the project, keyed by path relative to the project directory.
+// Reads every Kotlin source of the project, keyed by path relative to the project directory. Fails if a directory can't
+// be read, rather than skipping its importers.
 fun readKotlinSources(projectDir: File): Map<FilePath, String> = kotlinSourceRoots
   .map { File(projectDir, it) }
   .filter { it.isDirectory }
-  .flatMap { dir -> dir.walk().filter { it.isFile && it.extension == "kt" }.toList() }
+  .flatMap { dir -> dir.walk().onFail { _, e -> throw e }.filter { it.isFile && it.extension == "kt" }.toList() }
   .associate { FilePath(it.relativeTo(projectDir).invariantSeparatorsPath) to it.readText() }

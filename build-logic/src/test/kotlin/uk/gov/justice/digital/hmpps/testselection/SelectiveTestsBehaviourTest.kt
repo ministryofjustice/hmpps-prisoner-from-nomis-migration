@@ -219,6 +219,34 @@ class SelectiveTestsBehaviourTest {
   }
 
   @Test
+  fun `an unreadable source directory runs everything`() {
+    val unreadable = File(dir, "$test/agency")
+    changed("$main/visitbalances/VisitBalanceService.kt")
+
+    unreadable.setReadable(false)
+    try {
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo(everyTestSuite)
+      gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--summary-file=summary.md")
+    } finally {
+      unreadable.setReadable(true)
+    }
+
+    assertThat(summary().replace(dir.canonicalPath, "<dir>")).isEqualTo(
+      """
+      ## Test selection (would run 3 of 3 test suites)
+
+      `test`, `testAgencyRegisters`, `testVisitBalance`
+
+      Everything runs: the import graph could not be built: <dir>/$test/agency: Cannot list files in a directory
+
+      | File | Rule | Test suites |
+      | --- | --- | --- |
+      | $main/visitbalances/VisitBalanceService.kt | domain package visitbalances | `testVisitBalance` |
+      """.trimIndent(),
+    )
+  }
+
+  @Test
   fun `explainSelectTests prints the rule and test suites for every changed file`() {
     changed(
       ".github/workflows/pipeline.yml",
