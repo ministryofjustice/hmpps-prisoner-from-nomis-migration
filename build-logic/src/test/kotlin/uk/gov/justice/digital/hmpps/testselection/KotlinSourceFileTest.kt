@@ -49,9 +49,9 @@ class KotlinSourceFileTest {
 
   @Test
   fun `extension functions and properties are declared by their own name, not their receiver`() {
-    val names = declarations("fun <T> List<T>.a() = this", "fun String?.b() = 1", "val Map<String, Int>.c: Int get() = size")
+    val names = declarations("fun <T> List<T>.a() = this", "fun String?.b() = 1", "val Map<String, Int>.c: Int get() = size", "val String.d get() = length")
 
-    assertThat(names).containsExactly("a", "b", "c")
+    assertThat(names).containsExactly("a", "b", "c", "d")
   }
 
   @Test

@@ -34,7 +34,7 @@ private const val RECEIVER = "(?:<[^>]*>\\s*)?(?:[\\w.?<>, ]+\\.)?"
 private val declarationRegexes = listOf(
   Regex("^$ANNOTATIONS$MODIFIERS(?:fun\\s+)?(?:class|interface|object|typealias)\\s+$NAME"),
   Regex("^$ANNOTATIONS${MODIFIERS}fun\\s+$RECEIVER$NAME\\s*\\("),
-  Regex("^$ANNOTATIONS$MODIFIERS(?:val|var)\\s+$RECEIVER$NAME\\s*(?::|=|by\\b|$)"),
+  Regex("^$ANNOTATIONS$MODIFIERS(?:val|var)\\s+$RECEIVER$NAME\\s*(?::|=|by\\b|get\\b|$)"),
 )
 private val packageRegex = Regex("^package\\s+([\\w.]+)", RegexOption.MULTILINE)
 private val importRegex = Regex("^import\\s+([^\\s;]+)", RegexOption.MULTILINE)
