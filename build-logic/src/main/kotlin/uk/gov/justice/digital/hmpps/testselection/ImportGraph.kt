@@ -135,10 +135,21 @@ class ImportGraph private constructor(private val imports: List<ResolvedImport>)
   }
 }
 
-// Reads every Kotlin source of the project, keyed by path relative to the project directory. Fails if a directory can't
-// be read, rather than skipping its importers.
+// Reads every Kotlin source of the project, keyed by path relative to the project directory. Fails if a directory or an
+// entry in it can't be read, rather than skipping its importers.
 fun readKotlinSources(projectDir: File): Map<FilePath, String> = kotlinSourceRoots
   .map { File(projectDir, it) }
   .filter { it.isDirectory }
-  .flatMap { dir -> dir.walk().onFail { _, e -> throw e }.filter { it.isFile && it.extension == "kt" }.toList() }
+  .flatMap(::kotlinFilesIn)
   .associate { FilePath(it.relativeTo(projectDir).invariantSeparatorsPath) to it.readText() }
+
+private fun kotlinFilesIn(dir: File) = dir.walk()
+  .onFail { _, e -> throw e }
+  .onEach(::failIfUnreachable)
+  .filter { it.isFile && it.extension == "kt" }
+  .toList()
+
+// an entry in a directory without execute permission is listed, but is neither a file nor a directory
+private fun failIfUnreachable(entry: File) {
+  if (!entry.isFile && !entry.isDirectory) throw AccessDeniedException(entry, reason = "Cannot read")
+}

@@ -285,6 +285,23 @@ class SelectiveTestsBehaviourTest {
         """.trimIndent(),
       )
     }
+
+    @Test
+    fun `a source directory whose files can't be reached runs everything`() {
+      val unsearchable = File(dir, "$test/agency")
+      changed("$main/visitbalances/VisitBalanceService.kt")
+
+      unsearchable.setExecutable(false)
+      try {
+        assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo(everyTestSuite)
+        gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--summary-file=summary.md")
+      } finally {
+        unsearchable.setExecutable(true)
+      }
+
+      assertThat(summary().replace(dir.canonicalPath, "<dir>"))
+        .contains("Everything runs: the import graph could not be built: <dir>/$test/agency/AgencyIntTest.kt: Cannot read")
+    }
   }
 
   @Nested
