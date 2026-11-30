@@ -1,0 +1,361 @@
+package uk.gov.justice.digital.hmpps.testselection
+
+import org.assertj.core.api.Assertions.assertThat
+import org.gradle.testkit.runner.GradleRunner
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+
+// Runs the tasks the way the workflows do, in a real build of a small project, and checks only what they print and write.
+// These fix the behaviour while the code underneath is refactored, so they must not change unless the behaviour does.
+class SelectiveTestsBehaviourTest {
+  @TempDir
+  lateinit var dir: File
+
+  private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
+  private val main = "src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration"
+  private val test = "src/test/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration"
+  private val everyTestSuite = """{"tests":["test","testAgencyRegisters","testVisitBalance"]}"""
+
+  @BeforeEach
+  fun setUp() {
+    write("settings.gradle.kts", """rootProject.name = "fixture"""")
+    writeBuild(
+      """ModelConfiguration(name = "agency-registers", packageName = "agency", testPackageName = "agency", url = "http://localhost")""",
+      """ModelConfiguration(name = "visit-balance", packageName = "visitbalances", testPackageName = "visitbalances", url = "http://localhost")""",
+      """ModelConfiguration(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost")""",
+      """ModelConfiguration(name = "person-location", packageName = "personlocation", url = "http://localhost")""",
+      """ModelConfiguration(name = "unused-api", packageName = "unused", url = "http://localhost")""",
+    )
+    write("$main/PrisonerFromNomisMigration.kt", "package $prefix\n\nclass PrisonerFromNomisMigration")
+    write("$main/agency/AgencyService.kt", "package $prefix.agency\n\nclass AgencyService {\n  class Nested\n}\n\nfun agencyHelper() = 1")
+    write("$main/agency/AgencySibling.kt", "package $prefix.agency\n\nclass AgencySibling")
+    write("$main/visitbalances/VisitBalanceService.kt", "package $prefix.visitbalances\n\nclass VisitBalanceService")
+    write(
+      "$test/visitbalances/VisitBalanceIntTest.kt",
+      "package $prefix.visitbalances\n\nimport $prefix.agency.AgencyService.Nested\nimport $prefix.agency.agencyHelper\nimport $prefix.agency.Deleted\n\nclass VisitBalanceIntTest",
+    )
+    write(
+      "$main/incentives/IncentivesService.kt",
+      "package $prefix.incentives\n\nimport $prefix.visitbalances.*\nimport $prefix.personlocation.model.PersonLocation\nimport $prefix.agency.AgencySibling\n\nclass IncentivesService",
+    )
+    write("$test/agency/AgencyIntTest.kt", "package $prefix.agency\n\nclass AgencyIntTest")
+    write("$main/service/SharedService.kt", "package $prefix.service\n\nimport $prefix.visitbalances.VisitBalanceService\n\nclass SharedService")
+  }
+
+  private fun write(path: String, content: String) = File(dir, path).apply { parentFile.mkdirs() }.writeText(content)
+
+  private fun writeBuild(vararg models: String) = write(
+    "build.gradle.kts",
+    """
+    import uk.gov.justice.digital.hmpps.testselection.ModelConfiguration
+
+    plugins { id("uk.gov.justice.digital.hmpps.selective-tests") }
+
+    selectiveTests {
+      modelConfigurations.set(listOf(${models.joinToString(",\n")}))
+      packagePrefix.set("$prefix")
+    }
+    """.trimIndent(),
+  )
+
+  private fun changed(vararg paths: String) = write("changed.txt", paths.joinToString("\n"))
+
+  private fun runner(vararg args: String) = GradleRunner.create().withProjectDir(dir).withPluginClasspath().withArguments("-q", *args)
+
+  private fun gradle(vararg args: String) = runner(*args).build().output.trim()
+
+  private fun git(vararg args: String) = check(ProcessBuilder(listOf("git") + args).directory(dir).inheritIO().start().waitFor() == 0)
+
+  private fun summary() = File(dir, "summary.md").readText().trimEnd()
+
+  @Test
+  fun `off is the default and prints every test suite, ignoring the changes and writing no summary`() {
+    changed("README.md")
+
+    assertThat(gradle("selectTests", "--changed-files=changed.txt", "--summary-file=summary.md")).isEqualTo(everyTestSuite)
+    assertThat(File(dir, "summary.md")).doesNotExist()
+  }
+
+  @Test
+  fun `on prints the test suite of a changed file's domain`() {
+    changed("$main/agency/AgencyService.kt")
+
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters"]}""")
+  }
+
+  @Test
+  fun `on prints no test suites when nothing relevant changed`() {
+    changed("README.md", ".github/workflows/other.yml", "helm_deploy/values.yaml")
+
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":[]}""")
+  }
+
+  @Test
+  fun `on prints every test suite when a changed file affects them all`() {
+    changed("$main/agency/AgencySibling.kt", "build.gradle.kts")
+
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo(everyTestSuite)
+  }
+
+  @Test
+  fun `on prints every test suite when run all is requested, there is no changes list or it does not exist`() {
+    changed("README.md")
+
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--run-all")).isEqualTo(everyTestSuite)
+    assertThat(gradle("selectTests", "--mode=on")).isEqualTo(everyTestSuite)
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=missing.txt")).isEqualTo(everyTestSuite)
+  }
+
+  @Test
+  fun `on selects the test suite of a spec's model when it has its own`() {
+    changed("openapi-specs/agency-registers-api-docs.json")
+
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters"]}""")
+  }
+
+  @Test
+  fun `on selects test for a spec of a model without its own test suite, and nothing for a spec without a model`() {
+    changed("openapi-specs/unused-api-api-docs.json", "openapi-specs/unknown-api-docs.json")
+
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["test"]}""")
+  }
+
+  @Test
+  fun `shadow prints every test suite and writes the would run summary`() {
+    changed("$main/agency/AgencyService.kt", "doc/<b>|notes`.md", "openapi-specs/person-location-api-docs.json")
+
+    assertThat(gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--summary-file=summary.md")).isEqualTo(everyTestSuite)
+    assertThat(summary()).isEqualTo(
+      """
+      ## Test selection (would run 2 of 3 suites)
+
+      `test`, `testAgencyRegisters`
+
+      | File | Rule | Suites |
+      | --- | --- | --- |
+      | $main/agency/AgencyService.kt | feature package agency | `testAgencyRegisters` |
+      | doc/&lt;b&gt;\|notes\`.md | documentation | none |
+      | openapi-specs/person-location-api-docs.json | spec person-location | `test` |
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `shadow summary explains why everything runs and caps long file lists`() {
+    changed(*(1..101).map { "doc/$it.md" }.toTypedArray(), "unknown.txt")
+
+    gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--summary-file=summary.md")
+
+    assertThat(summary()).isEqualTo(
+      listOf(
+        "## Test selection (would run 3 of 3 suites)",
+        "",
+        "`test`, `testAgencyRegisters`, `testVisitBalance`",
+        "",
+        "Everything runs: a changed file affects every suite",
+        "",
+        "| File | Rule | Suites |",
+        "| --- | --- | --- |",
+        *(1..100).map { "| doc/$it.md | documentation | none |" }.toTypedArray(),
+        "",
+        "... and 2 more files",
+      ).joinToString("\n"),
+    )
+  }
+
+  @Test
+  fun `shadow without a summary file only prints`() {
+    changed("README.md")
+
+    assertThat(gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt")).isEqualTo(everyTestSuite)
+    assertThat(dir.list()).doesNotContain("summary.md")
+  }
+
+  @Test
+  fun `explainSelectTests prints the rule and test suites for every changed file`() {
+    changed(
+      ".github/workflows/pipeline.yml",
+      ".github/workflows/setup_test_matrix.yml",
+      ".github/workflows/other.yml",
+      "src/main/resources/application.yml",
+      "src/test/resources/application-test.yml",
+      "helm_deploy/values.yaml",
+      "doc/guide.txt",
+      "README.md",
+      "LICENSE",
+      "docker-compose-test.yml",
+      "applicationinsights.dev.json",
+      "scripts/run.sh",
+      "build.gradle.kts",
+      "gradle/libs.versions.toml",
+      "gradlew",
+      "build-logic/build.gradle.kts",
+      "$main/PrisonerFromNomisMigration.kt",
+      "$main/service/SharedService.kt",
+      "$main/agency/AgencyService.kt",
+      "$main/agency/AgencySibling.kt",
+      "$main/visitbalances/VisitBalanceService.kt",
+      "$test/visitbalances/VisitBalanceIntTest.kt",
+      "$main/incentives/IncentivesService.kt",
+      "openapi-specs/nomis-prisoner-api-docs.json",
+      "openapi-specs/agency-registers-api-docs.json",
+      "openapi-specs/person-location-api-docs.json",
+      "openapi-specs/unknown-api-docs.json",
+      "openapi-generator-ignore-person-location",
+      "unknown.txt",
+    )
+
+    assertThat(gradle("explainSelectTests", "--changed-files=changed.txt")).isEqualTo(
+      """
+      Would run 3 of 3 suites: test, testAgencyRegisters, testVisitBalance
+      Everything runs: a changed file affects every suite
+
+      File                                                                                                          Rule                                      Suites
+      ------------------------------------------------------------------------------------------------------------  ----------------------------------------  ------
+      .github/workflows/pipeline.yml                                                                                selector workflow                         all
+      .github/workflows/setup_test_matrix.yml                                                                       selector workflow                         all
+      .github/workflows/other.yml                                                                                   .github: workflows and repository config  none
+      src/main/resources/application.yml                                                                            resources                                 all
+      src/test/resources/application-test.yml                                                                       resources                                 all
+      helm_deploy/values.yaml                                                                                       helm_deploy: deployment config            none
+      doc/guide.txt                                                                                                 documentation                             none
+      README.md                                                                                                     documentation                             none
+      LICENSE                                                                                                       not used by the tests                     none
+      docker-compose-test.yml                                                                                       not used by the tests                     none
+      applicationinsights.dev.json                                                                                  not used by the tests                     none
+      scripts/run.sh                                                                                                script                                    none
+      build.gradle.kts                                                                                              build configuration                       all
+      gradle/libs.versions.toml                                                                                     build configuration                       all
+      gradlew                                                                                                       build configuration                       all
+      build-logic/build.gradle.kts                                                                                  build configuration                       all
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/PrisonerFromNomisMigration.kt         application root class                    all
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/service/SharedService.kt              shared package service                    all
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               feature package agency                    testAgencyRegisters
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencySibling.kt               feature package agency                    testAgencyRegisters
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  feature package visitbalances             testVisitBalance
+      src/test/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceIntTest.kt  feature package visitbalances             testVisitBalance
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/incentives/IncentivesService.kt       feature package incentives                test
+      openapi-specs/nomis-prisoner-api-docs.json                                                                    shared spec nomis-prisoner                all
+      openapi-specs/agency-registers-api-docs.json                                                                  spec agency-registers                     testAgencyRegisters
+      openapi-specs/person-location-api-docs.json                                                                   spec person-location                      test
+      openapi-specs/unknown-api-docs.json                                                                           spec unknown has no model                 none
+      openapi-generator-ignore-person-location                                                                      spec person-location                      test
+      unknown.txt                                                                                                   unclassified, runs everything             all
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `explainSelectTests defaults to the changes on this branch since it left the base`() {
+    write(".gitignore", ".gradle/\nchanged.txt\n")
+    git("init", "-q", "-b", "main")
+    git("add", ".")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
+    git("checkout", "-q", "-b", "feature")
+    write("$main/visitbalances/VisitBalanceService.kt", "package $prefix.visitbalances\n\nclass VisitBalanceService\n\nclass Added")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-am", "committed change")
+    write("$main/agency/AgencyService.kt", "package $prefix.agency\n\nclass AgencyService")
+    write("$main/agency/NewFile.kt", "package $prefix.agency\n\nclass NewFile")
+
+    assertThat(gradle("explainSelectTests", "--base=main")).isEqualTo(
+      """
+      Would run 2 of 3 suites: testAgencyRegisters, testVisitBalance
+
+      File                                                                                                          Rule                           Suites
+      ------------------------------------------------------------------------------------------------------------  -----------------------------  ------
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               feature package agency         testAgencyRegisters
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  feature package visitbalances  testVisitBalance
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/NewFile.kt                     feature package agency         testAgencyRegisters
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `with nothing to run the summary and the explanation say so`() {
+    changed("README.md")
+
+    gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--summary-file=summary.md")
+
+    assertThat(summary()).isEqualTo(
+      """
+      ## Test selection (would run 0 of 3 suites)
+
+      No suites needed.
+
+      | File | Rule | Suites |
+      | --- | --- | --- |
+      | README.md | documentation | none |
+      """.trimIndent(),
+    )
+    assertThat(gradle("explainSelectTests", "--changed-files=changed.txt")).isEqualTo(
+      """
+      Would run 0 of 3 suites: none
+
+      File       Rule           Suites
+      ---------  -------------  ------
+      README.md  documentation  none
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `blank lines and surrounding spaces in the changes list are ignored`() {
+    write("changed.txt", "\n  README.md  \n\n$test/agency/AgencyIntTest.kt\n")
+
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters"]}""")
+  }
+
+  @Test
+  fun `explainSelectTests compares against origin main by default`() {
+    write(".gitignore", ".gradle/\nchanged.txt\n")
+    git("init", "-q", "-b", "main")
+    git("add", ".")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
+    git("update-ref", "refs/remotes/origin/main", "main")
+    git("checkout", "-q", "-b", "feature")
+    git("branch", "-q", "-D", "main")
+    write("README.md", "changed")
+    git("add", "README.md")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "committed change")
+
+    assertThat(gradle("explainSelectTests")).isEqualTo(
+      """
+      Would run 0 of 3 suites: none
+
+      File       Rule           Suites
+      ---------  -------------  ------
+      README.md  documentation  none
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `explainSelectTests with no changes runs everything`() {
+    changed()
+
+    assertThat(gradle("explainSelectTests", "--changed-files=changed.txt")).isEqualTo(
+      """
+      Would run 3 of 3 suites: test, testAgencyRegisters, testVisitBalance
+      Everything runs: no changed files
+      """.trimIndent(),
+    )
+    assertThat(gradle("explainSelectTests", "--changed-files=missing.txt")).isEqualTo(
+      """
+      Would run 3 of 3 suites: test, testAgencyRegisters, testVisitBalance
+      Everything runs: no changed files
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `models with the same test task name fail the build`() {
+    writeBuild(
+      """ModelConfiguration(name = "agency-registers", packageName = "agency", testPackageName = "agency", url = "http://localhost")""",
+      """ModelConfiguration(name = "agencyRegisters", packageName = "agency2", testPackageName = "agency2", url = "http://localhost")""",
+    )
+
+    assertThat(runner("selectTests").buildAndFail().output).contains("Cannot add task 'writeAgencyRegistersJson' as a task with that name already exists")
+  }
+}
