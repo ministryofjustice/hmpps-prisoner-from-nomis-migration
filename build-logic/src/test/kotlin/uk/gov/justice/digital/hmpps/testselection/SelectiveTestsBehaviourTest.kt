@@ -87,9 +87,9 @@ class SelectiveTestsBehaviourTest {
 
   @Test
   fun `on prints only the own test suite of a changed file nobody else imports`() {
-    changed("$test/agency/AgencyIntTest.kt")
+    changed("$main/incentives/IncentivesService.kt")
 
-    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters"]}""")
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["test"]}""")
   }
 
   @Test
@@ -279,7 +279,7 @@ class SelectiveTestsBehaviourTest {
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/PrisonerFromNomisMigration.kt         application root class                    all
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/service/SharedService.kt              shared package service                    all
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               domain package agency                     testAgencyRegisters, testVisitBalance (imports agency/AgencyService.kt)
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencySibling.kt               domain package agency                     testAgencyRegisters, test (imports agency/AgencySibling.kt)
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencySibling.kt               domain package agency                     testAgencyRegisters, test (imports agency/AgencySibling.kt), testVisitBalance (imports package agency)
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/Deleted.kt                     domain package agency                     testAgencyRegisters, testVisitBalance (imports package agency)
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  domain package visitbalances              testVisitBalance, test (imports package visitbalances)
       src/test/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceIntTest.kt  domain package visitbalances              testVisitBalance, test (imports package visitbalances)
@@ -314,7 +314,7 @@ class SelectiveTestsBehaviourTest {
       ------------------------------------------------------------------------------------------------------------  ----------------------------  -----------
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               domain package agency         testAgencyRegisters, testVisitBalance (imports agency/AgencyService.kt)
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  domain package visitbalances  testVisitBalance, test (imports package visitbalances)
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/NewFile.kt                     domain package agency         testAgencyRegisters
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/NewFile.kt                     domain package agency         testAgencyRegisters, testVisitBalance (imports package agency)
       """.trimIndent(),
     )
   }
@@ -351,7 +351,7 @@ class SelectiveTestsBehaviourTest {
   fun `blank lines and surrounding spaces in the changes list are ignored`() {
     write("changed.txt", "\n  README.md  \n\n$test/agency/AgencyIntTest.kt\n")
 
-    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters"]}""")
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters","testVisitBalance"]}""")
   }
 
   @Test

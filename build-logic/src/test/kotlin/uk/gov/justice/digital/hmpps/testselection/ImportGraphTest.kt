@@ -107,15 +107,20 @@ class ImportGraphTest {
   }
 
   @Test
-  fun `a changed file missing from the sources, such as a deleted one, uses the package level importers`() {
+  fun `an unresolved import selects the importing test suite for any changed file in the package, existing or deleted`() {
     val graph = graph(
       provider,
+      // the declaration regexes miss an annotation with a qualified name
+      source("courtsentencing", "Annotated", "@kotlin.Suppress(\"unused\") class Annotated"),
       source("movements", "Importer", "import $prefix.courtsentencing.Deleted"),
       source("alerts", "Importer", "import $prefix.courtsentencing.CourtSentencingMappingApiService"),
+      source("agency", "Importer", "import $prefix.courtsentencing.Annotated"),
     )
 
-    assertThat(graph.importingTestSuites(path("courtsentencing", "Deleted"))).containsOnlyKeys("testMovements")
-    assertThat(graph.importingTestSuites(provider.first)).containsOnlyKeys("testAlerts")
+    assertThat(graph.importingTestSuites(path("courtsentencing", "Deleted"))).containsOnlyKeys("testMovements", "testAgencyRegisters")
+    assertThat(graph.importingTestSuites(path("courtsentencing", "Annotated"))).containsOnlyKeys("testMovements", "testAgencyRegisters")
+    assertThat(graph.importingTestSuites(provider.first)).containsOnlyKeys("testAlerts", "testMovements", "testAgencyRegisters")
+    assertThat(graph.importingTestSuites(provider.first)["testMovements"]).isEqualTo(Importing(TestSuite("testMovements"), "imports package courtsentencing"))
   }
 
   @Test

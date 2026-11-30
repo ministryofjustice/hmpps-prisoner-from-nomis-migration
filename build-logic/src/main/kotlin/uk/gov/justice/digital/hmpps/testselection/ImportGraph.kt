@@ -10,10 +10,7 @@ import java.io.File
 
 // Which test suites use the code in a file, a package or a generated model, other than the test suite the code
 // belongs to.
-class ImportGraph private constructor(
-  private val imports: List<ResolvedImport>,
-  private val indexedFiles: Set<FilePath>,
-) {
+class ImportGraph private constructor(private val imports: List<ResolvedImport>) {
   /**
    * The test suites that import [path]. For a source file, the other test suites that import it or its package; for
    * a spec, the test suites that import its generated code, or `test` if nothing does and the model has its own test
@@ -38,15 +35,12 @@ class ImportGraph private constructor(
     val pkg = location.topLevelPackage
     if (pkg == null || pkg.isShared) return emptyList()
     val importsPackage = "imports package $pkg"
-    val importersOfFile = when (path) {
-      in indexedFiles -> importersOf { it is DeclaringFiles && path in it.paths }
-        .importingBecause("imports ${location.relativePath}")
-      // a file that is no longer in the sources, such as a deleted one, is matched by package
-      else -> importersOf { it == UndeclaredName(pkg) }.importingBecause(importsPackage)
-    }
+    val importersOfFile = importersOf { it is DeclaringFiles && path in it.paths }
+      .importingBecause("imports ${location.relativePath}")
+    val importersOfUndeclaredNames = importersOf { it == UndeclaredName(pkg) }.importingBecause(importsPackage)
     val importersOfPackage = importersOf { it == WholePackage(pkg) }.importingBecause(importsPackage)
     val ownTestSuite = models.testSuiteOfPackage(pkg)
-    return (importersOfFile + importersOfPackage).filter { it.testSuite != ownTestSuite }
+    return (importersOfFile + importersOfUndeclaredNames + importersOfPackage).filter { it.testSuite != ownTestSuite }
   }
 
   private fun importingSuitesOfSpec(spec: Spec, models: ProjectModels): List<SelectedTestSuite> {
@@ -80,7 +74,8 @@ class ImportGraph private constructor(
     // a wildcard import of a package
     data class WholePackage(val pkg: TopLevelPackage) : ImportTarget
 
-    // a name in the package that no indexed file declares, such as one from a deleted file
+    // a name in the package that no parsed declaration matches: one the regexes missed, or one from a deleted file, so
+    // it may be in any file of the package
     data class UndeclaredName(val pkg: TopLevelPackage) : ImportTarget
   }
 
@@ -110,7 +105,7 @@ class ImportGraph private constructor(
   }
 
   companion object {
-    val EMPTY = ImportGraph(emptyList(), emptySet())
+    val EMPTY = ImportGraph(emptyList())
 
     /**
      * Builds the [ImportGraph] from the project's Kotlin sources, recording what each import of a file in a domain
@@ -126,7 +121,7 @@ class ImportGraph private constructor(
         val testSuite = models.testSuiteOfPackage(domainPackages.getValue(file.path))
         file.importsBelow(models.packagePrefix).mapNotNull(resolver::targetOf).map { ResolvedImport(testSuite, it) }
       }
-      return ImportGraph(imports, indexedFiles = domainPackages.keys)
+      return ImportGraph(imports)
     }
 
     // the top-level package of each source file; classes in the prefix package itself are left out: they belong to no
