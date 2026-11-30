@@ -60,7 +60,7 @@ class SelectiveTestsPluginTest {
 
   @Test
   fun `off ignores the diff and writes no summary`() {
-    task.changedFiles.set(changedFiles("README.md"))
+    task.changedFilesList.set(changedFiles("README.md"))
     task.summaryFile.set("summary.md")
 
     assertThat(run()).isEqualTo(allMatrix)
@@ -70,7 +70,7 @@ class SelectiveTestsPluginTest {
   @Test
   fun `shadow prints every suite and writes the would run summary`() {
     task.mode.set(SelectionMode.SHADOW)
-    task.changedFiles.set(changedFiles("$base/agency/A.kt"))
+    task.changedFilesList.set(changedFiles("$base/agency/A.kt"))
     task.summaryFile.set("summary.md")
 
     assertThat(run()).isEqualTo(allMatrix)
@@ -80,7 +80,7 @@ class SelectiveTestsPluginTest {
   @Test
   fun `shadow without a summary file only prints the matrix`() {
     task.mode.set(SelectionMode.SHADOW)
-    task.changedFiles.set(changedFiles("README.md"))
+    task.changedFilesList.set(changedFiles("README.md"))
 
     assertThat(run()).isEqualTo(allMatrix)
   }
@@ -88,7 +88,7 @@ class SelectiveTestsPluginTest {
   @Test
   fun `on prints only the selected suites`() {
     task.mode.set(SelectionMode.ON)
-    task.changedFiles.set(changedFiles("$base/agency/A.kt"))
+    task.changedFilesList.set(changedFiles("$base/agency/A.kt"))
 
     assertThat(run()).isEqualTo("""{"tests":["testAgencyRegisters"]}""")
   }
@@ -96,7 +96,7 @@ class SelectiveTestsPluginTest {
   @Test
   fun `on prints no suites when nothing relevant changed`() {
     task.mode.set(SelectionMode.ON)
-    task.changedFiles.set(changedFiles("README.md"))
+    task.changedFilesList.set(changedFiles("README.md"))
 
     assertThat(run()).isEqualTo("""{"tests":[]}""")
   }
@@ -106,7 +106,7 @@ class SelectiveTestsPluginTest {
     task.mode.set(SelectionMode.ON)
     assertThat(run()).isEqualTo(allMatrix)
 
-    task.changedFiles.set(changedFiles("README.md"))
+    task.changedFilesList.set(changedFiles("README.md"))
     task.runAll.set(true)
     assertThat(run()).isEqualTo(allMatrix)
   }
@@ -114,7 +114,7 @@ class SelectiveTestsPluginTest {
   @Test
   fun `a missing changed files list is an empty diff, and is not read at all when off or run all`() {
     val missing = File(dir, "missing.txt").path
-    task.changedFiles.set(missing)
+    task.changedFilesList.set(missing)
 
     assertThat(run()).isEqualTo(allMatrix)
 
@@ -146,7 +146,7 @@ class SelectiveTestsPluginTest {
   @Test
   fun `explainSelectTests reads the changed files from a list instead of git when given one`() {
     val explain = project.tasks.getByName("explainSelectTests") as ExplainSelectTestsTask
-    explain.changedFiles.set(changedFiles("$base/agency/A.kt", "README.md"))
+    explain.changedFilesList.set(changedFiles("$base/agency/A.kt", "README.md"))
 
     val out = ByteArrayOutputStream()
     val original = System.out

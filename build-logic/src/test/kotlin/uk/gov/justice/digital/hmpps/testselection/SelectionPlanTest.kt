@@ -6,46 +6,49 @@ import org.junit.jupiter.api.Test
 class SelectionPlanTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
   private val base = "src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration"
-  private val models = listOf(
-    ModelConfiguration(name = "alerts", packageName = "alerts", testPackageName = "alerts", url = "http://localhost"),
-    ModelConfiguration(name = "casenotes", packageName = "casenotes", testPackageName = "casenotes", url = "http://localhost"),
-    ModelConfiguration(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
+  private val models = ProjectModels(
+    listOf(
+      ModelConfiguration(name = "alerts", packageName = "alerts", testPackageName = "alerts", url = "http://localhost"),
+      ModelConfiguration(name = "casenotes", packageName = "casenotes", testPackageName = "casenotes", url = "http://localhost"),
+      ModelConfiguration(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
+    ),
+    prefix,
   )
-  private val allSuites = listOf("test", "testAgencyRegisters", "testAlerts", "testCasenotes")
+  private val allSuites = listOf("test", "testAgencyRegisters", "testAlerts", "testCasenotes").map(::TestSuite)
 
-  private fun plan(vararg files: String, runAll: Boolean = false) = select(files.toList(), runAll, models, prefix)
+  private fun plan(vararg files: String, runAll: Boolean = false) = select(files.map(::FilePath), runAll, models)
 
   @Test
   fun `features are unioned and sorted with test first`() {
     val result = plan("$base/casenotes/A.kt", "$base/alerts/A.kt", "$base/health/A.kt", "$base/alerts/B.kt")
 
-    assertThat(result.suites).containsExactly("test", "testAlerts", "testCasenotes")
-    assertThat(result.allSuites).isEqualTo(allSuites)
+    assertThat(result.selectedTestSuites).containsExactly(TestSuite("test"), TestSuite("testAlerts"), TestSuite("testCasenotes"))
+    assertThat(result.allTestSuites).isEqualTo(allSuites)
   }
 
   @Test
   fun `no suites when nothing can affect the tests`() {
-    assertThat(plan("README.md", "helm_deploy/values-dev.yaml").suites).isEmpty()
+    assertThat(plan("README.md", "helm_deploy/values-dev.yaml").selectedTestSuites).isEmpty()
   }
 
   @Test
   fun `a shared file runs everything even alongside features`() {
-    assertThat(plan("$base/alerts/A.kt", "$base/service/S.kt").suites).isEqualTo(allSuites)
+    assertThat(plan("$base/alerts/A.kt", "$base/service/S.kt").selectedTestSuites).isEqualTo(allSuites)
   }
 
   @Test
   fun `an unclassified file runs everything`() {
-    assertThat(plan("$base/alerts/A.kt", "mystery.txt").suites).isEqualTo(allSuites)
+    assertThat(plan("$base/alerts/A.kt", "mystery.txt").selectedTestSuites).isEqualTo(allSuites)
   }
 
   @Test
   fun `an empty diff runs everything`() {
-    assertThat(plan().suites).isEqualTo(allSuites)
+    assertThat(plan().selectedTestSuites).isEqualTo(allSuites)
   }
 
   @Test
   fun `run all runs everything even when files are irrelevant`() {
-    assertThat(plan("README.md", runAll = true).suites).isEqualTo(allSuites)
+    assertThat(plan("README.md", runAll = true).selectedTestSuites).isEqualTo(allSuites)
   }
 
   @Test

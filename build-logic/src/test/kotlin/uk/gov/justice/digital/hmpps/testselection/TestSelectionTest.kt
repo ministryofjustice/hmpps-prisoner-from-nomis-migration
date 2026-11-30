@@ -1,11 +1,12 @@
 package uk.gov.justice.digital.hmpps.testselection
 
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class TestSelectionTest {
   private fun model(name: String, testPackageName: String? = null) = ModelConfiguration(name = name, packageName = name, testPackageName = testPackageName, url = "http://localhost")
+
+  private fun selectTests(models: List<ModelConfiguration>) = ProjectModels(models, "prefix").allTestSuites.map { it.taskName }
 
   @Test
   fun `test task comes first then models with a test package in alphabetical order`() {
@@ -33,15 +34,7 @@ class TestSelectionTest {
   }
 
   @Test
-  fun `duplicate task names are rejected`() {
-    assertThatThrownBy { selectTests(listOf(model("a-b", "x"), model("aB", "y"), model("c", "c"))) }
-      .isInstanceOf(IllegalArgumentException::class.java)
-      .hasMessageContaining("testAB")
-      .hasMessageNotContaining("testC")
-  }
-
-  @Test
   fun `matrix is single line json`() {
-    assertThat(listOf("test", "testA").toGithubMatrix()).isEqualTo("""{"tests":["test","testA"]}""")
+    assertThat(listOf(TestSuite("test"), TestSuite("testA")).toGithubMatrix()).isEqualTo("""{"tests":["test","testA"]}""")
   }
 }

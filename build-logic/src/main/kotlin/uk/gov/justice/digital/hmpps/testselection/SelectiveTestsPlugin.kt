@@ -11,6 +11,10 @@ import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.options.Option
+import uk.gov.justice.digital.hmpps.testselection.SelectionMode.OFF
+import uk.gov.justice.digital.hmpps.testselection.SelectionMode.ON
+import uk.gov.justice.digital.hmpps.testselection.SelectionMode.SHADOW
+import java.io.File
 import javax.inject.Inject
 
 abstract class SelectiveTestsExtension {
@@ -18,24 +22,52 @@ abstract class SelectiveTestsExtension {
   abstract val packagePrefix: Property<String>
 }
 
-abstract class SelectTestsTask : DefaultTask() {
+// What both selection tasks share: the models, and planning which test suites a list of changed files needs.
+abstract class TestSelectionTask : DefaultTask() {
   @get:Input
   abstract val models: ListProperty<ModelConfiguration>
 
   @get:Input
   abstract val packagePrefix: Property<String>
 
+  @get:Inject
+  abstract val layout: ProjectLayout
+
+  protected fun planChanges(changedFiles: List<String>, runAll: Boolean): SelectionPlan {
+    val paths = changedFiles.toFilePaths()
+    return select(paths, runAll, projectModels())
+  }
+
+  // a list that does not exist is treated as no changes
+  protected fun readChangedFiles(path: String) = projectFile(path).takeIf { it.exists() }?.readLines().orEmpty()
+
+  protected fun projectModels() = ProjectModels(models.get(), packagePrefix.get())
+
+  protected fun projectFile(path: String): File = layout.projectDirectory.file(path).asFile
+}
+
+enum class SelectionMode { OFF, SHADOW, ON }
+
+/**
+ * `selectTests`: prints the test suites for CI to run as a GitHub matrix. [SelectionMode.OFF] prints every test suite;
+ * [SelectionMode.SHADOW] also prints every test suite, but writes what the changed files need to the summary file;
+ * [SelectionMode.ON] prints only the test suites the changed files need.
+ */
+abstract class SelectTestsTask : TestSelectionTask() {
   @get:Input
   @get:Optional
   @get:Option(option = "changed-files", description = "File of newline-separated changed paths")
-  abstract val changedFiles: Property<String>
+  abstract val changedFilesList: Property<String>
 
   @get:Input
   @get:Option(option = "run-all", description = "Run every suite regardless of the changed files")
   abstract val runAll: Property<Boolean>
 
   @get:Input
-  @get:Option(option = "mode", description = "off prints every suite, shadow also writes the would-run summary, on prints the selected suites")
+  @get:Option(
+    option = "mode",
+    description = "off prints every suite, shadow also writes the would-run summary, on prints the selected suites",
+  )
   abstract val mode: Property<SelectionMode>
 
   @get:Input
@@ -43,38 +75,37 @@ abstract class SelectTestsTask : DefaultTask() {
   @get:Option(option = "summary-file", description = "Where shadow mode writes the markdown summary")
   abstract val summaryFile: Property<String>
 
-  @get:Inject
-  abstract val layout: ProjectLayout
-
   init {
     runAll.convention(false)
-    mode.convention(SelectionMode.OFF)
+    mode.convention(OFF)
   }
 
   @TaskAction
   fun print() {
-    val allSuites = selectTests(models.get())
-    if (mode.get() == SelectionMode.OFF) {
-      println(allSuites.toGithubMatrix())
-      return
+    when (mode.get()) {
+      OFF -> printMatrix(projectModels().allTestSuites)
+      SHADOW -> planChanges(changedFiles(), runAll.get()).also {
+        writeSummary(it)
+        printMatrix(it.allTestSuites)
+      }
+      ON -> printMatrix(planChanges(changedFiles(), runAll.get()).selectedTestSuites)
     }
-    val changed = changedFiles.orNull?.let { layout.projectDirectory.file(it).asFile }?.takeIf { it.exists() }?.readLines().orEmpty()
-    val plan = select(changed, runAll.get(), models.get(), packagePrefix.get())
-    val suites = if (mode.get() == SelectionMode.ON) plan.suites else plan.allSuites
-    if (mode.get() == SelectionMode.SHADOW) {
-      summaryFile.orNull?.let { layout.projectDirectory.file(it).asFile.writeText(plan.toMarkdown()) }
-    }
-    println(suites.toGithubMatrix())
   }
+
+  private fun changedFiles() = changedFilesList.orNull?.let(::readChangedFiles).orEmpty()
+
+  private fun writeSummary(plan: SelectionPlan) {
+    summaryFile.orNull?.let { projectFile(it).writeText(plan.toMarkdown()) }
+  }
+
+  private fun printMatrix(testSuites: List<TestSuite>) = println(testSuites.toGithubMatrix())
 }
 
-abstract class ExplainSelectTestsTask : DefaultTask() {
-  @get:Input
-  abstract val models: ListProperty<ModelConfiguration>
-
-  @get:Input
-  abstract val packagePrefix: Property<String>
-
+/**
+ * `explainSelectTests`: prints, as a text table, which test suites the changes on this branch since it left [base]
+ * would need and why. For developers to run locally; it applies the same rules as [SelectTestsTask].
+ */
+abstract class ExplainSelectTestsTask : TestSelectionTask() {
   @get:Input
   @get:Option(option = "base", description = "Branch to compare against, defaults to origin/main")
   abstract val base: Property<String>
@@ -82,10 +113,7 @@ abstract class ExplainSelectTestsTask : DefaultTask() {
   @get:Input
   @get:Optional
   @get:Option(option = "changed-files", description = "File of newline-separated changed paths, instead of asking git")
-  abstract val changedFiles: Property<String>
-
-  @get:Inject
-  abstract val layout: ProjectLayout
+  abstract val changedFilesList: Property<String>
 
   // lets tests supply the files instead of running git
   @get:Internal
@@ -96,14 +124,18 @@ abstract class ExplainSelectTestsTask : DefaultTask() {
   }
 
   @TaskAction
-  fun print() {
-    val changed = changedFilesProvider?.invoke()
-      ?: changedFiles.orNull?.let { layout.projectDirectory.file(it).asFile.takeIf { file -> file.exists() }?.readLines().orEmpty() }
-      ?: changedFilesSince(base.get(), layout.projectDirectory.asFile)
-    println(select(changed, false, models.get(), packagePrefix.get()).toText())
-  }
+  fun print() = println(planChanges(changedFiles(), runAll = false).toText())
+
+  private fun changedFiles() = changedFilesProvider?.invoke()
+    ?: changedFilesList.orNull?.let(::readChangedFiles)
+    ?: changedFilesSince(base.get(), layout.projectDirectory.asFile)
 }
 
+/**
+ * Registers `selectTests` and `explainSelectTests` and, once the build script has been evaluated, each model's tasks:
+ * writing its spec, generating its client and, if it has a test package, its own test suite.
+ * Configured by the `selectiveTests` extension.
+ */
 class SelectiveTestsPlugin : Plugin<Project> {
   override fun apply(project: Project) {
     val extension = project.extensions.create("selectiveTests", SelectiveTestsExtension::class.java)
