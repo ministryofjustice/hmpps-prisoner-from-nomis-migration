@@ -8,7 +8,6 @@ data class ImportGraph(
   val wildcardConsumers: Map<String, Set<String>> = emptyMap(),
   val unresolvedConsumers: Map<String, Set<String>> = emptyMap(),
   val specConsumers: Map<String, Set<String>> = emptyMap(),
-  val indexedFiles: Set<String> = emptySet(),
 ) {
   fun consumersOf(path: String, models: List<ModelConfiguration>, packagePrefix: String): List<ExtraSuite> {
     val extras = sortedMapOf<String, String>()
@@ -20,8 +19,9 @@ data class ImportGraph(
       relative != null && path.endsWith(".kt") && '/' in relative -> {
         val pkg = relative.substringBefore('/')
         if (pkg !in sharedPackages) {
-          // a file that is no longer in the sources, such as a deleted one, is matched by package
-          if (path in indexedFiles) add(fileConsumers[path], "imports $relative") else add(unresolvedConsumers[pkg], "imports package $pkg")
+          add(fileConsumers[path], "imports $relative")
+          // an import that matched no parsed declaration may name a deleted file or a declaration the regexes missed
+          add(unresolvedConsumers[pkg], "imports package $pkg")
           add(wildcardConsumers[pkg], "imports package $pkg")
         }
       }
@@ -100,7 +100,7 @@ fun buildImportGraph(sources: Map<String, String>, models: List<ModelConfigurati
       }
     }
   }
-  return ImportGraph(fileEdges, wildcardEdges, unresolvedEdges, specEdges, featurePackages.keys)
+  return ImportGraph(fileEdges, wildcardEdges, unresolvedEdges, specEdges)
 }
 
 // Reads every Kotlin source of the project, keyed by path relative to the project directory.
