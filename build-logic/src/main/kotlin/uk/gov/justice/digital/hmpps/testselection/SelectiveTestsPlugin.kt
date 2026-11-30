@@ -79,6 +79,11 @@ abstract class ExplainSelectTestsTask : DefaultTask() {
   @get:Option(option = "base", description = "Branch to compare against, defaults to origin/main")
   abstract val base: Property<String>
 
+  @get:Input
+  @get:Optional
+  @get:Option(option = "changed-files", description = "File of newline-separated changed paths, instead of asking git")
+  abstract val changedFiles: Property<String>
+
   @get:Inject
   abstract val layout: ProjectLayout
 
@@ -92,7 +97,9 @@ abstract class ExplainSelectTestsTask : DefaultTask() {
 
   @TaskAction
   fun print() {
-    val changed = changedFilesProvider?.invoke() ?: changedFilesSince(base.get(), layout.projectDirectory.asFile)
+    val changed = changedFilesProvider?.invoke()
+      ?: changedFiles.orNull?.let { layout.projectDirectory.file(it).asFile.takeIf { file -> file.exists() }?.readLines().orEmpty() }
+      ?: changedFilesSince(base.get(), layout.projectDirectory.asFile)
     println(select(changed, false, models.get(), packagePrefix.get()).toText())
   }
 }

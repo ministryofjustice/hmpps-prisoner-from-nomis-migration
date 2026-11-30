@@ -80,7 +80,7 @@ Models with a `testPackageName` also get their own `test<ModelName>` task. `./gr
 | `--summary-file=<file>` | where `shadow` writes the markdown summary |
 
 To see what your current branch would need, run `./gradlew -q explainSelectTests` (optionally `--base=<branch>`, default
-`origin/main`). It prints the same information as the CI summary as an aligned text table, from the committed, uncommitted and untracked changes since the
+`origin/main`, or `--changed-files=<file>` to give the paths instead of asking git). It prints the same information as the CI summary as an aligned text table, from the committed, uncommitted and untracked changes since the
 branch left the base.
 
 Anything the rules in `build-logic` don't recognise, or that is shared by all features, selects every suite.

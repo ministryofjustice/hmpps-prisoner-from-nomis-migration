@@ -142,4 +142,21 @@ class SelectiveTestsPluginTest {
     assertThat(out.toString()).contains("Would run 1 of 2", "testAgencyRegisters", "README.md")
       .doesNotContain("|", "`")
   }
+
+  @Test
+  fun `explainSelectTests reads the changed files from a list instead of git when given one`() {
+    val explain = project.tasks.getByName("explainSelectTests") as ExplainSelectTestsTask
+    explain.changedFiles.set(changedFiles("$base/agency/A.kt", "README.md"))
+
+    val out = ByteArrayOutputStream()
+    val original = System.out
+    System.setOut(PrintStream(out))
+    try {
+      explain.print()
+    } finally {
+      System.setOut(original)
+    }
+
+    assertThat(out.toString()).contains("Would run 1 of 2", "testAgencyRegisters", "README.md")
+  }
 }
