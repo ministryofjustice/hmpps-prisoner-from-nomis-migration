@@ -186,6 +186,18 @@ class ImportGraphTest {
   }
 
   @Test
+  fun `a wildcard import of a generated package selects the importing test suite for the spec and for source files in the package`() {
+    val extra = path("courtscheduler/model", "Extra")
+    val graph = graph(
+      extra to "package $prefix.courtscheduler.model\n\nclass Extra",
+      source("movements", "Importer", "import $prefix.courtscheduler.model.*"),
+    )
+
+    assertThat(graph.importingTestSuites(extra)).containsOnlyKeys("testMovements")
+    assertThat(graph.importingTestSuites("openapi-specs/court-scheduler-api-docs.json")).containsOnlyKeys("testMovements")
+  }
+
+  @Test
   fun `a spec for a model with its own test suite also selects its importers elsewhere`() {
     val graph = graph(
       source("agency", "Agency", "import $prefix.agencyregisters.model.Agency"),

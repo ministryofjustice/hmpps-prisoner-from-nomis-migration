@@ -79,24 +79,27 @@ class ImportGraph private constructor(private val imports: List<ResolvedImport>)
     data class UndeclaredName(val pkg: TopLevelPackage) : ImportTarget
   }
 
-  // Finds what an import names: the source files declaring it, else the generated packages containing it, else its
-  // package.
+  // Finds what an import names: the source files declaring it, else the generated packages containing it (and, for a
+  // wildcard, the source files in that package too), else its package.
   private class ImportResolver(files: List<KotlinSourceFile>, private val generatedPackages: List<GeneratedPackage>) {
     private val filesByDeclaration = files
       .flatMap { file -> file.declarations.map { name -> (file.packageName to name) to file } }
       .groupBy({ it.first }, { it.second })
 
-    fun targetOf(import: KotlinImport): ImportTarget? {
+    fun targetsOf(import: KotlinImport): List<ImportTarget> {
       val declaringFiles = filesDeclaring(import)
       val generatedPackagesOfImport = generatedPackages.filter { it.contains(import.target) }
       return when {
-        declaringFiles.isNotEmpty() -> DeclaringFiles(declaringFiles.map { it.path })
-        generatedPackagesOfImport.isNotEmpty() -> GeneratedCode(generatedPackagesOfImport.map { it.spec })
-        import.looksLikePackage && import.isWildcard -> WholePackage(import.topLevelPackage)
-        import.looksLikePackage -> UndeclaredName(import.topLevelPackage)
-        else -> null
+        declaringFiles.isNotEmpty() -> listOf(DeclaringFiles(declaringFiles.map { it.path }))
+        generatedPackagesOfImport.isNotEmpty() ->
+          listOfNotNull(GeneratedCode(generatedPackagesOfImport.map { it.spec }), import.wholePackage)
+        else -> listOfNotNull(import.wholePackage ?: import.undeclaredName)
       }
     }
+
+    private val KotlinImport.wholePackage get() = WholePackage(topLevelPackage).takeIf { looksLikePackage && isWildcard }
+
+    private val KotlinImport.undeclaredName get() = UndeclaredName(topLevelPackage).takeIf { looksLikePackage }
 
     private fun filesDeclaring(import: KotlinImport): List<KotlinSourceFile> {
       val declaringFiles = import.declarationCandidates.firstNotNullOfOrNull { filesByDeclaration[it] }
@@ -119,7 +122,7 @@ class ImportGraph private constructor(private val imports: List<ResolvedImport>)
       val resolver = ImportResolver(files, models.generatedPackages)
       val imports = files.filterNot { domainPackages.getValue(it.path).isShared }.flatMap { file ->
         val testSuite = models.testSuiteOfPackage(domainPackages.getValue(file.path))
-        file.importsBelow(models.packagePrefix).mapNotNull(resolver::targetOf).map { ResolvedImport(testSuite, it) }
+        file.importsBelow(models.packagePrefix).flatMap(resolver::targetsOf).map { ResolvedImport(testSuite, it) }
       }
       return ImportGraph(imports)
     }
