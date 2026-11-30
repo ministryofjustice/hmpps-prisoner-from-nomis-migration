@@ -107,5 +107,5 @@ fun buildImportGraph(sources: Map<String, String>, models: List<ModelConfigurati
 fun readKotlinSources(projectDir: File): Map<String, String> = listOf("src/main/kotlin", "src/test/kotlin")
   .map { File(projectDir, it) }
   .filter { it.isDirectory }
-  .flatMap { dir -> dir.walk().filter { it.isFile && it.extension == "kt" }.toList() }
+  .flatMap { dir -> dir.walk().onFail { _, e -> throw e }.filter { it.isFile && it.extension == "kt" }.toList() }
   .associate { it.relativeTo(projectDir).invariantSeparatorsPath to it.readText() }

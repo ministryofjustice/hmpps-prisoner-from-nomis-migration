@@ -203,6 +203,22 @@ class SelectiveTestsPluginTest {
     }
 
     @Test
+    fun `an unreadable source directory runs everything`() {
+      writeProviderAndConsumer()
+      val consumerDir = File(dir, "src/test/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/other")
+      shadow("$base/agency/Provider.kt")
+
+      consumerDir.setReadable(false)
+      try {
+        run()
+      } finally {
+        consumerDir.setReadable(true)
+      }
+
+      assertThat(summary.readText()).contains("2 of 2", "import graph")
+    }
+
+    @Test
     fun `off does not build the graph`() {
       task.sourcesReader = { error("must not be called") }
 
