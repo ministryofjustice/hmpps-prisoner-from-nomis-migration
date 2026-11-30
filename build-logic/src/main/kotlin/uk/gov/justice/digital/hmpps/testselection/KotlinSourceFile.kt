@@ -37,7 +37,7 @@ private val declarationRegexes = listOf(
   Regex("^$ANNOTATIONS$MODIFIERS(?:val|var)\\s+$RECEIVER$NAME\\s*(?::|=|by\\b|get\\b|$)"),
 )
 private val packageRegex = Regex("^package\\s+([\\w.]+)", RegexOption.MULTILINE)
-private val importRegex = Regex("^import\\s+([^\\s;]+)", RegexOption.MULTILINE)
+private val importRegex = Regex("^import\\s+((?:`[^`]+`|[^\\s;`])+)", RegexOption.MULTILINE)
 
 private fun declaredName(line: String): String? {
   val match = declarationRegexes.firstNotNullOfOrNull { it.find(line) }

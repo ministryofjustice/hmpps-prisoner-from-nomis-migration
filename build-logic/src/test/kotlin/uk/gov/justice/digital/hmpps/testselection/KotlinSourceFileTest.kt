@@ -16,9 +16,9 @@ class KotlinSourceFileTest {
 
   @Test
   fun `imports are the qualified names, including wildcards, without aliases, backticks or semicolons`() {
-    val file = parse("package a\n\nimport a.b.C\nimport a.b.*\nimport a.b.D as E\nimport a.`fun`.F;\n\nclass A")
+    val file = parse("package a\n\nimport a.b.C\nimport a.b.*\nimport a.b.D as E\nimport a.`fun`.F;\nimport a.b.`G H` as I\n\nclass A")
 
-    assertThat(file.imports).containsExactly("a.b.C", "a.b.*", "a.b.D", "a.fun.F")
+    assertThat(file.imports).containsExactly("a.b.C", "a.b.*", "a.b.D", "a.fun.F", "a.b.G H")
   }
 
   @Test
