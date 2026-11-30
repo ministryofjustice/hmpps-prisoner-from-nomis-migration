@@ -3,6 +3,8 @@ package uk.gov.justice.digital.hmpps.testselection
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import uk.gov.justice.digital.hmpps.testselection.Impact.NoTestSuites
+import uk.gov.justice.digital.hmpps.testselection.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Importing
 
 // The exact output is fixed by SelectiveTestsBehaviourTest; these cover what its fixture project can't reach.
 class SelectionReportTest {
@@ -20,6 +22,13 @@ class SelectionReportTest {
     val file = ClassifiedFile(FilePath("openapi-specs/a|b-api-docs.json"), NoTestSuites("spec a|b has no model"))
 
     assertThat(plan(listOf(file)).toMarkdown()).contains("| spec a\\|b has no model |")
+  }
+
+  @Test
+  fun `the summary escapes markdown in the reasons of importing test suites`() {
+    val file = ClassifiedFile(FilePath("a.kt"), SelectedTestSuites("rule", listOf(Importing(TestSuite("testA"), "imports a|b.kt"))))
+
+    assertThat(plan(listOf(file)).toMarkdown()).contains("| `testA` (imports a\\|b.kt) |")
   }
 
   @Test

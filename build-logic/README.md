@@ -10,10 +10,12 @@ here. The code is in package `testselection` because the repository ignores any 
 ## How a selection works
 
 1. `SelectiveTestsPlugin.kt`: the tasks read the changed files (from `--changed-files` or git) and the mode.
-2. `Selection.kt`, `select`: classifies each changed file by its path (`PathRules.kt`). Everything runs if `--run-all` is
-   set, there are no changed files, or a file affects every test suite. What this repository's paths and packages mean,
-   such as the shared packages, is in `SelectionPolicy.kt`.
-3. `SelectionPlan.kt`: the result. `SelectionReport.kt` prints it as a GitHub matrix, a markdown summary (shadow mode)
+2. `Selection.kt`, `selectWithSources`: builds the import graph (`ImportGraph.kt`) from the Kotlin sources, each read by
+   `KotlinSourceFile.kt`. If that fails, everything runs.
+3. `Selection.kt`, `select`: classifies each changed file by its path (`PathRules.kt`), then adds the test suites that
+   import it from the graph. Everything runs if `--run-all` is set, there are no changed files, or a file affects every
+   test suite. What this repository's paths and packages mean, such as the shared packages, is in `SelectionPolicy.kt`.
+4. `SelectionPlan.kt`: the result. `SelectionReport.kt` prints it as a GitHub matrix, a markdown summary (shadow mode)
    or a text table (`explainSelectTests`).
 
 ## Glossary
@@ -27,10 +29,14 @@ here. The code is in package `testselection` because the repository ignores any 
 | top-level package | A package directly below the prefix, such as `alerts` (`TopLevelPackage`). |
 | source location | Where a Kotlin source file sits below the package prefix directory, such as `alerts/AlertsService.kt` (`SourceLocation`). |
 | domain, domain package | A business area and its top-level package. A domain's tests are in its model's own test suite, or in `test`. |
-| shared package | A top-level package used by every domain, such as `service` (`sharedPackages`). A change to it runs everything. |
+| shared package | A top-level package used by every domain, such as `service` (`sharedPackages`). A change to it runs everything, and its imports aren't followed. |
 | spec | A model's OpenAPI specification, `openapi-specs/<name>-api-docs.json`, with its optional `openapi-generator-ignore-<name>` (`Spec`). |
 | shared spec | A spec whose generated code every domain uses (`sharedSpecs`). A change to it runs everything. |
-| impact | What a changed file needs tested, and the rule that decided it (`Impact`): `NoTestSuites`, `AllTestSuites` (including for a path no rule matches), or `SelectedTestSuites`: the test suite of its domain or, for a spec, of its model (`test` if the model has no own test suite). |
+| generated package | A package of code generated from a spec (`GeneratedPackage`). |
+| impact | What a changed file needs tested, and the rule that decided it (`Impact`): `NoTestSuites`, `AllTestSuites` (including for a path no rule matches), or `SelectedTestSuites`: its domain's own test suite (`Own`), its importing test suites (`Importing`), or, for a spec with its own test suite that nothing imports, `test` (`Fallback`). |
 | classified file | A changed file with its impact (`ClassifiedFile`). |
+| importing test suite | A test suite selected only because it imports the changed file or spec, with the reason (a `SelectedTestSuite.Importing`, with a `reason`). |
+| import graph | Each import of the application's code by a file in a domain package, with the importing file's test suite (`ImportGraph`), built from the imports in `src/main/kotlin` and `src/test/kotlin`. Queried for the test suites importing a changed file, other than the file's own. |
+| import target | What an import names (`ImportTarget`): the files declaring it (`DeclaringFiles`); else a spec's generated packages (`GeneratedCode`); else its top-level package, as a wildcard import (`WholePackage`) or a name no source file declares, such as one from a deleted file (`UndeclaredName`). |
 | selection plan | The selected test suites, every test suite, the classified files and, when everything runs, why (`SelectionPlan`). |
 | mode | `off` prints every test suite; `shadow` prints every test suite and writes what it would run; `on` prints only the selected test suites (`SelectionMode`). |

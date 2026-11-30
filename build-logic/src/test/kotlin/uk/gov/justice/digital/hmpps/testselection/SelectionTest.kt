@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.testselection
 
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
 class SelectionTest {
@@ -50,5 +51,46 @@ class SelectionTest {
 
     assertThat(result.selectedTestSuites).isEqualTo(allTestSuites)
     assertThat(result.runEverythingReason).isEqualTo("run-all requested")
+  }
+
+  @Nested
+  inner class ImportGraphs {
+    private val provider = "$base/alerts/AlertsMappingService.kt"
+    private val graph = ImportGraph.build(
+      sources(
+        provider to "package $prefix.alerts\n\nclass AlertsMappingService",
+        "$base/casenotes/Importer.kt" to "package $prefix.casenotes\n\nimport $prefix.alerts.AlertsMappingService",
+        "$base/agency/Importer.kt" to "package $prefix.agency\n\nimport $prefix.alerts.AlertsMappingService",
+      ),
+      models,
+    )
+
+    @Test
+    fun `importing test suites are added to the sorted union`() {
+      val result = select(paths(provider, "$base/health/A.kt"), false, models, Result.success(graph))
+
+      assertThat(result.selectedTestSuites).isEqualTo(suites("test", "testAgencyRegisters", "testAlerts", "testCasenotes"))
+      assertThat(result.runEverythingReason).isNull()
+    }
+
+    @Test
+    fun `a spec of a model without a test suite selects only its importers, and test when it has none`() {
+      val withScheduler = ProjectModels(modelList + ModelConfiguration(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost"), prefix)
+      val specGraph = ImportGraph.build(
+        sources("$base/casenotes/C.kt" to "package $prefix.casenotes\n\nimport $prefix.courtscheduler.model.CourtEvent"),
+        withScheduler,
+      )
+
+      assertThat(select(paths("openapi-specs/court-scheduler-api-docs.json"), false, withScheduler, Result.success(specGraph)).selectedTestSuites).isEqualTo(suites("testCasenotes"))
+      assertThat(select(paths("openapi-specs/court-scheduler-api-docs.json"), false, withScheduler).selectedTestSuites).isEqualTo(suites("test"))
+    }
+
+    @Test
+    fun `a graph failure runs everything and says why`() {
+      val plan = select(paths(provider), false, models, Result.failure(IllegalStateException("boom")))
+
+      assertThat(plan.selectedTestSuites).isEqualTo(allTestSuites)
+      assertThat(plan.runEverythingReason).contains("import graph", "boom")
+    }
   }
 }

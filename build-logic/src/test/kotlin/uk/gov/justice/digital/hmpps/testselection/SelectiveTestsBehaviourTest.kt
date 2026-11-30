@@ -79,8 +79,15 @@ class SelectiveTestsBehaviourTest {
   }
 
   @Test
-  fun `on prints the test suite of a changed file's domain`() {
+  fun `on prints the test suite of a changed file and the test suites that import it`() {
     changed("$main/agency/AgencyService.kt")
+
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters","testVisitBalance"]}""")
+  }
+
+  @Test
+  fun `on prints only the own test suite of a changed file nobody else imports`() {
+    changed("$test/agency/AgencyIntTest.kt")
 
     assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters"]}""")
   }
@@ -90,6 +97,14 @@ class SelectiveTestsBehaviourTest {
     changed("README.md", ".github/workflows/other.yml", "helm_deploy/values.yaml")
 
     assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":[]}""")
+  }
+
+  @Test
+  fun `a project without test sources still selects`() {
+    File(dir, "src/test").deleteRecursively()
+    changed("$main/agency/AgencyService.kt")
+
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters"]}""")
   }
 
   @Test
@@ -109,14 +124,21 @@ class SelectiveTestsBehaviourTest {
   }
 
   @Test
-  fun `on selects the test suite of a spec's model when it has its own`() {
+  fun `on selects a spec with its own test suite and no importers by its test suite and test`() {
     changed("openapi-specs/agency-registers-api-docs.json")
 
-    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters"]}""")
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["test","testAgencyRegisters"]}""")
   }
 
   @Test
-  fun `on selects test for a spec of a model without its own test suite, and nothing for a spec without a model`() {
+  fun `on selects a spec without its own test suite by the test suites importing its models`() {
+    changed("openapi-generator-ignore-person-location")
+
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["test"]}""")
+  }
+
+  @Test
+  fun `on selects test for a spec without a test suite or importers, and nothing for a spec without a model`() {
     changed("openapi-specs/unused-api-api-docs.json", "openapi-specs/unknown-api-docs.json")
 
     assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["test"]}""")
@@ -129,15 +151,15 @@ class SelectiveTestsBehaviourTest {
     assertThat(gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--summary-file=summary.md")).isEqualTo(everyTestSuite)
     assertThat(summary()).isEqualTo(
       """
-      ## Test selection (would run 2 of 3 test suites)
+      ## Test selection (would run 3 of 3 test suites)
 
-      `test`, `testAgencyRegisters`
+      `test`, `testAgencyRegisters`, `testVisitBalance`
 
       | File | Rule | Test suites |
       | --- | --- | --- |
-      | $main/agency/AgencyService.kt | domain package agency | `testAgencyRegisters` |
+      | $main/agency/AgencyService.kt | domain package agency | `testAgencyRegisters`, `testVisitBalance` (imports agency/AgencyService.kt) |
       | doc/&lt;b&gt;\|notes\`.md | documentation | none |
-      | openapi-specs/person-location-api-docs.json | spec person-location | `test` |
+      | openapi-specs/person-location-api-docs.json | spec person-location | `test` (imports the person-location model) |
       """.trimIndent(),
     )
   }
@@ -174,6 +196,29 @@ class SelectiveTestsBehaviourTest {
   }
 
   @Test
+  fun `sources that cannot be read run everything, but only when the changes are looked at`() {
+    File(dir, "$main/agency/AgencySibling.kt").setReadable(false)
+    changed("README.md")
+
+    assertThat(gradle("selectTests", "--changed-files=changed.txt")).isEqualTo(everyTestSuite)
+    assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--summary-file=summary.md")).isEqualTo(everyTestSuite)
+    gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--summary-file=summary.md")
+    assertThat(summary().replace(dir.canonicalPath, "<dir>")).isEqualTo(
+      """
+      ## Test selection (would run 3 of 3 test suites)
+
+      `test`, `testAgencyRegisters`, `testVisitBalance`
+
+      Everything runs: the import graph could not be built: <dir>/$main/agency/AgencySibling.kt (Permission denied)
+
+      | File | Rule | Test suites |
+      | --- | --- | --- |
+      | README.md | documentation | none |
+      """.trimIndent(),
+    )
+  }
+
+  @Test
   fun `explainSelectTests prints the rule and test suites for every changed file`() {
     changed(
       ".github/workflows/pipeline.yml",
@@ -196,6 +241,7 @@ class SelectiveTestsBehaviourTest {
       "$main/service/SharedService.kt",
       "$main/agency/AgencyService.kt",
       "$main/agency/AgencySibling.kt",
+      "$main/agency/Deleted.kt",
       "$main/visitbalances/VisitBalanceService.kt",
       "$test/visitbalances/VisitBalanceIntTest.kt",
       "$main/incentives/IncentivesService.kt",
@@ -232,16 +278,17 @@ class SelectiveTestsBehaviourTest {
       build-logic/build.gradle.kts                                                                                  build configuration                       all
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/PrisonerFromNomisMigration.kt         application root class                    all
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/service/SharedService.kt              shared package service                    all
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               domain package agency                     testAgencyRegisters
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencySibling.kt               domain package agency                     testAgencyRegisters
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  domain package visitbalances              testVisitBalance
-      src/test/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceIntTest.kt  domain package visitbalances              testVisitBalance
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               domain package agency                     testAgencyRegisters, testVisitBalance (imports agency/AgencyService.kt)
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencySibling.kt               domain package agency                     testAgencyRegisters, test (imports agency/AgencySibling.kt)
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/Deleted.kt                     domain package agency                     testAgencyRegisters, testVisitBalance (imports package agency)
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  domain package visitbalances              testVisitBalance, test (imports package visitbalances)
+      src/test/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceIntTest.kt  domain package visitbalances              testVisitBalance, test (imports package visitbalances)
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/incentives/IncentivesService.kt       domain package incentives                 test
       openapi-specs/nomis-prisoner-api-docs.json                                                                    shared spec nomis-prisoner                all
-      openapi-specs/agency-registers-api-docs.json                                                                  spec agency-registers                     testAgencyRegisters
-      openapi-specs/person-location-api-docs.json                                                                   spec person-location                      test
+      openapi-specs/agency-registers-api-docs.json                                                                  spec agency-registers                     testAgencyRegisters, test (no importers of the agency-registers model found)
+      openapi-specs/person-location-api-docs.json                                                                   spec person-location                      test (imports the person-location model)
       openapi-specs/unknown-api-docs.json                                                                           spec unknown has no model                 none
-      openapi-generator-ignore-person-location                                                                      spec person-location                      test
+      openapi-generator-ignore-person-location                                                                      spec person-location                      test (imports the person-location model)
       unknown.txt                                                                                                   unclassified, runs everything             all
       """.trimIndent(),
     )
@@ -261,12 +308,12 @@ class SelectiveTestsBehaviourTest {
 
     assertThat(gradle("explainSelectTests", "--base=main")).isEqualTo(
       """
-      Would run 2 of 3 test suites: testAgencyRegisters, testVisitBalance
+      Would run 3 of 3 test suites: test, testAgencyRegisters, testVisitBalance
 
       File                                                                                                          Rule                          Test suites
       ------------------------------------------------------------------------------------------------------------  ----------------------------  -----------
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               domain package agency         testAgencyRegisters
-      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  domain package visitbalances  testVisitBalance
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/AgencyService.kt               domain package agency         testAgencyRegisters, testVisitBalance (imports agency/AgencyService.kt)
+      src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/visitbalances/VisitBalanceService.kt  domain package visitbalances  testVisitBalance, test (imports package visitbalances)
       src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration/agency/NewFile.kt                     domain package agency         testAgencyRegisters
       """.trimIndent(),
     )
@@ -305,6 +352,23 @@ class SelectiveTestsBehaviourTest {
     write("changed.txt", "\n  README.md  \n\n$test/agency/AgencyIntTest.kt\n")
 
     assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAgencyRegisters"]}""")
+  }
+
+  @Test
+  fun `a spec imported by its own test suite and others lists its own test suite once`() {
+    write("$test/agency/AgencyModelTest.kt", "package $prefix.agency\n\nimport $prefix.agency.model.Agency")
+    write("$main/incentives/AgencyModelUser.kt", "package $prefix.incentives\n\nimport $prefix.agency.model.Agency")
+    changed("openapi-specs/agency-registers-api-docs.json")
+
+    assertThat(gradle("explainSelectTests", "--changed-files=changed.txt")).isEqualTo(
+      """
+      Would run 2 of 3 test suites: test, testAgencyRegisters
+
+      File                                          Rule                   Test suites
+      --------------------------------------------  ---------------------  -----------
+      openapi-specs/agency-registers-api-docs.json  spec agency-registers  testAgencyRegisters, test (imports the agency-registers model)
+      """.trimIndent(),
+    )
   }
 
   @Test

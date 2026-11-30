@@ -6,10 +6,19 @@ class ProjectModels(private val models: List<ModelConfiguration>, val packagePre
   val allTestSuites: List<TestSuite> =
     listOf(TestSuite.DEFAULT) + models.filter { it.hasOwnTestSuite }.map { it.testSuite }.sorted()
 
+  val generatedPackages: List<GeneratedPackage> = models.flatMap { model ->
+    model.generatedPackages(packagePrefix).map { GeneratedPackage(it, model.spec) }
+  }
+
   fun testSuiteOfPackage(pkg: TopLevelPackage): TestSuite {
     val model = models.firstOrNull { it.testPackageName == pkg.name }
     return model?.testSuite ?: TestSuite.DEFAULT
   }
 
   fun modelOf(spec: Spec) = models.firstOrNull { it.spec == spec }
+}
+
+// A package of code generated from a model's spec.
+data class GeneratedPackage(val packageName: String, val spec: Spec) {
+  fun contains(name: String) = name == packageName || name.startsWith("$packageName.")
 }
