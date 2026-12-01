@@ -53,6 +53,7 @@ class CalculateReleaseDatesDpsApiExtension :
 
   override fun afterAll(context: ExtensionContext) {
     calculateReleaseDatesApi.stop()
+    enableResetBeforeEach = true
   }
 }
 
