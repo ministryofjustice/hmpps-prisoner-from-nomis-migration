@@ -30,7 +30,18 @@ class CalculateReleaseDatesSynchronisationService(
     }
   }
 
-  suspend fun sentenceCalculationUpdated(event: SentenceCalculationEvent) = telemetryClient.trackEvent("$TELEMETRY_PREFIX-updated", event.toTelemetry())
+  suspend fun sentenceCalculationUpdated(event: SentenceCalculationEvent) {
+    val telemetry = event.toTelemetry()
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("$TELEMETRY_PREFIX-updated-skipped", telemetry)
+    } else {
+      track("$TELEMETRY_PREFIX-updated", telemetry) {
+        val calculation = nomisApiService.getSentenceCalculation(event.sentenceCalculationId)
+        dpsApiService.syncUpdated(calculation.toLegacySentenceCalculation())
+          .also { telemetry.addCrdsCalculationId(it) }
+      }
+    }
+  }
 
   suspend fun sentenceCalculationDeleted(event: SentenceCalculationEvent) = telemetryClient.trackEvent("$TELEMETRY_PREFIX-deleted", event.toTelemetry())
 
