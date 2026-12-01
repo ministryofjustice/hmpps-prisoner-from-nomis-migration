@@ -21,6 +21,10 @@ data class ModelConfiguration(
     get() = Spec(name)
   fun generatedModelPackage(packagePrefix: String) = "$packagePrefix.$packageName.model"
   fun generatedApiPackage(packagePrefix: String) = "$packagePrefix.$packageName.api"
+  fun generatedPackages(packagePrefix: String) = listOf(
+    generatedModelPackage(packagePrefix),
+    generatedApiPackage(packagePrefix),
+  )
   val testSuite: TestSuite
     get() = if (hasOwnTestSuite) TestSuite(toTestTaskName()) else TestSuite.DEFAULT
   private val snakeRegex = "-[a-zA-Z]".toRegex()

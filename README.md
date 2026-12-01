@@ -70,7 +70,8 @@ model configuration, including:
 Models with a `testPackageName` also get their own `test<ModelName>` task. `./gradlew -q selectTests` prints all test tasks to run
 (`test` plus each of these) as a GitHub matrix, which CI uses to run the test suites in parallel.
 
-`selectTests` can also work out which test suites a change needs, from the paths of the changed files:
+`selectTests` can also work out which test suites a change needs, from the paths of the changed files and from which
+test suites import the changed code:
 
 | Option | Meaning |
 | --- | --- |
@@ -82,6 +83,12 @@ Models with a `testPackageName` also get their own `test<ModelName>` task. `./gr
 To see what your current branch would need, run `./gradlew -q explainSelectTests` (optionally `--base=<branch>`, default
 `origin/main`, or `--changed-files=<file>` to give the paths instead of asking git). It prints the same information as the CI summary as an aligned text table, from the committed, uncommitted and untracked changes since the
 branch left the base.
+
+A change to a domain's file also selects the other test suites whose sources import it (read from `src/main/kotlin` and
+`src/test/kotlin` when the task runs), and a change to an API spec selects the test suites that import its generated models; the
+table shows these with the reason. Imports of a whole package (`pkg.*`), and imports of names that no declaration found in
+the sources matches (such as one in a deleted file, or one the parsing missed), are matched by package: a change to any file
+in that package selects the importer. Code in shared packages is not followed. If the sources can't be read, everything runs.
 
 Anything the rules in `build-logic` don't recognise, or that is shared by all domains, selects every test suite.
 In CI the mode comes from the `TEST_SELECTION` repository variable (`off`, `shadow` or `on`, default `shadow`), and the

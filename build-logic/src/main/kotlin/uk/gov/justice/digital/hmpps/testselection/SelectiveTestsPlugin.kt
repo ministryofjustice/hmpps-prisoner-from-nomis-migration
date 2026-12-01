@@ -34,7 +34,7 @@ abstract class TestSelectionTask : DefaultTask() {
 
   protected fun planChanges(changedFiles: List<String>, runAll: Boolean): SelectionPlan {
     val paths = changedFiles.toFilePaths()
-    return select(paths, runAll, projectModels())
+    return selectWithSources(paths, runAll, projectModels(), ::readSources)
   }
 
   // a list that does not exist is treated as no changes
@@ -43,6 +43,8 @@ abstract class TestSelectionTask : DefaultTask() {
   protected fun projectModels() = ProjectModels(models.get(), packagePrefix.get())
 
   protected fun projectFile(path: String): File = layout.projectDirectory.file(path).asFile
+
+  private fun readSources() = readKotlinSources(layout.projectDirectory.asFile)
 }
 
 enum class SelectionMode { OFF, SHADOW, ON }
