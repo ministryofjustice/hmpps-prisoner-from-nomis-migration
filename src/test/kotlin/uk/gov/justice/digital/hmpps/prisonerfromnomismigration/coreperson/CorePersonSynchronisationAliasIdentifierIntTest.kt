@@ -202,7 +202,7 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
       @Test
       fun `will pass the existing CPR identifier ids to CPR`() {
         val request: PrisonIdentifiersRequest = CorePersonCprApiExtension.getRequestBody(putRequestedFor(urlPathEqualTo(replaceIdentifiersUrl)))
-        assertThat(request.identifiers.map { it.nomisIdentifierId.nomisSequence to it.cprIdentifierId }).containsExactly(
+        assertThat(request.identifiers.map { it.nomisIdentifierId!!.nomisSequence to it.cprIdentifierId }).containsExactly(
           1 to "cpr-identifier-1",
           2 to null,
         )
