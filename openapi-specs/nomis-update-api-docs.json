@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-11-27.5978.b2bec80"
+    "version" : "2026-11-30.6005.677bdcd"
   },
   "servers" : [ {
     "url" : "https://prisoner-to-nomis-update-dev.hmpps.service.justice.gov.uk",
@@ -2889,6 +2889,35 @@
         }
       }
     },
+    "/calculate-release-dates/{offenderNo}/reconciliation" : {
+      "get" : {
+        "tags" : [ "Calculate Release Dates Reconciliation Resource" ],
+        "operationId" : "prisonerSentenceCalculationsReconciliation",
+        "parameters" : [ {
+          "name" : "offenderNo",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MismatchedPrisonerSentenceCalculation"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bed-assignments/reconciliation/{offenderNo}" : {
       "get" : {
         "tags" : [ "Bed Assignment Reconciliation Resource" ],
@@ -4791,6 +4820,206 @@
           }
         },
         "required" : [ "diffsForDps", "diffsForNomis", "notes", "offenderNo" ]
+      },
+      "MismatchedPrisonerSentenceCalculation" : {
+        "type" : "object",
+        "properties" : {
+          "offenderNo" : {
+            "type" : "string"
+          },
+          "nomisCalculationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "differences" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nomis" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/SentenceCalculation"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "dps" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/SentenceCalculation"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "differences", "nomisCalculationId", "offenderNo", "reason" ]
+      },
+      "SentenceCalculation" : {
+        "type" : "object",
+        "properties" : {
+          "nomisCalculationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bookingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "calculationDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "calculationReasonCode" : {
+            "type" : "string"
+          },
+          "commentText" : {
+            "type" : [ "string", "null" ]
+          },
+          "hdcedCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "hdcedOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "hdcadCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "hdcadOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "etdCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "etdOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "mtdCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "mtdOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "ltdCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "ltdOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "ardCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "ardOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "crdCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "crdOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "pedCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "pedOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "apdCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "apdOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "npdCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "npdOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "ledCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "ledOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "sedCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "sedOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "prrdCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "prrdOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "tariffCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "tariffOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "dprrdCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "dprrdOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "ersedOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "tersedOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "rotlOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "tusedCalculatedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "tusedOverriddenDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          }
+        },
+        "required" : [ "bookingId", "calculationDate", "calculationReasonCode", "nomisCalculationId" ]
       },
       "BedAssignmentDifference" : {
         "type" : "object",
