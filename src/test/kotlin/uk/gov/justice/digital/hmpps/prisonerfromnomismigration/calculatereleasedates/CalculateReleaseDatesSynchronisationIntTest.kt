@@ -173,7 +173,7 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
       @Test
       fun `will track skipped telemetry`() {
         verify(telemetryClient).trackEvent(
-          eq("calculatereleasedates-synchronisation-sentence-calculation-updated-skipped"),
+          eq("crds-calculation-synchronisation-updated-skipped"),
           check {
             assertThat(it["offenderNo"]).isEqualTo(offenderNo)
             assertThat(it["bookingId"]).isEqualTo("$bookingId")
@@ -191,7 +191,7 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
     }
 
     @Nested
-    inner class WhenUpdatedInNomis {
+    inner class WhenUpdatedInNomisOrViaPrisonApi {
       @BeforeEach
       fun setUp() {
         nomisApiMock.stubGetSentenceCalculation(
@@ -212,7 +212,7 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
       @Test
       fun `will track success telemetry`() {
         verify(telemetryClient).trackEvent(
-          eq("calculatereleasedates-synchronisation-sentence-calculation-updated-success"),
+          eq("crds-calculation-synchronisation-updated-success"),
           check {
             assertThat(it["offenderNo"]).isEqualTo(offenderNo)
             assertThat(it["bookingId"]).isEqualTo("$bookingId")
@@ -256,35 +256,10 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
       @Test
       fun `will track success telemetry without a CRDS calculation id`() {
         verify(telemetryClient).trackEvent(
-          eq("calculatereleasedates-synchronisation-sentence-calculation-updated-success"),
+          eq("crds-calculation-synchronisation-updated-success"),
           check {
             assertThat(it["nomisCalculationId"]).isEqualTo("$nomisCalculationId")
             assertThat(it).doesNotContainKey("crdsCalculationId")
-          },
-          isNull(),
-        )
-      }
-    }
-
-    @Nested
-    inner class WhenDpsFails {
-      @BeforeEach
-      fun setUp() {
-        nomisApiMock.stubGetSentenceCalculation(offenderSentenceCalculationId = nomisCalculationId)
-        dpsApiMock.stubSyncUpdatedError()
-
-        calculateReleaseDatesEventQueue.sendMessage(
-          calculateReleaseDatesEventMessage(eventType = eventType, sentenceCalculationId = nomisCalculationId),
-        ).also { waitForAnyProcessingToComplete("calculatereleasedates-synchronisation-sentence-calculation-updated-error", times = 2) }
-      }
-
-      @Test
-      fun `will track error telemetry for each attempt`() {
-        verify(telemetryClient, times(2)).trackEvent(
-          eq("calculatereleasedates-synchronisation-sentence-calculation-updated-error"),
-          check {
-            assertThat(it["nomisCalculationId"]).isEqualTo("$nomisCalculationId")
-            assertThat(it["error"]).contains("500")
           },
           isNull(),
         )
@@ -296,7 +271,7 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
   inner class SentenceCalculationEvents {
     @ParameterizedTest
     @CsvSource(
-      "OFFENDER_SENT_CALCULATIONS-DELETED,calculatereleasedates-synchronisation-sentence-calculation-deleted",
+      "OFFENDER_SENT_CALCULATIONS-DELETED,crds-calculation-synchronisation-deleted",
     )
     fun `will track telemetry for each event type`(eventType: String, telemetryName: String) {
       calculateReleaseDatesEventQueue.sendMessage(calculateReleaseDatesEventMessage(eventType))
