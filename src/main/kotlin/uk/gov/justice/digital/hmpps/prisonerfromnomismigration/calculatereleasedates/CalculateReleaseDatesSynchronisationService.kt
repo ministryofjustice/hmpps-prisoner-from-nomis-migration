@@ -8,7 +8,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetry
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.trackEvent
 
-private const val TELEMETRY_PREFIX = "calculatereleasedates-synchronisation-sentence-calculation"
+private const val TELEMETRY_PREFIX = "crds-calculation-synchronisation"
 
 @Service
 class CalculateReleaseDatesSynchronisationService(
