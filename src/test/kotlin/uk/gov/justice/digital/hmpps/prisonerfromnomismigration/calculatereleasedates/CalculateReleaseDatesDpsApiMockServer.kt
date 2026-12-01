@@ -18,7 +18,6 @@ import tools.jackson.databind.json.JsonMapper
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates.model.LegacySentenceCalculationDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates.model.LegacySentenceCalculationMigrationResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates.model.LegacySentenceCalculationToCrdsMappingResult
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ErrorResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.getRequestBody
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -96,10 +95,6 @@ class CalculateReleaseDatesDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
     stubFor(post("/legacy-sentence-calculation/sync").willReturn(jsonOk(response)))
   }
 
-  fun stubSyncNewError(status: HttpStatus = HttpStatus.INTERNAL_SERVER_ERROR) {
-    stubFor(post("/legacy-sentence-calculation/sync").willReturn(jsonError(status)))
-  }
-
   fun stubSyncUpdated(response: LegacySentenceCalculationToCrdsMappingResult = mappingResult()) {
     stubFor(put("/legacy-sentence-calculation/sync").willReturn(jsonOk(response)))
   }
@@ -122,11 +117,6 @@ class CalculateReleaseDatesDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
       ),
     )
   }
-
-  private fun jsonError(status: HttpStatus) = aResponse()
-    .withHeader("Content-Type", "application/json")
-    .withBody(jsonMapper.writeValueAsString(ErrorResponse(status = status.value())))
-    .withStatus(status.value())
 
   private fun jsonOk(body: Any) = aResponse()
     .withHeader("Content-Type", "application/json")
