@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates
 
 import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
+import com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
@@ -10,13 +11,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.CsvSource
 import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates.CalculateReleaseDatesDpsApiExtension.Companion.calculateReleaseDatesApi
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates.CalculateReleaseDatesDpsApiMockServer.Companion.mappingResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates.model.LegacySentenceCalculationDto
@@ -268,24 +269,99 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
   }
 
   @Nested
-  inner class SentenceCalculationEvents {
-    @ParameterizedTest
-    @CsvSource(
-      "OFFENDER_SENT_CALCULATIONS-DELETED,crds-calculation-synchronisation-deleted",
-    )
-    fun `will track telemetry for each event type`(eventType: String, telemetryName: String) {
-      calculateReleaseDatesEventQueue.sendMessage(calculateReleaseDatesEventMessage(eventType))
-        .also { waitForAnyProcessingToComplete() }
+  @DisplayName("OFFENDER_SENT_CALCULATIONS-DELETED")
+  inner class SentenceCalculationDeleted {
+    private val eventType = "OFFENDER_SENT_CALCULATIONS-DELETED"
 
-      verify(telemetryClient).trackEvent(
-        eq(telemetryName),
-        check {
-          assertThat(it["offenderNo"]).isEqualTo("A1234KT")
-          assertThat(it["bookingId"]).isEqualTo("123456")
-          assertThat(it["nomisCalculationId"]).isEqualTo("98765")
-        },
-        isNull(),
-      )
+    @Nested
+    inner class WhenDeletedInDps {
+      @BeforeEach
+      fun setUp() {
+        calculateReleaseDatesEventQueue.sendMessage(
+          calculateReleaseDatesEventMessage(
+            eventType = eventType,
+            sentenceCalculationId = nomisCalculationId,
+            auditModuleName = "DPS_SYNCHRONISATION",
+          ),
+        ).also { waitForAnyProcessingToComplete() }
+      }
+
+      @Test
+      fun `will track skipped telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("crds-calculation-synchronisation-deleted-skipped"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["bookingId"]).isEqualTo("$bookingId")
+            assertThat(it["nomisCalculationId"]).isEqualTo("$nomisCalculationId")
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will not call dps api`() {
+        dpsApiMock.verify(0, deleteRequestedFor(anyUrl()))
+      }
+    }
+
+    @Nested
+    inner class WhenDeletedInNomisOrViaPrisonApi {
+      @BeforeEach
+      fun setUp() {
+        dpsApiMock.stubSyncDeleted(nomisCalculationId = nomisCalculationId)
+
+        calculateReleaseDatesEventQueue.sendMessage(
+          calculateReleaseDatesEventMessage(eventType = eventType, sentenceCalculationId = nomisCalculationId),
+        ).also { waitForAnyProcessingToComplete() }
+      }
+
+      @Test
+      fun `will track success telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("crds-calculation-synchronisation-deleted-success"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["bookingId"]).isEqualTo("$bookingId")
+            assertThat(it["nomisCalculationId"]).isEqualTo("$nomisCalculationId")
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will not call nomis api`() {
+        nomisApi.verify(0, getRequestedFor(anyUrl()))
+      }
+
+      @Test
+      fun `will delete the sentence calculation in DPS`() {
+        dpsApiMock.verify(deleteRequestedFor(urlPathEqualTo("/legacy-sentence-calculation/sync/$nomisCalculationId")))
+      }
+    }
+
+    @Nested
+    inner class WhenDpsNotFound {
+      @BeforeEach
+      fun setUp() {
+        dpsApiMock.stubSyncDeletedError(nomisCalculationId = nomisCalculationId, status = HttpStatus.NOT_FOUND)
+
+        calculateReleaseDatesEventQueue.sendMessage(
+          calculateReleaseDatesEventMessage(eventType = eventType, sentenceCalculationId = nomisCalculationId),
+        ).also { waitForAnyProcessingToComplete("crds-calculation-synchronisation-deleted-error", times = 2) }
+      }
+
+      @Test
+      fun `will track error telemetry`() {
+        verify(telemetryClient, times(2)).trackEvent(
+          eq("crds-calculation-synchronisation-deleted-error"),
+          check {
+            assertThat(it["nomisCalculationId"]).isEqualTo("$nomisCalculationId")
+            assertThat(it["error"]).contains("404")
+          },
+          isNull(),
+        )
+      }
     }
   }
 }
