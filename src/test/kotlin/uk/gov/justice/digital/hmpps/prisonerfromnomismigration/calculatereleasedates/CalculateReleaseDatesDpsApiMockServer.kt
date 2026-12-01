@@ -112,6 +112,10 @@ class CalculateReleaseDatesDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
     stubFor(delete("/legacy-sentence-calculation/sync/$nomisCalculationId").willReturn(status(HttpStatus.NO_CONTENT.value())))
   }
 
+  fun stubSyncDeletedError(nomisCalculationId: Long = 12345, status: HttpStatus = HttpStatus.INTERNAL_SERVER_ERROR) {
+    stubFor(delete("/legacy-sentence-calculation/sync/$nomisCalculationId").willReturn(jsonError(status)))
+  }
+
   fun stubGetAllForPrisoner(prisonerId: String = "A1234KT", response: List<LegacySentenceCalculationDto> = listOf(legacySentenceCalculation(prisonerId = prisonerId))) {
     stubFor(get("/legacy-sentence-calculation/$prisonerId").willReturn(jsonOk(response)))
   }

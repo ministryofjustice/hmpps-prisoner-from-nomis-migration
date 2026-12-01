@@ -43,7 +43,16 @@ class CalculateReleaseDatesSynchronisationService(
     }
   }
 
-  suspend fun sentenceCalculationDeleted(event: SentenceCalculationEvent) = telemetryClient.trackEvent("$TELEMETRY_PREFIX-deleted", event.toTelemetry())
+  suspend fun sentenceCalculationDeleted(event: SentenceCalculationEvent) {
+    val telemetry = event.toTelemetry()
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("$TELEMETRY_PREFIX-deleted-skipped", telemetry)
+    } else {
+      track("$TELEMETRY_PREFIX-deleted", telemetry) {
+        dpsApiService.syncDeleted(event.sentenceCalculationId)
+      }
+    }
+  }
 
   private fun SentenceCalculationEvent.toTelemetry() = telemetryOf(
     "offenderNo" to offenderIdDisplay,
