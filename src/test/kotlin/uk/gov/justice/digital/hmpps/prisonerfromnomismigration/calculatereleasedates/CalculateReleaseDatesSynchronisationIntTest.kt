@@ -3,6 +3,7 @@ package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculaterelease
 import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -178,10 +179,149 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
   }
 
   @Nested
+  @DisplayName("OFFENDER_SENT_CALCULATIONS-UPDATED")
+  inner class SentenceCalculationUpdated {
+    private val eventType = "OFFENDER_SENT_CALCULATIONS-UPDATED"
+
+    @Nested
+    inner class WhenUpdatedInDps {
+      @BeforeEach
+      fun setUp() {
+        calculateReleaseDatesEventQueue.sendMessage(
+          calculateReleaseDatesEventMessage(
+            eventType = eventType,
+            sentenceCalculationId = nomisCalculationId,
+            auditModuleName = "DPS_SYNCHRONISATION",
+          ),
+        ).also { waitForAnyProcessingToComplete() }
+      }
+
+      @Test
+      fun `will track skipped telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("calculatereleasedates-synchronisation-sentence-calculation-updated-skipped"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["bookingId"]).isEqualTo("$bookingId")
+            assertThat(it["nomisCalculationId"]).isEqualTo("$nomisCalculationId")
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will not call nomis or dps apis`() {
+        nomisApi.verify(0, getRequestedFor(anyUrl()))
+        dpsApiMock.verify(0, putRequestedFor(anyUrl()))
+      }
+    }
+
+    @Nested
+    inner class WhenUpdatedInNomis {
+      @BeforeEach
+      fun setUp() {
+        nomisApiMock.stubGetSentenceCalculation(
+          offenderSentenceCalculationId = nomisCalculationId,
+          response = CalculateReleaseDatesNomisApiMockServer.sentenceCalculationResponse(
+            id = nomisCalculationId,
+            bookingId = bookingId,
+            offenderNo = offenderNo,
+          ),
+        )
+        dpsApiMock.stubSyncUpdated(mappingResult(nomisCalculationId = nomisCalculationId, crdsCalculationId = 6789))
+
+        calculateReleaseDatesEventQueue.sendMessage(
+          calculateReleaseDatesEventMessage(eventType = eventType, sentenceCalculationId = nomisCalculationId),
+        ).also { waitForAnyProcessingToComplete() }
+      }
+
+      @Test
+      fun `will track success telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("calculatereleasedates-synchronisation-sentence-calculation-updated-success"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["bookingId"]).isEqualTo("$bookingId")
+            assertThat(it["nomisCalculationId"]).isEqualTo("$nomisCalculationId")
+            assertThat(it["crdsCalculationId"]).isEqualTo("6789")
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will retrieve the sentence calculation from nomis`() {
+        nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/sentence-calculations/$nomisCalculationId")))
+      }
+
+      @Test
+      fun `will sync the sentence calculation into DPS`() {
+        val request: LegacySentenceCalculationDto = CalculateReleaseDatesDpsApiExtension.getRequestBody(
+          putRequestedFor(urlPathEqualTo("/legacy-sentence-calculation/sync")),
+        )
+        assertThat(request.nomisCalculationId).isEqualTo(nomisCalculationId)
+        assertThat(request.prisonerId).isEqualTo(offenderNo)
+        assertThat(request.bookingId).isEqualTo(bookingId)
+        assertThat(request.calculationReasonCode).isEqualTo("NEW")
+        assertThat(request.crdCalculatedDate).isEqualTo(LocalDate.parse("2030-01-02"))
+      }
+    }
+
+    @Nested
+    inner class WhenNoMatchingCrdsCalculation {
+      @BeforeEach
+      fun setUp() {
+        nomisApiMock.stubGetSentenceCalculation(offenderSentenceCalculationId = nomisCalculationId)
+        dpsApiMock.stubSyncUpdated(mappingResult(nomisCalculationId = nomisCalculationId, crdsCalculationId = null))
+
+        calculateReleaseDatesEventQueue.sendMessage(
+          calculateReleaseDatesEventMessage(eventType = eventType, sentenceCalculationId = nomisCalculationId),
+        ).also { waitForAnyProcessingToComplete() }
+      }
+
+      @Test
+      fun `will track success telemetry without a CRDS calculation id`() {
+        verify(telemetryClient).trackEvent(
+          eq("calculatereleasedates-synchronisation-sentence-calculation-updated-success"),
+          check {
+            assertThat(it["nomisCalculationId"]).isEqualTo("$nomisCalculationId")
+            assertThat(it).doesNotContainKey("crdsCalculationId")
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    inner class WhenDpsFails {
+      @BeforeEach
+      fun setUp() {
+        nomisApiMock.stubGetSentenceCalculation(offenderSentenceCalculationId = nomisCalculationId)
+        dpsApiMock.stubSyncUpdatedError()
+
+        calculateReleaseDatesEventQueue.sendMessage(
+          calculateReleaseDatesEventMessage(eventType = eventType, sentenceCalculationId = nomisCalculationId),
+        ).also { waitForAnyProcessingToComplete("calculatereleasedates-synchronisation-sentence-calculation-updated-error", times = 2) }
+      }
+
+      @Test
+      fun `will track error telemetry for each attempt`() {
+        verify(telemetryClient, times(2)).trackEvent(
+          eq("calculatereleasedates-synchronisation-sentence-calculation-updated-error"),
+          check {
+            assertThat(it["nomisCalculationId"]).isEqualTo("$nomisCalculationId")
+            assertThat(it["error"]).contains("500")
+          },
+          isNull(),
+        )
+      }
+    }
+  }
+
+  @Nested
   inner class SentenceCalculationEvents {
     @ParameterizedTest
     @CsvSource(
-      "OFFENDER_SENT_CALCULATIONS-UPDATED,calculatereleasedates-synchronisation-sentence-calculation-updated",
       "OFFENDER_SENT_CALCULATIONS-DELETED,calculatereleasedates-synchronisation-sentence-calculation-deleted",
     )
     fun `will track telemetry for each event type`(eventType: String, telemetryName: String) {

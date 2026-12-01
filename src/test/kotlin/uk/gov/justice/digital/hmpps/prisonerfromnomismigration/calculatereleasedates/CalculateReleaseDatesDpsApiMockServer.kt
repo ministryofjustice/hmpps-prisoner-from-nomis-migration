@@ -104,6 +104,10 @@ class CalculateReleaseDatesDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
     stubFor(put("/legacy-sentence-calculation/sync").willReturn(jsonOk(response)))
   }
 
+  fun stubSyncUpdatedError(status: HttpStatus = HttpStatus.INTERNAL_SERVER_ERROR) {
+    stubFor(put("/legacy-sentence-calculation/sync").willReturn(jsonError(status)))
+  }
+
   fun stubSyncDeleted(nomisCalculationId: Long = 12345) {
     stubFor(delete("/legacy-sentence-calculation/sync/$nomisCalculationId").willReturn(status(HttpStatus.NO_CONTENT.value())))
   }
