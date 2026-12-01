@@ -14,8 +14,10 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates.CalculateReleaseDatesDpsApiExtension.Companion.calculateReleaseDatesApi
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates.CalculateReleaseDatesDpsApiMockServer.Companion.mappingResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates.model.LegacySentenceCalculationDto
@@ -287,7 +289,7 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
       @Test
       fun `will track skipped telemetry`() {
         verify(telemetryClient).trackEvent(
-          eq("calculatereleasedates-synchronisation-sentence-calculation-deleted-skipped"),
+          eq("crds-calculation-synchronisation-deleted-skipped"),
           check {
             assertThat(it["offenderNo"]).isEqualTo(offenderNo)
             assertThat(it["bookingId"]).isEqualTo("$bookingId")
@@ -304,7 +306,7 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
     }
 
     @Nested
-    inner class WhenDeletedInNomis {
+    inner class WhenDeletedInNomisOrViaPrisonApi {
       @BeforeEach
       fun setUp() {
         dpsApiMock.stubSyncDeleted(nomisCalculationId = nomisCalculationId)
@@ -317,7 +319,7 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
       @Test
       fun `will track success telemetry`() {
         verify(telemetryClient).trackEvent(
-          eq("calculatereleasedates-synchronisation-sentence-calculation-deleted-success"),
+          eq("crds-calculation-synchronisation-deleted-success"),
           check {
             assertThat(it["offenderNo"]).isEqualTo(offenderNo)
             assertThat(it["bookingId"]).isEqualTo("$bookingId")
@@ -339,23 +341,23 @@ class CalculateReleaseDatesSynchronisationIntTest : CalculateReleaseDatesIntegra
     }
 
     @Nested
-    inner class WhenDpsFails {
+    inner class WhenDpsNotFound {
       @BeforeEach
       fun setUp() {
-        dpsApiMock.stubSyncDeletedError(nomisCalculationId = nomisCalculationId)
+        dpsApiMock.stubSyncDeletedError(nomisCalculationId = nomisCalculationId, status = HttpStatus.NOT_FOUND)
 
         calculateReleaseDatesEventQueue.sendMessage(
           calculateReleaseDatesEventMessage(eventType = eventType, sentenceCalculationId = nomisCalculationId),
-        ).also { waitForAnyProcessingToComplete("calculatereleasedates-synchronisation-sentence-calculation-deleted-error", times = 2) }
+        ).also { waitForAnyProcessingToComplete("crds-calculation-synchronisation-deleted-error", times = 2) }
       }
 
       @Test
-      fun `will track error telemetry for each attempt`() {
+      fun `will track error telemetry`() {
         verify(telemetryClient, times(2)).trackEvent(
-          eq("calculatereleasedates-synchronisation-sentence-calculation-deleted-error"),
+          eq("crds-calculation-synchronisation-deleted-error"),
           check {
             assertThat(it["nomisCalculationId"]).isEqualTo("$nomisCalculationId")
-            assertThat(it["error"]).contains("500")
+            assertThat(it["error"]).contains("404")
           },
           isNull(),
         )
