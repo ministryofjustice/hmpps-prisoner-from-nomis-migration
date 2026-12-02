@@ -28,5 +28,5 @@ class ReleaseScheduleSyncService(private val telemetryClient: TelemetryClient) {
 data class ReleaseDetailsEvent(
   val bookingId: Long,
   val offenderIdDisplay: String,
-  override val auditModuleName: String,
+  override val auditModuleName: String?,
 ) : EventAudited
