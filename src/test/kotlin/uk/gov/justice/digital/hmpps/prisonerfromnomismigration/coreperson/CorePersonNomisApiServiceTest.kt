@@ -405,4 +405,41 @@ class CorePersonNomisApiServiceTest(
       assertThat(workingNameOffenderId).isEqualTo(5L)
     }
   }
+
+  @Nested
+  inner class GetWorkingNameOffenderIdOrNull {
+    @Test
+    fun `will pass NOMIS prison number to service`() = runTest {
+      mockServer.stubGetWorkingName(prisonNumber = "A1234BC")
+
+      apiService.getWorkingNameOffenderIdOrNull(prisonNumber = "A1234BC")
+
+      mockServer.verify(
+        getRequestedFor(urlPathEqualTo("/core-person/A1234BC/working-name")),
+      )
+    }
+
+    @Test
+    fun `will return the working name offender id`() = runTest {
+      mockServer.stubGetWorkingName(prisonNumber = "A1234BC", offenderId = 5L)
+
+      assertThat(apiService.getWorkingNameOffenderIdOrNull(prisonNumber = "A1234BC")).isEqualTo(5L)
+    }
+
+    @Test
+    fun `will return null if prisoner not found`() = runTest {
+      mockServer.stubGetWorkingName(prisonNumber = "A1234BC", status = HttpStatus.NOT_FOUND)
+
+      assertThat(apiService.getWorkingNameOffenderIdOrNull(prisonNumber = "A1234BC")).isNull()
+    }
+
+    @Test
+    fun `will throw if server error`() = runTest {
+      mockServer.stubGetWorkingName(prisonNumber = "A1234BC", status = HttpStatus.INTERNAL_SERVER_ERROR)
+
+      assertThrows<WebClientResponseException.InternalServerError> {
+        apiService.getWorkingNameOffenderIdOrNull(prisonNumber = "A1234BC")
+      }
+    }
+  }
 }

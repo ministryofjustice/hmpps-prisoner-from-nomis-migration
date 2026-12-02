@@ -100,6 +100,10 @@ class CorePersonCprApiService(@Qualifier("corePersonApiWebClient") webClient: We
     .deletePrisonerAlias(prisonNumber, cprAliasId)
     .awaitSingle()
 
+  suspend fun syncDelete(prisonNumber: String): Unit = api
+    .deletePrisoner(prisonNumber)
+    .awaitSingle()
+
   suspend fun processPrisonMerge(prisonNumber: String, prisonMerge: PrisonMerge): SysconPersonMergeResponseBody = api
     .prepare(api.processPrisonMergeRequestConfig(prisonNumber, prisonMerge))
     .retrieve()

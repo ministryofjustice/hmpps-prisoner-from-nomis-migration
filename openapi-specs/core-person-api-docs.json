@@ -7,7 +7,7 @@
       "name" : "HMPPS Person Record",
       "email" : "hmpps-person-record@digital.justice.gov.uk"
     },
-    "version" : "2026-12-01.6619.1825bb6"
+    "version" : "2026-12-02"
   },
   "servers" : [ {
     "url" : "https://hmpps-person-record-dev.hmpps.service.justice.gov.uk",
@@ -280,7 +280,7 @@
       },
       "delete" : {
         "tags" : [ "Syscon Sync" ],
-        "description" : "Delete prisoner alias record by Prison Number and alias uuid. Role required is **ROLE_CORE_PERSON_RECORD_API__SYSCON_SYNC_RW**.",
+        "description" : "Delete prisoner alias record by Prison Number and alias uuid. The primary alias and the last remaining alias cannot be deleted. Role required is **ROLE_CORE_PERSON_RECORD_API__SYSCON_SYNC_RW**.",
         "operationId" : "deletePrisonerAlias",
         "parameters" : [ {
           "name" : "prisonNumber",
@@ -299,8 +299,7 @@
         } ],
         "responses" : {
           "204" : {
-            "description" : "No Content",
-            "content" : { }
+            "description" : "No Content"
           }
         },
         "security" : [ {
@@ -2497,6 +2496,30 @@
             }
           }
         }
+      }
+    },
+    "/syscon-sync/person/{prisonNumber}" : {
+      "delete" : {
+        "tags" : [ "Syscon Sync" ],
+        "description" : "Delete prisoner record by Prison Number. Role required is **ROLE_CORE_PERSON_RECORD_API__SYSCON_SYNC_RW**.",
+        "operationId" : "deletePrisoner",
+        "parameters" : [ {
+          "name" : "prisonNumber",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content",
+            "content" : { }
+          }
+        },
+        "security" : [ {
+          "api-role" : [ ]
+        } ]
       }
     },
     "/syscon-sync/person/{prisonNumber}/address/contact/{cprContactId}" : {

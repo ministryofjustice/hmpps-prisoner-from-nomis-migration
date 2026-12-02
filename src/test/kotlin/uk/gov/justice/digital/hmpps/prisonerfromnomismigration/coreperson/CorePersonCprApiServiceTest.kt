@@ -249,6 +249,29 @@ class CorePersonCprApiServiceTest(@Autowired private val apiService: CorePersonC
   }
 
   @Nested
+  inner class SyncDelete {
+    @Test
+    fun `will call the sync endpoint`() = runTest {
+      cprCorePersonServer.stubSyncDelete("A1234BC")
+
+      apiService.syncDelete("A1234BC")
+
+      cprCorePersonServer.verify(
+        deleteRequestedFor(urlPathEqualTo("/syscon-sync/person/A1234BC")),
+      )
+    }
+
+    @Test
+    fun `should throw if server error`() = runTest {
+      cprCorePersonServer.stubSyncDelete("A1234BC", status = HttpStatus.INTERNAL_SERVER_ERROR)
+
+      assertThrows<WebClientResponseException.InternalServerError> {
+        apiService.syncDelete("A1234BC")
+      }
+    }
+  }
+
+  @Nested
   inner class MigrateCorePersonReligion {
     @Test
     fun `will call the migrate endpoint`() = runTest {

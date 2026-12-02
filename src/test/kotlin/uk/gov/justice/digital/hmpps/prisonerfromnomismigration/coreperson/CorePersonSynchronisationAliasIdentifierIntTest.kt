@@ -873,6 +873,8 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
     private val offenderId = 123456L
     private val cprAliasId = "cpr-alias-id"
     private val deleteAliasUrl = "/syscon-sync/person/$prisonNumber/alias/$cprAliasId"
+    private val deletePrisonerUrl = "/syscon-sync/person/$prisonNumber"
+    private val workingNameUrl = "/core-person/$prisonNumber/working-name"
     private val aliasMappingUrl = "/mapping/core-person/alias/nomis-offender-id/$offenderId"
 
     @Nested
@@ -886,6 +888,7 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
       @Test
       fun `will not delete the alias in CPR`() {
         corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo(deleteAliasUrl)))
+        corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo(deletePrisonerUrl)))
       }
 
       @Test
@@ -904,6 +907,7 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
       @BeforeEach
       fun setUp() {
         mappingApiMock.stubGetByNomisAliasIdOrNull(offenderId, aliasMapping(prisonNumber, offenderId, cprAliasId))
+        nomisApiMock.stubGetWorkingName(prisonNumber = prisonNumber, offenderId = 654321L)
         corePersonCprApiMockServer.stubSyncDeleteAlias(prisonNumber, cprAliasId)
         mappingApiMock.stubDeleteByNomisAliasId(offenderId)
         sendOffenderEvent("OFFENDER-DELETED", prisonNumber, offenderId)
@@ -916,8 +920,56 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
       }
 
       @Test
+      fun `will check whether the prisoner still exists in NOMIS`() {
+        nomisApi.verify(getRequestedFor(urlPathEqualTo(workingNameUrl)))
+      }
+
+      @Test
       fun `will delete the alias in CPR`() {
         corePersonCprApiMockServer.verify(deleteRequestedFor(urlPathEqualTo(deleteAliasUrl)))
+      }
+
+      @Test
+      fun `will not delete the prisoner in CPR`() {
+        corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo(deletePrisonerUrl)))
+      }
+
+      @Test
+      fun `will delete the alias mapping`() {
+        mappingApi.verify(deleteRequestedFor(urlPathEqualTo(aliasMappingUrl)))
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verifyAliasTelemetry("coreperson-alias-synchronisation-deleted-success", prisonNumber, offenderId, cprAliasId)
+      }
+    }
+
+    @Nested
+    inner class WhenLastAliasDeletedInNomis {
+      @BeforeEach
+      fun setUp() {
+        mappingApiMock.stubGetByNomisAliasIdOrNull(offenderId, aliasMapping(prisonNumber, offenderId, cprAliasId))
+        nomisApiMock.stubGetWorkingName(prisonNumber = prisonNumber, status = HttpStatus.NOT_FOUND)
+        corePersonCprApiMockServer.stubSyncDelete(prisonNumber)
+        mappingApiMock.stubDeleteByNomisAliasId(offenderId)
+        sendOffenderEvent("OFFENDER-DELETED", prisonNumber, offenderId)
+          .also { waitForAnyProcessingToComplete("coreperson-alias-synchronisation-deleted-success") }
+      }
+
+      @Test
+      fun `will check whether the prisoner still exists in NOMIS`() {
+        nomisApi.verify(getRequestedFor(urlPathEqualTo(workingNameUrl)))
+      }
+
+      @Test
+      fun `will delete the prisoner in CPR`() {
+        corePersonCprApiMockServer.verify(deleteRequestedFor(urlPathEqualTo(deletePrisonerUrl)))
+      }
+
+      @Test
+      fun `will not delete the alias in CPR`() {
+        corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo(deleteAliasUrl)))
       }
 
       @Test
@@ -943,6 +995,7 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
       @Test
       fun `will not delete the alias in CPR`() {
         corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo(deleteAliasUrl)))
+        corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo(deletePrisonerUrl)))
       }
 
       @Test
@@ -957,10 +1010,40 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
     }
 
     @Nested
+    inner class WhenNomisWorkingNameFails {
+      @BeforeEach
+      fun setUp() {
+        mappingApiMock.stubGetByNomisAliasIdOrNull(offenderId, aliasMapping(prisonNumber, offenderId, cprAliasId))
+        nomisApiMock.stubGetWorkingName(prisonNumber = prisonNumber, status = HttpStatus.INTERNAL_SERVER_ERROR)
+        sendOffenderEvent("OFFENDER-DELETED", prisonNumber, offenderId)
+          .also { waitForAnyProcessingToComplete("coreperson-alias-synchronisation-deleted-error", times = 2) }
+      }
+
+      @Test
+      fun `will retry and send the event to the DLQ without calling CPR or deleting any mappings`() {
+        nomisApi.verify(2, getRequestedFor(urlPathEqualTo(workingNameUrl)))
+        corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo(deleteAliasUrl)))
+        corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo(deletePrisonerUrl)))
+        mappingApi.verify(0, deleteRequestedFor(urlPathEqualTo(aliasMappingUrl)))
+        await untilAsserted {
+          assertThat(corePersonOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
+        }
+      }
+
+      @Test
+      fun `will track the error for each attempt`() {
+        verifyAliasTelemetry("coreperson-alias-synchronisation-deleted-error", prisonNumber, offenderId, cprAliasId, times = 2) {
+          assertThat(it["error"]).isNotNull()
+        }
+      }
+    }
+
+    @Nested
     inner class WhenCprFails {
       @BeforeEach
       fun setUp() {
         mappingApiMock.stubGetByNomisAliasIdOrNull(offenderId, aliasMapping(prisonNumber, offenderId, cprAliasId))
+        nomisApiMock.stubGetWorkingName(prisonNumber = prisonNumber, offenderId = 654321L)
         corePersonCprApiMockServer.stubSyncDeleteAlias(prisonNumber, cprAliasId, status = HttpStatus.INTERNAL_SERVER_ERROR)
         sendOffenderEvent("OFFENDER-DELETED", prisonNumber, offenderId)
           .also { waitForAnyProcessingToComplete("coreperson-alias-synchronisation-deleted-error", times = 2) }
