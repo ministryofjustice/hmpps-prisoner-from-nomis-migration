@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
@@ -253,9 +254,100 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
     }
 
     @Nested
+    inner class WhenAliasDeletedInNomis {
+      @BeforeEach
+      fun setUp() {
+        nomisApiMock.stubGetOffenderIdentifiers(offenderId, status = HttpStatus.NOT_FOUND)
+        sendIdentifierEvent()
+          .also { waitForAnyProcessingToComplete("coreperson-identifier-synchronisation-updated-skipped") }
+      }
+
+      @Test
+      fun `will try to retrieve the identifiers from NOMIS`() {
+        nomisApi.verify(getRequestedFor(urlPathEqualTo("/core-person/$offenderId/identifiers")))
+      }
+
+      @Test
+      fun `will not look up the alias mapping`() {
+        mappingApi.verify(0, getRequestedFor(urlPathEqualTo("/mapping/core-person/alias/nomis-offender-id/$offenderId")))
+      }
+
+      @Test
+      fun `will not replace the identifiers in CPR`() {
+        corePersonCprApiMockServer.verify(0, putRequestedFor(urlPathEqualTo(replaceIdentifiersUrl)))
+      }
+
+      @Test
+      fun `will not replace the identifier mappings`() {
+        mappingApi.verify(0, postRequestedFor(urlPathEqualTo(replaceMappingsUrl)))
+      }
+
+      @Test
+      fun `will not send the event to the DLQ`() {
+        assertThat(corePersonOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(0)
+      }
+
+      @Test
+      fun `will track telemetry with the reason`() {
+        verify(telemetryClient).trackEvent(
+          eq("coreperson-identifier-synchronisation-updated-skipped"),
+          check {
+            assertThat(it["nomisPrisonNumber"]).isEqualTo(prisonNumber)
+            assertThat(it["nomisOffenderId"]).isEqualTo(offenderId.toString())
+            assertThat(it["nomisIdentifierSequence"]).isEqualTo(identifierSequence.toString())
+            assertThat(it["reason"]).isEqualTo("Alias has been deleted in NOMIS")
+            assertThat(it).doesNotContainKey("cprAliasId")
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will not track success or error telemetry`() {
+        verify(telemetryClient, times(0)).trackEvent(eq("coreperson-identifier-synchronisation-updated-success"), any(), isNull())
+        verify(telemetryClient, times(0)).trackEvent(eq("coreperson-identifier-synchronisation-updated-error"), any(), isNull())
+      }
+    }
+
+    @Nested
+    inner class WhenNomisFails {
+      @BeforeEach
+      fun setUp() {
+        nomisApiMock.stubGetOffenderIdentifiers(offenderId, status = HttpStatus.INTERNAL_SERVER_ERROR)
+        sendIdentifierEvent()
+          .also { waitForAnyProcessingToComplete("coreperson-identifier-synchronisation-updated-error", times = 2) }
+      }
+
+      @Test
+      fun `will retry and send the event to the DLQ without replacing the identifiers`() {
+        nomisApi.verify(2, getRequestedFor(urlPathEqualTo("/core-person/$offenderId/identifiers")))
+        mappingApi.verify(0, getRequestedFor(urlPathEqualTo("/mapping/core-person/alias/nomis-offender-id/$offenderId")))
+        corePersonCprApiMockServer.verify(0, putRequestedFor(urlPathEqualTo(replaceIdentifiersUrl)))
+        mappingApi.verify(0, postRequestedFor(urlPathEqualTo(replaceMappingsUrl)))
+        await untilAsserted {
+          assertThat(corePersonOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
+        }
+      }
+
+      @Test
+      fun `will track the error for each attempt`() {
+        verify(telemetryClient, times(2)).trackEvent(
+          eq("coreperson-identifier-synchronisation-updated-error"),
+          check {
+            assertThat(it["nomisOffenderId"]).isEqualTo(offenderId.toString())
+            assertThat(it).doesNotContainKey("cprAliasId")
+            assertThat(it["error"]).isNotNull()
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
     inner class WhenAliasMappingDoesNotExist {
       @BeforeEach
       fun setUp() {
+        nomisApiMock.stubGetOffenderIdentifiers(offenderId, nomisIdentifiers)
         mappingApiMock.stubGetByNomisAliasIdOrNull(offenderId, null)
         sendIdentifierEvent()
           .also { waitForAnyProcessingToComplete("coreperson-identifier-synchronisation-updated-error", times = 2) }
@@ -264,7 +356,7 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
       @Test
       fun `will retry and send the event to the DLQ without replacing the identifiers`() {
         mappingApi.verify(2, getRequestedFor(urlPathEqualTo("/mapping/core-person/alias/nomis-offender-id/$offenderId")))
-        nomisApi.verify(0, getRequestedFor(urlPathEqualTo("/core-person/$offenderId/identifiers")))
+        nomisApi.verify(2, getRequestedFor(urlPathEqualTo("/core-person/$offenderId/identifiers")))
         corePersonCprApiMockServer.verify(0, putRequestedFor(urlPathEqualTo(replaceIdentifiersUrl)))
         mappingApi.verify(0, postRequestedFor(urlPathEqualTo(replaceMappingsUrl)))
         await untilAsserted {

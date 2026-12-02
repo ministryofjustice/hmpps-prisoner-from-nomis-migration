@@ -351,6 +351,46 @@ class CorePersonNomisApiServiceTest(
   }
 
   @Nested
+  inner class GetOffenderIdentifiersOrNull {
+    @Test
+    fun `will pass NOMIS offender id to service`() = runTest {
+      mockServer.stubGetOffenderIdentifiers(offenderId = 12345)
+
+      apiService.getOffenderIdentifiersOrNull(offenderId = 12345)
+
+      mockServer.verify(
+        getRequestedFor(urlPathEqualTo("/core-person/12345/identifiers")),
+      )
+    }
+
+    @Test
+    fun `will return the identifiers`() = runTest {
+      mockServer.stubGetOffenderIdentifiers(offenderId = 12345)
+
+      val identifiers = apiService.getOffenderIdentifiersOrNull(offenderId = 12345)
+
+      assertThat(identifiers).hasSize(1)
+      assertThat(identifiers!!.first().offenderId).isEqualTo(12345)
+    }
+
+    @Test
+    fun `will return null if offender not found`() = runTest {
+      mockServer.stubGetOffenderIdentifiers(offenderId = 12345, status = HttpStatus.NOT_FOUND)
+
+      assertThat(apiService.getOffenderIdentifiersOrNull(offenderId = 12345)).isNull()
+    }
+
+    @Test
+    fun `will throw if server error`() = runTest {
+      mockServer.stubGetOffenderIdentifiers(offenderId = 12345, status = HttpStatus.INTERNAL_SERVER_ERROR)
+
+      assertThrows<WebClientResponseException.InternalServerError> {
+        apiService.getOffenderIdentifiersOrNull(offenderId = 12345)
+      }
+    }
+  }
+
+  @Nested
   inner class GetOffenderReligions {
     @Test
     fun `will pass NOMIS prison number to service`() = runTest {

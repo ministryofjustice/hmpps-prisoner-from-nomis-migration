@@ -180,10 +180,16 @@ class CorePersonSynchronisationAliasIdentifierService(
     }
 
     track("coreperson-identifier-synchronisation-updated", telemetry) {
+      val nomisIdentifiers = corePersonNomisApiService.getOffenderIdentifiersOrNull(offenderId = event.offenderId) ?: run {
+        telemetryClient.trackEvent(
+          "coreperson-identifier-synchronisation-updated-skipped",
+          telemetry + ("reason" to "Alias has been deleted in NOMIS"),
+        )
+        return
+      }
       val cprAliasId = corePersonAliasIdentifierMappingService.getByNomisAliasId(nomisOffenderId = event.offenderId).cprId.also {
         telemetry["cprAliasId"] = it
       }
-      val nomisIdentifiers = corePersonNomisApiService.getOffenderIdentifiers(offenderId = event.offenderId)
       val existingMappings = CorePersonAliasIdentifierMappingsResult(
         aliases = emptyList(),
         identifiers = corePersonAliasIdentifierMappingService.getIdentifierMappingsByNomisOffenderId(nomisOffenderId = event.offenderId),

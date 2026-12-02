@@ -62,6 +62,11 @@ class CorePersonNomisApiService(@Qualifier("nomisApiWebClient") private val webC
     .getIdentifiers(offenderId)
     .awaitSingle()
 
+  suspend fun getOffenderIdentifiersOrNull(offenderId: Long): List<Identifier>? = api.prepare(
+    api.getIdentifiersRequestConfig(offenderId),
+  ).retrieve()
+    .awaitBodyOrNullWhenNotFound<List<Identifier>>()
+
   suspend fun getWorkingNameOffenderId(prisonNumber: String): Long = api
     .getWorkingName(prisonNumber)
     .awaitSingle().offenderId
