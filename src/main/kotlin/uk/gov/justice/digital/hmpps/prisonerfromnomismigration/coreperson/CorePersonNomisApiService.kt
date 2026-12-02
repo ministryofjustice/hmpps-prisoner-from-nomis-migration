@@ -4,6 +4,7 @@ import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
 import org.springframework.web.reactive.function.client.WebClient
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.awaitBodyOrNullWhenNotFound
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.api.CorePersonResourceApi
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.CoreOffender
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.CorePersonAddressContact
@@ -59,6 +60,11 @@ class CorePersonNomisApiService(@Qualifier("nomisApiWebClient") private val webC
   suspend fun getOffenderIdentifiers(offenderId: Long): List<Identifier> = api
     .getIdentifiers(offenderId)
     .awaitSingle()
+
+  suspend fun getOffenderIdentifiersOrNull(offenderId: Long): List<Identifier>? = api.prepare(
+    api.getIdentifiersRequestConfig(offenderId),
+  ).retrieve()
+    .awaitBodyOrNullWhenNotFound<List<Identifier>>()
 
   suspend fun getWorkingNameOffenderId(prisonNumber: String): Long = api
     .getWorkingName(prisonNumber)
