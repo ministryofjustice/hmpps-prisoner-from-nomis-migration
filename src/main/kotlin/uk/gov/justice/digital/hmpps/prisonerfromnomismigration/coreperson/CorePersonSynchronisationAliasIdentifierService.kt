@@ -105,7 +105,14 @@ class CorePersonSynchronisationAliasIdentifierService(
     corePersonAliasIdentifierMappingService.getByNomisAliasIdOrNull(nomisOffenderId = event.offenderId)?.also { mapping ->
       track("coreperson-alias-synchronisation-deleted", telemetry) {
         telemetry["cprAliasId"] = mapping.cprId
-        corePersonCprApiService.syncDeleteAlias(prisonNumber = event.offenderIdDisplay, cprAliasId = mapping.cprId)
+
+        val workingName = corePersonNomisApiService.getWorkingNameOffenderIdOrNull(event.offenderIdDisplay)
+        // Working name null indicates that the prisoner has been completely deleted in NOMIS (no aliases remaining)
+        if (workingName != null) {
+          corePersonCprApiService.syncDeleteAlias(prisonNumber = event.offenderIdDisplay, cprAliasId = mapping.cprId)
+        } else {
+          corePersonCprApiService.syncDelete(prisonNumber = event.offenderIdDisplay)
+        }
         corePersonAliasIdentifierMappingService.deleteByNomisAliasId(nomisOffenderId = event.offenderId)
       }
     } ?: run {

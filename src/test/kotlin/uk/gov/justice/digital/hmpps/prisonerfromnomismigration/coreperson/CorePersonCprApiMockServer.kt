@@ -196,6 +196,16 @@ class CorePersonCprApiMockServer : WireMockServer(WIREMOCK_PORT) {
     )
   }
 
+  fun stubSyncDelete(
+    prisonNumber: String = "A1234BC",
+    status: HttpStatus = HttpStatus.NO_CONTENT,
+  ) {
+    stubFor(
+      delete("/syscon-sync/person/$prisonNumber")
+        .willReturn(aResponse().withStatus(status.value())),
+    )
+  }
+
   fun stubSyncPrimaryName(
     prisonNumber: String = "A1234BC",
     cprAliasId: String = "cpr-alias-id",
