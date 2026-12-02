@@ -276,6 +276,10 @@ generic-service:
       HMPPS_SQS_QUEUES_EVENTTRANSFERMOVEMENTS_QUEUE_NAME: "sqs_name"
     prison-events-transfermovements-dl-queue:
       HMPPS_SQS_QUEUES_EVENTTRANSFERMOVEMENTS_DLQ_NAME: "sqs_name"
+    prison-events-releaseschedules-queue:
+      HMPPS_SQS_QUEUES_EVENTRELEASESCHEDULES_QUEUE_NAME: "sqs_name"
+    prison-events-releaseschedules-dl-queue:
+      HMPPS_SQS_QUEUES_EVENTRELEASESCHEDULES_DLQ_NAME: "sqs_name"
     prison-events-personlocations-queue:
       HMPPS_SQS_QUEUES_EVENTPERSONLOCATIONS_QUEUE_NAME: "sqs_name"
     prison-events-personlocations-dl-queue:
