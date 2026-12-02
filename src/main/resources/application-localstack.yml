@@ -130,6 +130,9 @@ hmpps.sqs:
     eventtransfermovements:
       queueName: ${random.uuid}
       dlqName: ${random.uuid}
+    eventreleaseschedules:
+      queueName: ${random.uuid}
+      dlqName: ${random.uuid}
     eventpersonlocations:
       queueName: ${random.uuid}
       dlqName: ${random.uuid}

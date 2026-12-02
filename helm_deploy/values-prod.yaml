@@ -43,6 +43,9 @@ generic-service:
     FEATURE_EVENT_ASSESSMENT-INSERTED: true
     FEATURE_EVENT_ASSESSMENT-UPDATED: true
     FEATURE_EVENT_ASSESSMENT-DELETED: true
+    FEATURE_EVENT_RELEASESCHEDULES_RELEASE_DETAILS-INSERTED: false
+    FEATURE_EVENT_RELEASESCHEDULES_RELEASE_DETAILS-UPDATED: false
+    FEATURE_EVENT_RELEASESCHEDULES_RELEASE_DETAILS-DELETED: false
     FEATURE_EVENT_STAFF_MEMBERS-INSERTED: false
     FEATURE_EVENT_STAFF_MEMBERS-UPDATED: false
     FEATURE_EVENT_STAFF_MEMBERS-DELETED: false
@@ -66,10 +69,6 @@ generic-service:
     FEATURE_EVENT_PROPERTY_PRISONER_PROPERTY-INSERTED: true
     FEATURE_EVENT_PROPERTY_PRISONER_PROPERTY-UPDATED: true
     FEATURE_EVENT_PROPERTY_PRISONER_PROPERTY-DELETED: true
-    FEATURE_EVENT_PERSONLOCATIONS_EXTERNAL_MOVEMENT-CHANGED: true
-    FEATURE_EVENT_PERSONLOCATIONS_BOOKING_STATUS-INSERTED: true
-    FEATURE_EVENT_PERSONLOCATIONS_BOOKING_STATUS-UPDATED: true
-    FEATURE_EVENT_PERSONLOCATIONS_BOOKING-DELETED: true
     FEATURE_EVENT_OFFENDER_TRANSACTIONS-UPDATED: false
     FEATURE_EVENT_GL_TRANSACTIONS-UPDATED: false
     OFFENDER_TRANSACTIONS_PROCESS_HOLD: true
@@ -195,7 +194,10 @@ generic-prometheus-alerts:
       - "syscon-devs-prod-prisoner_from_nomis_courtmovements_dl_queue"
     transfermovements:
       - "syscon-devs-prod-prisoner_from_nomis_transfermovements_queue"
-      - "syscon-devs-prod*-prisoner_from_nomis_transfermovements_dl_queue"
+      - "syscon-devs-prod-prisoner_from_nomis_transfermovements_dl_queue"
+    releaseschedules:
+      - "syscon-devs-prod-prisoner_from_nomis_releaseschedules_queue"
+      - "syscon-devs-prod-prisoner_from_nomis_releaseschedules_dl_queue"
     personlocations:
       - "syscon-devs-prod-prisoner_from_nomis_personlocations_queue"
       - "syscon-devs-prod-prisoner_from_nomis_personlocations_dl_queue"

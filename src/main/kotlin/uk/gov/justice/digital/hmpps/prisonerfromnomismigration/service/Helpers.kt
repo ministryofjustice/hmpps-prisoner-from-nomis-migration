@@ -58,6 +58,7 @@ const val PERSONALRELATIONSHIPS_DOMAIN_SYNC_QUEUE_ID = "domaineventpersonalrelat
 const val PERSONCONTACTS_DOMAIN_SYNC_QUEUE_ID = "domaineventpersoncontacts"
 const val PRISONERRESTRICTIONS_DOMAIN_SYNC_QUEUE_ID = "domaineventprisonerrestrictions"
 const val PROPERTY_SYNC_QUEUE_ID = "eventproperty"
+const val RELEASE_SCHEDULES_SYNC_QUEUE_ID = "eventreleaseschedules"
 const val SENTENCING_ADJUSTMENTS_SYNC_QUEUE_ID = "eventsentencing"
 const val STAFF_SYNC_QUEUE_ID = "eventstaff"
 const val TRANSFERCHEDULER_SYNC_QUEUE_ID = "eventtransfermovements"
