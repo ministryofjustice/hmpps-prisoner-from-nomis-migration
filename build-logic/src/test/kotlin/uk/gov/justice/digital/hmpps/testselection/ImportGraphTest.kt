@@ -231,14 +231,11 @@ class ImportGraphTest {
     assertThat(graph.importingTestSuites("openapi-specs/unknown-api-docs.json")).isEmpty()
   }
 
-  private val nomisPrisoner = Spec("nomis-prisoner")
-
   private fun changes(schemas: List<String> = emptyList(), tags: List<String> = emptyList()) = SpecChanges(
+    Spec("nomis-prisoner"),
     schemas.map(::SchemaName).toSet(),
     tags.mapIndexed { i, tag -> ChangedOperation(Operation("GET", "/$i"), setOf(OperationTag(tag))) },
   )
-
-  private fun ImportGraph.importingTestSuitesOfChanges(changes: SpecChanges) = importingTestSuitesOfChanges(nomisPrisoner, changes)
 
   @Test
   fun `a changed schema selects the test suites importing its generated model, or the whole model package`() {

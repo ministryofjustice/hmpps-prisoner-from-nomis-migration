@@ -4,6 +4,9 @@ import uk.gov.justice.digital.hmpps.testselection.Impact.AllTestSuites
 import uk.gov.justice.digital.hmpps.testselection.Impact.NoTestSuites
 import uk.gov.justice.digital.hmpps.testselection.Impact.SelectedTestSuites
 
+/** Reads what changed in a shared spec; null when that is unknown, so every test suite is needed. */
+typealias ReadSpecChanges = (Spec) -> SpecChanges?
+
 /**
  * Plans the test suites [changedFiles] need, using an import graph built from the sources [readSources] returns and
  * the changes [readSpecChanges] finds in changed shared specs. If the graph can't be built, everything runs rather than
@@ -14,7 +17,7 @@ fun selectWithSources(
   runAll: Boolean,
   models: ProjectModels,
   readSources: () -> Map<FilePath, String>,
-  readSpecChanges: (Spec) -> SpecChanges?,
+  readSpecChanges: ReadSpecChanges,
 ): SelectionPlan {
   val graph = runCatching { ImportGraph.build(readSources(), models) }
   return select(changedFiles, runAll, models, graph, readSpecChanges)
@@ -31,7 +34,7 @@ fun select(
   runAll: Boolean,
   models: ProjectModels,
   graph: Result<ImportGraph> = Result.success(ImportGraph.EMPTY),
-  readSpecChanges: (Spec) -> SpecChanges? = { null },
+  readSpecChanges: ReadSpecChanges = { null },
 ): SelectionPlan {
   val allTestSuites = models.allTestSuites
   val files = classifyChangedFiles(changedFiles, models, graph.getOrDefault(ImportGraph.EMPTY), readSpecChanges)
@@ -44,8 +47,12 @@ private fun classifyChangedFiles(
   changedFiles: List<FilePath>,
   models: ProjectModels,
   graph: ImportGraph,
-  readSpecChanges: (Spec) -> SpecChanges?,
-) = changedFiles.map { classify(it, models).withSpecChanges(graph, readSpecChanges).withImportingSuites(graph, models) }
+  readSpecChanges: ReadSpecChanges,
+) = changedFiles.map { path ->
+  classify(path, models)
+    .withSpecChanges(graph, readSpecChanges)
+    .withImportingSuites(graph, models)
+}
 
 private fun reasonToRunEverything(runAll: Boolean, graph: Result<ImportGraph>, files: List<ClassifiedFile>) = when {
   runAll -> "run-all requested"
@@ -69,16 +76,19 @@ private fun Result<*>.failureMessage() = exceptionOrNull()?.let { it.message ?: 
 // the generator ignore file of a shared spec still affects every test suite
 private fun ClassifiedFile.withSpecChanges(
   graph: ImportGraph,
-  readSpecChanges: (Spec) -> SpecChanges?,
+  readSpecChanges: ReadSpecChanges,
 ): ClassifiedFile {
-  val spec = path.spec?.takeIf { it.isShared && path == it.specFile } ?: return this
+  val spec = Spec.sharedSpecWithFile(path) ?: return this
   val changes = readSpecChanges(spec) ?: return this
-  return copy(impact = impactOf(spec, changes, graph))
+  return copy(impact = impactOfSpecChanges(changes, graph))
 }
 
-private fun impactOf(spec: Spec, changes: SpecChanges, graph: ImportGraph) = when {
-  changes.isEmpty -> NoTestSuites("shared spec $spec: no schema or operation changed")
-  else -> SelectedTestSuites("shared spec $spec, ${changes.summary}", graph.importingTestSuitesOfChanges(spec, changes))
+private fun impactOfSpecChanges(changes: SpecChanges, graph: ImportGraph) = when {
+  changes.isEmpty -> NoTestSuites("shared spec ${changes.spec}: no schema or operation changed")
+  else -> SelectedTestSuites(
+    "shared spec ${changes.spec}, ${changes.summary}",
+    graph.importingTestSuitesOfChanges(changes),
+  )
 }
 
 private fun ClassifiedFile.withImportingSuites(graph: ImportGraph, models: ProjectModels): ClassifiedFile {

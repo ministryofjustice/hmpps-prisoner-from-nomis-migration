@@ -5,6 +5,8 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class SpecDiffTest {
+  private fun diff(oldSpec: String, newSpec: String) = diffSpecs(Spec("nomis-prisoner"), oldSpec, newSpec)
+
   private fun schemas(changes: SpecChanges) = changes.schemas.map { it.value }
 
   private fun operations(changes: SpecChanges) = changes.operations.map { it.operation.toString() }
@@ -22,7 +24,7 @@ class SpecDiffTest {
         operationJson("/added", "post", "added-resource"),
     )
 
-    val changes = diffSpecs(old, new)
+    val changes = diff(old, new)
 
     assertThat(schemas(changes)).containsExactlyInAnyOrder("Changed", "Removed")
     assertThat(operations(changes)).containsExactlyInAnyOrder("GET /changed", "DELETE /removed")
@@ -33,7 +35,7 @@ class SpecDiffTest {
     val old = specJson(paths = operationJson("/a", "get", "old-resource"))
     val new = specJson(paths = operationJson("/a", "get", "new-resource"))
 
-    assertThat(diffSpecs(old, new).operations.single().tags).containsExactlyInAnyOrder(OperationTag("old-resource"), OperationTag("new-resource"))
+    assertThat(diff(old, new).operations.single().tags).containsExactlyInAnyOrder(OperationTag("old-resource"), OperationTag("new-resource"))
   }
 
   @Test
@@ -50,8 +52,8 @@ class SpecDiffTest {
       """"A":{"type":"object","description":"old","example":{"x":1},"properties":{"x":{"type":"string","description":"old","examples":["a"]},"description":{"type":"string"}}}""",
     )
 
-    assertThat(diffSpecs(old, described).isEmpty).isTrue()
-    assertThat(schemas(diffSpecs(old, withDescriptionProperty))).containsExactly("A")
+    assertThat(diff(old, described).isEmpty).isTrue()
+    assertThat(schemas(diff(old, withDescriptionProperty))).containsExactly("A")
   }
 
   @Test
@@ -70,41 +72,32 @@ class SpecDiffTest {
       ).joinToString(","),
     )
 
-    val changes = diffSpecs(specWithLeaf("a"), specWithLeaf("b"))
+    val changes = diff(specWithLeaf("a"), specWithLeaf("b"))
 
     assertThat(schemas(changes)).containsExactlyInAnyOrder("Leaf", "Middle", "Top", "Loop", "LoopBack")
   }
 
   @Test
-  fun `a change to what operations inherit changes every operation`() {
-    fun spec(security: String = "read", schemeUrl: String = "a", pathParameter: String = "x") = """{
+  fun `a change to what operations inherit changes every operation that inherits it`() {
+    fun spec(security: String = "read", scheme: String = "http", schemeDescription: String = "a", pathParameter: String = "x") = """{
       "security":[{"bearer-jwt":["$security"]}],
       "paths":{
         "/a":{"parameters":[{"name":"$pathParameter","in":"query"}],"get":{"tags":["a-resource"]}},
         "/b":{"get":{"tags":["b-resource"]}}
       },
-      "components":{"securitySchemes":{"bearer-jwt":{"type":"http","description":"$schemeUrl"}},"schemas":{}}
+      "components":{"securitySchemes":{"bearer-jwt":{"type":"$scheme","description":"$schemeDescription"}},"schemas":{}}
     }"""
 
-    assertThat(operations(diffSpecs(spec(), spec(security = "write")))).containsExactlyInAnyOrder("GET /a", "GET /b")
-    assertThat(operations(diffSpecs(spec(), spec(pathParameter = "y")))).containsExactly("GET /a")
-    assertThat(diffSpecs(spec(), spec(schemeUrl = "b")).isEmpty).isTrue()
-  }
-
-  @Test
-  fun `a security scheme change changes every operation`() {
-    fun spec(scheme: String) = """{
-      "paths":{"/a":{"get":{"tags":["a-resource"]}},"/b":{"get":{"tags":["b-resource"]}}},
-      "components":{"securitySchemes":{"bearer-jwt":{"type":"$scheme"}},"schemas":{}}
-    }"""
-
-    assertThat(operations(diffSpecs(spec("http"), spec("apiKey")))).containsExactlyInAnyOrder("GET /a", "GET /b")
+    assertThat(operations(diff(spec(), spec(security = "write")))).containsExactlyInAnyOrder("GET /a", "GET /b")
+    assertThat(operations(diff(spec(), spec(scheme = "apiKey")))).containsExactlyInAnyOrder("GET /a", "GET /b")
+    assertThat(operations(diff(spec(), spec(pathParameter = "y")))).containsExactly("GET /a")
+    assertThat(diff(spec(), spec(schemeDescription = "b")).isEmpty).isTrue()
   }
 
   @Test
   fun `a spec that cannot be parsed is an error`() {
-    assertThatThrownBy { diffSpecs("{", specJson()) }.isInstanceOf(RuntimeException::class.java)
-    assertThatThrownBy { diffSpecs(specJson(), "[]") }.isInstanceOf(RuntimeException::class.java)
+    assertThatThrownBy { diff("{", specJson()) }.isInstanceOf(RuntimeException::class.java)
+    assertThatThrownBy { diff(specJson(), "[]") }.isInstanceOf(RuntimeException::class.java)
   }
 
   @Test
@@ -133,7 +126,7 @@ class SpecDiffTest {
       operationJson("/a", "get", "NOMIS / DPS Mapping lookup", "201") + "," + operationJson("/b", "get", "NOMIS / DPS Mapping lookup", "201"),
     )
 
-    val changes = diffSpecs(old, new)
+    val changes = diff(old, new)
 
     assertThat(changes.generatedClasses).containsExactly(
       GeneratedClass(GeneratedCodeKind.MODEL, "CourtCase"),

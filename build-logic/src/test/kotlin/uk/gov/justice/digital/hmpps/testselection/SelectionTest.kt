@@ -102,7 +102,7 @@ class SelectionTest {
       sources("$base/casenotes/C.kt" to "package $prefix.casenotes\n\nimport $prefix.nomisprisoner.model.Changed"),
       models,
     )
-    private val changed = SpecChanges(setOf(SchemaName("Changed")), emptyList())
+    private val changed = SpecChanges(Spec("nomis-prisoner"), setOf(SchemaName("Changed")), emptyList())
 
     private fun planWith(file: String, specChanges: SpecChanges?) = select(paths(file), false, models, Result.success(graph)) { specChanges }
 
@@ -117,7 +117,7 @@ class SelectionTest {
 
     @Test
     fun `a shared spec whose schemas and operations did not change needs no test suites`() {
-      assertThat(planWith(sharedSpec, SpecChanges(emptySet(), emptyList())).selectedTestSuites).isEmpty()
+      assertThat(planWith(sharedSpec, SpecChanges(Spec("nomis-prisoner"), emptySet(), emptyList())).selectedTestSuites).isEmpty()
     }
 
     @Test

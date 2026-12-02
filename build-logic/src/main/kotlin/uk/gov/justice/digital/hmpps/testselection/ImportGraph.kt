@@ -1,7 +1,9 @@
 package uk.gov.justice.digital.hmpps.testselection
 
 import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.DeclaringFiles
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.GeneratedCode
+import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.ImportedGeneratedClass
+import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.ImportedGeneratedCode
+import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.ImportedGeneratedPackage
 import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.UndeclaredName
 import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.WholePackage
 import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Fallback
@@ -30,35 +32,37 @@ class ImportGraph private constructor(
   }
 
   /**
-   * The test suites that use what [changes] to the shared [spec] touch: those importing the generated class of a
-   * changed schema or the api of a changed operation's tag, or all of a generated package. `test` is added if a shared
-   * package imports one, or if nothing does.
+   * The test suites that use what [changes] to a shared spec touch: those importing the generated class of a changed
+   * schema or the api of a changed operation's tag, or all of a generated package. `test` is added if a shared package
+   * imports one, or if nothing does.
    */
-  fun importingTestSuitesOfChanges(spec: Spec, changes: SpecChanges): List<SelectedTestSuite> {
-    val changed = changes.generatedClasses
-    val importing = imports.groupBy({ it.testSuite }, { it.target }).mapNotNull { (testSuite, targets) ->
-      changedClassesImportedIn(targets, spec, changed).takeIf { it.isNotEmpty() }
-        ?.let { Importing(testSuite, "imports ${it.describe()}") }
-    }
-    val importedByShared = changedClassesImportedIn(sharedPackageImports, spec, changed)
-    val fallback = when {
-      importedByShared.isNotEmpty() -> fallback("a shared package imports ${importedByShared.describe()}")
-      importing.isEmpty() -> fallback("no importers of ${changed.describe()} found")
-      else -> null
-    }
+  fun importingTestSuitesOfChanges(changes: SpecChanges): List<SelectedTestSuite> {
+    val importing = testSuitesImportingChanged(changes)
+    val fallback = fallbackForChanges(changes, importing)
     return (importing + listOfNotNull(fallback)).firstReasonForEachSuite()
   }
 
-  private fun changedClassesImportedIn(
-    targets: List<ImportTarget>,
-    spec: Spec,
-    changed: List<GeneratedClass>,
-  ): List<GeneratedClass> {
-    val importedCode = targets.filterIsInstance<GeneratedCode>().filter { it.spec == spec }
-    return changed.filter { generated -> importedCode.any { it.includes(generated) } }
+  private fun testSuitesImportingChanged(changes: SpecChanges) = imports
+    .groupBy({ it.testSuite }, { it.target })
+    .mapNotNull { (testSuite, targets) ->
+      changedClassesImportedBy(targets, changes).takeIf { it.isNotEmpty() }
+        ?.let { Importing(testSuite, "imports ${it.describe()}") }
+    }
+
+  // `test`, if a shared package imports a changed class, or if no test suite does
+  private fun fallbackForChanges(changes: SpecChanges, importing: List<SelectedTestSuite>): Fallback? {
+    val importedByShared = changedClassesImportedBy(sharedPackageImports, changes)
+    return when {
+      importedByShared.isNotEmpty() -> "a shared package imports ${importedByShared.describe()}"
+      importing.isEmpty() -> "no importers of ${changes.generatedClasses.describe()} found"
+      else -> null
+    }?.let { Fallback(TestSuite.DEFAULT, it) }
   }
 
-  private fun fallback(reason: String) = Fallback(TestSuite.DEFAULT, reason)
+  private fun changedClassesImportedBy(targets: List<ImportTarget>, changes: SpecChanges): List<GeneratedClass> {
+    val importedCode = targets.filterIsInstance<ImportedGeneratedCode>().filter { it.spec == changes.spec }
+    return changes.generatedClasses.filter { changed -> importedCode.any { it.includes(changed) } }
+  }
 
   private fun List<GeneratedClass>.describe() = take(MAX_DESCRIBED).joinToString(", ") { it.describe() } +
     if (size > MAX_DESCRIBED) " and ${size - MAX_DESCRIBED} more" else ""
@@ -82,7 +86,7 @@ class ImportGraph private constructor(
   private fun importingSuitesOfSpec(spec: Spec, models: ProjectModels): List<SelectedTestSuite> {
     val model = models.modelOf(spec)
     if (spec.isShared || model == null) return emptyList()
-    val importers = importersOf { it is GeneratedCode && it.spec == spec }
+    val importers = importersOf { it is ImportedGeneratedCode && it.spec == spec }
     return when {
       importers.isNotEmpty() -> importers.importingBecause("imports the $spec model")
       model.hasOwnTestSuite -> listOf(Fallback(TestSuite.DEFAULT, "no importers of the $spec model found"))
@@ -105,11 +109,19 @@ class ImportGraph private constructor(
   private sealed interface ImportTarget {
     data class DeclaringFiles(val paths: List<FilePath>) : ImportTarget
 
-    // a class of generated code, or for a null className the whole package
-    data class GeneratedCode(val spec: Spec, val kind: GeneratedCodeKind, val className: String?) : ImportTarget {
-      private val isWholePackage get() = className == null
+    sealed interface ImportedGeneratedCode : ImportTarget {
+      val spec: Spec
 
-      fun includes(changed: GeneratedClass) = kind == changed.kind && (isWholePackage || className == changed.name)
+      fun includes(changed: GeneratedClass): Boolean
+    }
+
+    data class ImportedGeneratedClass(override val spec: Spec, val generatedClass: GeneratedClass) : ImportedGeneratedCode {
+      override fun includes(changed: GeneratedClass) = generatedClass == changed
+    }
+
+    // a wildcard import of a generated package
+    data class ImportedGeneratedPackage(override val spec: Spec, val kind: GeneratedCodeKind) : ImportedGeneratedCode {
+      override fun includes(changed: GeneratedClass) = kind == changed.kind
     }
 
     // a wildcard import of a package
@@ -138,9 +150,12 @@ class ImportGraph private constructor(
       }
     }
 
-    private fun GeneratedPackage.codeImportedAs(import: KotlinImport): GeneratedCode {
+    private fun GeneratedPackage.codeImportedAs(import: KotlinImport): ImportedGeneratedCode {
       val className = import.target.removePrefix(packageName).removePrefix(".").substringBefore('.')
-      return GeneratedCode(spec, kind, className.ifEmpty { null })
+      return when {
+        className.isEmpty() -> ImportedGeneratedPackage(spec, kind)
+        else -> ImportedGeneratedClass(spec, GeneratedClass(kind, className))
+      }
     }
 
     private val KotlinImport.wholePackage get() = WholePackage(topLevelPackage).takeIf { looksLikePackage && isWildcard }
