@@ -77,7 +77,7 @@ data class CourtScheduleEvent(
   val offenderIdDisplay: String,
   val caseId: Long? = null,
   val directionCode: DirectionCode = DirectionCode.OUT,
-  override val auditModuleName: String,
+  override val auditModuleName: String?,
 ) : EventAudited
 
 data class SynchroniseCourtScheduleOutEvent(

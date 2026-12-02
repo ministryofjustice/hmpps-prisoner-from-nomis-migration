@@ -86,7 +86,7 @@ class TransferScheduleSyncScheduleService(
     syncTransferScheduleOutUpdated(prisonerNumber, bookingId, eventId, event.auditModuleName)
   }
 
-  suspend fun syncTransferScheduleOutUpdated(prisonerNumber: String, bookingId: Long, eventId: Long, auditModuleName: String) {
+  suspend fun syncTransferScheduleOutUpdated(prisonerNumber: String, bookingId: Long, eventId: Long, auditModuleName: String?) {
     val telemetry = mutableMapOf<String, Any>(
       "offenderNo" to prisonerNumber,
       "bookingId" to bookingId,

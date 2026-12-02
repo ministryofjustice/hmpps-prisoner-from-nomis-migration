@@ -14,7 +14,7 @@ data class ExternalMovementEvent(
   val directionCode: DirectionCode,
   val recordInserted: Boolean,
   val recordDeleted: Boolean,
-  override val auditModuleName: String,
+  override val auditModuleName: String?,
 ) : EventAudited
 
 internal fun String.toDpsUser() = when (this) {
@@ -28,5 +28,5 @@ data class ScheduledMovementEvent(
   val offenderIdDisplay: String,
   val eventMovementType: MovementType,
   val directionCode: DirectionCode,
-  override val auditModuleName: String,
+  override val auditModuleName: String?,
 ) : EventAudited
