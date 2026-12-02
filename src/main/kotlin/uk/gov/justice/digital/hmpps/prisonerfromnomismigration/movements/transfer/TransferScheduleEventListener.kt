@@ -75,5 +75,5 @@ data class TransferWaitlistEvent(
   val eventId: Long,
   val bookingId: Long,
   val offenderIdDisplay: String,
-  override val auditModuleName: String,
+  override val auditModuleName: String?,
 ) : EventAudited
