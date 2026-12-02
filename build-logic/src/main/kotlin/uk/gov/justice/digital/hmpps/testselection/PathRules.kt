@@ -6,7 +6,8 @@ import uk.gov.justice.digital.hmpps.testselection.Impact.SelectedTestSuites
 
 /**
  * Works out a changed file's [Impact] from its path alone: no test suite, every test suite (including for a path no
- * rule matches), or its domain's test suite.
+ * rule matches), or its domain's test suite. A shared spec is every test suite here; [select] narrows it by what
+ * changed in it.
  */
 fun classify(path: FilePath, models: ProjectModels) = ClassifiedFile(path, impactOf(path, models))
 

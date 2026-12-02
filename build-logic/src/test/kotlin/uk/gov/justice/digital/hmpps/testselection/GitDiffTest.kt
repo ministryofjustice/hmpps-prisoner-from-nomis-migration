@@ -57,4 +57,30 @@ class GitDiffTest {
 
     assertThat(changedFilesSince("main", dir)).containsExactlyInAnyOrder("old/Moved.kt", "new/Moved.kt")
   }
+
+  @Test
+  fun `reads a file as it was at the merge base, not as the base branch or the working tree has it`() {
+    git("checkout", "-q", "main")
+    write("spec.json", "old")
+    git("add", ".")
+    git("commit", "-q", "-m", "spec")
+    git("checkout", "-q", "-b", "branched")
+    write("spec.json", "branch")
+    git("commit", "-q", "-am", "branch change")
+    git("checkout", "-q", "main")
+    write("spec.json", "main")
+    git("commit", "-q", "-am", "main moved on")
+    git("checkout", "-q", "branched")
+    write("spec.json", "uncommitted")
+
+    assertThat(fileAtMergeBase("main", FilePath("spec.json"), dir)).isEqualTo("old")
+  }
+
+  @Test
+  fun `a file that did not exist at the merge base, or a base that does not exist, is null`() {
+    write("new.txt")
+
+    assertThat(fileAtMergeBase("main", FilePath("new.txt"), dir)).isNull()
+    assertThat(fileAtMergeBase("missing", FilePath("kept.txt"), dir)).isNull()
+  }
 }

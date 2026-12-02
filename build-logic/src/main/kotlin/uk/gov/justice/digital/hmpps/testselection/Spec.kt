@@ -13,6 +13,9 @@ value class Spec(val name: String) {
   override fun toString() = name
 
   companion object {
+    // the shared spec whose spec file this is: not its generator ignore file
+    fun sharedSpecWithFile(path: FilePath): Spec? = of(path)?.takeIf { it.isShared && path == it.specFile }
+
     // the spec whose spec file or generator ignore file this is, or null for any other file
     fun of(path: FilePath): Spec? {
       val match = specFileRegex.matchEntire(path.value) ?: ignoreFileRegex.matchEntire(path.value)

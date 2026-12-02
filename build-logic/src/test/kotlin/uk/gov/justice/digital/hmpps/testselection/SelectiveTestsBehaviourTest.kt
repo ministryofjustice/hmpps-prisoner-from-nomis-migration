@@ -485,6 +485,80 @@ class SelectiveTestsBehaviourTest {
   }
 
   @Nested
+  inner class SharedSpecs {
+    private val sharedSpec = "openapi-specs/nomis-prisoner-api-docs.json"
+    private val committer = arrayOf("-c", "user.name=t", "-c", "user.email=t@t")
+
+    private fun commitBaseWithSpec(spec: String?) {
+      write(".gitignore", ".gradle/\nchanged.txt\nsummary.md\n")
+      write("$main/visitbalances/UsesChanged.kt", "package $prefix.visitbalances\n\nimport $prefix.nomisprisoner.model.Changed\n\nclass UsesChanged")
+      write("$main/incentives/UsesApi.kt", "package $prefix.incentives\n\nimport $prefix.nomisprisoner.api.VisitsResourceApi.Nested\n\nclass UsesApi")
+      write("$main/agency/UsesSame.kt", "package $prefix.agency\n\nimport $prefix.nomisprisoner.model.Same\n\nclass UsesSame")
+      spec?.let { write(sharedSpec, it) }
+      git("init", "-q", "-b", "main")
+      git("add", ".")
+      git(*committer, "commit", "-q", "-m", "base")
+      git("checkout", "-q", "-b", "feature")
+    }
+
+    private val baseSpec = specJson(
+      schemaJson("Changed", "a") + "," + schemaJson("Same", "a"),
+      operationJson("/visits", "get", "visits-resource"),
+    )
+
+    private val newSpec = specJson(
+      schemaJson("Changed", "a", "b") + "," + schemaJson("Same", "a").replace("\"type\":\"object\"", "\"type\":\"object\",\"description\":\"new\""),
+      operationJson("/visits", "get", "visits-resource", "201"),
+    )
+
+    @Test
+    fun `a changed shared spec selects the test suites using what changed in it, compared with the merge base`() {
+      commitBaseWithSpec(baseSpec)
+      write(sharedSpec, newSpec)
+      changed(sharedSpec)
+
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--base=main")).isEqualTo("""{"tests":["test","testVisitBalance"]}""")
+      gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--base=main", "--summary-file=summary.md")
+      assertThat(summary()).isEqualTo(
+        """
+        ## Test selection (would run 2 of 3 test suites)
+
+        `test`, `testVisitBalance`
+
+        | File | Rule | Test suites |
+        | --- | --- | --- |
+        | $sharedSpec | shared spec nomis-prisoner, changed schemas: 1, operations: 1 | `test` (imports API VisitsResourceApi), `testVisitBalance` (imports schema Changed) |
+        """.trimIndent(),
+      )
+    }
+
+    @Test
+    fun `a shared spec with no base version, such as a new file, runs everything`() {
+      commitBaseWithSpec(null)
+      write(sharedSpec, newSpec)
+      changed(sharedSpec)
+
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--base=main")).isEqualTo(everyTestSuite)
+    }
+
+    @Test
+    fun `explainSelectTests explains the test suites of a changed shared spec`() {
+      commitBaseWithSpec(baseSpec)
+      write(sharedSpec, newSpec)
+
+      assertThat(gradle("explainSelectTests", "--base=main")).isEqualTo(
+        """
+        Would run 2 of 3 test suites: test, testVisitBalance
+
+        File                                        Rule                                                           Test suites
+        ------------------------------------------  -------------------------------------------------------------  -----------
+        $sharedSpec  shared spec nomis-prisoner, changed schemas: 1, operations: 1  test (imports API VisitsResourceApi), testVisitBalance (imports schema Changed)
+        """.trimIndent(),
+      )
+    }
+  }
+
+  @Nested
   inner class BuildConfiguration {
     @Test
     fun `models with the same test task name fail the build`() {

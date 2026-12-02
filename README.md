@@ -79,6 +79,7 @@ test suites import the changed code:
 | `--run-all` | run every test suite whatever the changed files |
 | `--mode=off\|shadow\|on` | `off` (default locally) prints every test suite; `shadow` also writes what it *would* run; `on` prints only the selected test suites |
 | `--summary-file=<file>` | where `shadow` writes the markdown summary |
+| `--base=<branch>` | where the branch left (default `origin/main`): the old version of a changed shared spec comes from here |
 
 To see what your current branch would need, run `./gradlew -q explainSelectTests` (optionally `--base=<branch>`, default
 `origin/main`, or `--changed-files=<file>` to give the paths instead of asking git). It prints the same information as the CI summary as an aligned text table, from the committed, uncommitted and untracked changes since the
@@ -89,6 +90,14 @@ A change to a domain's file also selects the other test suites whose sources imp
 table shows these with the reason. Imports of a whole package (`pkg.*`), and imports of names that no declaration found in
 the sources matches (such as one in a deleted file, or one the parsing missed), are matched by package: a change to any file
 in that package selects the importer. Code in shared packages is not followed. If the sources can't be read, everything runs.
+
+A change to a shared spec (`nomis-prisoner`, `nomis-mapping-service`) is compared with its version at the merge base. Only
+changed or removed schemas (including those that refer to one) and operations count, ignoring descriptions and examples. An
+operation also changes when what it inherits does: the spec's `security` or security schemes, or its path's parameters.
+The test suites that import a changed schema's generated model, or the generated api of a changed operation's tag, are
+selected. If a shared package imports one, or nothing does, `test` is selected. Calls written as `.uri(...)` paths aren't
+mapped to operations. If the old version can't be read or either spec can't be parsed, everything runs, and so it does for
+a change to a shared spec's `openapi-generator-ignore-` file.
 
 Anything the rules in `build-logic` don't recognise, or that is shared by all domains, selects every test suite.
 In CI the mode comes from the `TEST_SELECTION` repository variable (`off`, `shadow` or `on`, default `shadow`), and the

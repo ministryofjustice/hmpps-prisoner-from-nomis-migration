@@ -11,6 +11,7 @@ class SelectionTest {
     ModelConfiguration(name = "alerts", packageName = "alerts", testPackageName = "alerts", url = "http://localhost"),
     ModelConfiguration(name = "casenotes", packageName = "casenotes", testPackageName = "casenotes", url = "http://localhost"),
     ModelConfiguration(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
+    ModelConfiguration(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
   )
   private val models = ProjectModels(modelList, prefix)
   private val allTestSuites = suites("test", "testAgencyRegisters", "testAlerts", "testCasenotes")
@@ -91,6 +92,42 @@ class SelectionTest {
 
       assertThat(plan.selectedTestSuites).isEqualTo(allTestSuites)
       assertThat(plan.runEverythingReason).contains("import graph", "boom")
+    }
+  }
+
+  @Nested
+  inner class SharedSpecs {
+    private val sharedSpec = "openapi-specs/nomis-prisoner-api-docs.json"
+    private val graph = ImportGraph.build(
+      sources("$base/casenotes/C.kt" to "package $prefix.casenotes\n\nimport $prefix.nomisprisoner.model.Changed"),
+      models,
+    )
+    private val changed = SpecChanges(Spec("nomis-prisoner"), setOf(SchemaName("Changed")), emptyList())
+
+    private fun planWith(file: String, specChanges: SpecChanges?) = select(paths(file), false, models, Result.success(graph)) { specChanges }
+
+    @Test
+    fun `a shared spec selects only the test suites using what changed in it`() {
+      val result = planWith(sharedSpec, changed)
+
+      assertThat(result.selectedTestSuites).isEqualTo(suites("testCasenotes"))
+      assertThat(result.runEverythingReason).isNull()
+      assertThat(result.files.single().impact.rule).isEqualTo("shared spec nomis-prisoner, changed schemas: 1, operations: 0")
+    }
+
+    @Test
+    fun `a shared spec whose schemas and operations did not change needs no test suites`() {
+      assertThat(planWith(sharedSpec, SpecChanges(Spec("nomis-prisoner"), emptySet(), emptyList())).selectedTestSuites).isEmpty()
+    }
+
+    @Test
+    fun `a shared spec runs everything when what changed in it is unknown`() {
+      assertThat(planWith(sharedSpec, null).selectedTestSuites).isEqualTo(allTestSuites)
+    }
+
+    @Test
+    fun `the generator ignore file of a shared spec runs everything`() {
+      assertThat(planWith("openapi-generator-ignore-nomis-prisoner", changed).selectedTestSuites).isEqualTo(allTestSuites)
     }
   }
 }

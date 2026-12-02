@@ -19,7 +19,8 @@ internal val sharedPackages = topLevelPackages(
   "nomismappings",
 )
 
-// the schemas of these specs are shared, mapping them to domains is a later step
+// the schemas of these specs are used by every domain, so a change to one is mapped to the test suites that import
+// what changed in it (SpecDiff.kt)
 internal val sharedSpecs = specs("nomis-prisoner", "nomis-mapping-service")
 
 private val selectorWorkflows = filePaths(".github/workflows/setup_test_matrix.yml", ".github/workflows/pipeline.yml")

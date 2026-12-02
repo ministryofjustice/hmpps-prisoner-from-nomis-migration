@@ -1,21 +1,25 @@
 package uk.gov.justice.digital.hmpps.testselection
 
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.DeclaringFiles
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.GeneratedCode
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.UndeclaredName
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.WholePackage
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.DeclaringFiles
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.ImportedGeneratedClass
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.ImportedGeneratedCode
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.ImportedGeneratedPackage
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.UndeclaredName
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.WholePackage
 import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Fallback
 import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Importing
 import java.io.File
 
-// Which test suites use the code in a file, a package or a generated model, other than the test suite the code
-// belongs to.
-class ImportGraph private constructor(private val imports: List<ResolvedImport>) {
+// Which test suites use the code in a file, a package or generated code, other than the test suite the code belongs to.
+class ImportGraph private constructor(
+  private val imports: List<ResolvedImport>,
+  private val generatedCodeImports: GeneratedCodeImports,
+) {
   /**
    * The test suites that import [path]. For a source file, the other test suites that import it or its package; for
    * a spec, the test suites that import its generated code, or `test` if nothing does and the model has its own test
    * suite. Each test suite is listed once, with the reason for its first import. Empty for shared packages, shared
-   * specs and any other file.
+   * specs (see [importingTestSuitesOfChanges]) and any other file.
    */
   fun importingTestSuitesOf(path: FilePath, models: ProjectModels): List<SelectedTestSuite> {
     val location = SourceLocation.of(path, models.packagePrefix)
@@ -26,6 +30,11 @@ class ImportGraph private constructor(private val imports: List<ResolvedImport>)
       else -> emptyList()
     }.firstReasonForEachSuite()
   }
+
+  /**
+   * The test suites that use what [changes] to a shared spec touch (see [GeneratedCodeImports]), each listed once.
+   */
+  fun importingTestSuitesOfChanges(changes: SpecChanges) = generatedCodeImports.importingTestSuitesOfChanges(changes).firstReasonForEachSuite()
 
   private fun importingSuitesOfSource(
     path: FilePath,
@@ -46,7 +55,7 @@ class ImportGraph private constructor(private val imports: List<ResolvedImport>)
   private fun importingSuitesOfSpec(spec: Spec, models: ProjectModels): List<SelectedTestSuite> {
     val model = models.modelOf(spec)
     if (spec.isShared || model == null) return emptyList()
-    val importers = importersOf { it is GeneratedCode && spec in it.specs }
+    val importers = generatedCodeImports.testSuitesImporting(spec)
     return when {
       importers.isNotEmpty() -> importers.importingBecause("imports the $spec model")
       model.hasOwnTestSuite -> listOf(Fallback(TestSuite.DEFAULT, "no importers of the $spec model found"))
@@ -63,22 +72,6 @@ class ImportGraph private constructor(private val imports: List<ResolvedImport>)
 
   private fun List<SelectedTestSuite>.firstReasonForEachSuite() = distinctBy { it.testSuite }.sortedBy { it.testSuite }
 
-  // An import of another file, generated code or a package below the prefix, by a file in a domain package.
-  private data class ResolvedImport(val testSuite: TestSuite, val target: ImportTarget)
-
-  private sealed interface ImportTarget {
-    data class DeclaringFiles(val paths: List<FilePath>) : ImportTarget
-
-    data class GeneratedCode(val specs: List<Spec>) : ImportTarget
-
-    // a wildcard import of a package
-    data class WholePackage(val pkg: TopLevelPackage) : ImportTarget
-
-    // a name in the package that no parsed declaration matches: one the regexes missed, or one from a deleted file, so
-    // it may be in any file of the package
-    data class UndeclaredName(val pkg: TopLevelPackage) : ImportTarget
-  }
-
   // Finds what an import names: the source files declaring it, else the generated packages containing it (and, for a
   // wildcard, the source files in that package too), else its package.
   private class ImportResolver(files: List<KotlinSourceFile>, private val generatedPackages: List<GeneratedPackage>) {
@@ -92,8 +85,16 @@ class ImportGraph private constructor(private val imports: List<ResolvedImport>)
       return when {
         declaringFiles.isNotEmpty() -> listOf(DeclaringFiles(declaringFiles.map { it.path }))
         generatedPackagesOfImport.isNotEmpty() ->
-          listOfNotNull(GeneratedCode(generatedPackagesOfImport.map { it.spec }), import.wholePackage)
+          generatedPackagesOfImport.map { it.codeImportedAs(import) } + listOfNotNull(import.wholePackage)
         else -> listOfNotNull(import.wholePackage ?: import.undeclaredName)
+      }
+    }
+
+    private fun GeneratedPackage.codeImportedAs(import: KotlinImport): ImportedGeneratedCode {
+      val className = import.target.removePrefix(packageName).removePrefix(".").substringBefore('.')
+      return when {
+        className.isEmpty() -> ImportedGeneratedPackage(spec, kind)
+        else -> ImportedGeneratedClass(spec, GeneratedClass(kind, className))
       }
     }
 
@@ -108,11 +109,12 @@ class ImportGraph private constructor(private val imports: List<ResolvedImport>)
   }
 
   companion object {
-    val EMPTY = ImportGraph(emptyList())
+    val EMPTY = ImportGraph(emptyList(), GeneratedCodeImports.NONE)
 
     /**
      * Builds the [ImportGraph] from the project's Kotlin sources, recording what each import of a file in a domain
-     * package names. Files in shared packages are not read as importers.
+     * package names, with its test suite. Imports by files in shared packages are recorded without one: they only
+     * matter for changes to a shared spec.
      */
     fun build(sources: Map<FilePath, String>, models: ProjectModels): ImportGraph {
       val domainPackages = domainPackagesOf(sources.keys, models)
@@ -120,11 +122,15 @@ class ImportGraph private constructor(private val imports: List<ResolvedImport>)
         .filterKeys { it in domainPackages }
         .map { (path, content) -> KotlinSourceFile.parse(path, content) }
       val resolver = ImportResolver(files, models.generatedPackages)
-      val imports = files.filterNot { domainPackages.getValue(it.path).isShared }.flatMap { file ->
+      val (sharedFiles, domainFiles) = files.partition { domainPackages.getValue(it.path).isShared }
+      val imports = domainFiles.flatMap { file ->
         val testSuite = models.testSuiteOfPackage(domainPackages.getValue(file.path))
         file.importsBelow(models.packagePrefix).flatMap(resolver::targetsOf).map { ResolvedImport(testSuite, it) }
       }
-      return ImportGraph(imports)
+      val sharedPackageImports = sharedFiles.flatMap { file ->
+        file.importsBelow(models.packagePrefix).flatMap(resolver::targetsOf)
+      }
+      return ImportGraph(imports, GeneratedCodeImports.of(imports, sharedPackageImports))
     }
 
     // the top-level package of each source file; classes in the prefix package itself are left out: they belong to no

@@ -15,8 +15,8 @@ sealed interface Impact {
   }
 }
 
-// A test suite a changed file needs: its domain's own, one that imports the file or spec, or the fallback for a spec
-// nothing imports.
+// A test suite a changed file needs: its domain's own, one that imports the file or spec, or `test`, the fallback for a
+// spec nothing imports and for changes to a shared spec that a shared package imports or nothing imports.
 sealed interface SelectedTestSuite {
   val testSuite: TestSuite
 
