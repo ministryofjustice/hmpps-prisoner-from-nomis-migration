@@ -14,7 +14,6 @@ class ImportGraphTest {
     ModelConfiguration(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
     ModelConfiguration(name = "sentencing-adjustments", packageName = "sentencing.adjustments", testPackageName = "sentencing", url = "http://localhost"),
     ModelConfiguration(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost"),
-    ModelConfiguration(name = "drug-testing", packageName = "drugtesting", url = "http://localhost"),
     ModelConfiguration(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
   )
   private val models = ProjectModels(modelList, prefix)
@@ -206,13 +205,6 @@ class ImportGraphTest {
     )
 
     assertThat(graph.importingTestSuites("openapi-specs/agency-registers-api-docs.json")).containsOnlyKeys("testAgencyRegisters", "testAlerts")
-  }
-
-  @Test
-  fun `a spec whose models are used by code in the test suite selects test`() {
-    val graph = graph(source("drugtesting", "Drugs", "import $prefix.drugtesting.model.Drug"))
-
-    assertThat(graph.importingTestSuites("openapi-specs/drug-testing-api-docs.json")).containsOnlyKeys("test")
   }
 
   @Test

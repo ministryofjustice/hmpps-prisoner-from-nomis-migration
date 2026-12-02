@@ -31,9 +31,6 @@ hmpps.sqs:
     migrationbedassignment:
       queueName: ${random.uuid}
       dlqName: ${random.uuid}
-    migrationdrugtesting:
-      queueName: ${random.uuid}
-      dlqName: ${random.uuid}
     migrationfinance:
       queueName: ${random.uuid}
       dlqName: ${random.uuid}

@@ -17,7 +17,6 @@ generic-service:
     API_BASE_URL_CSRA: https://cell-sharing-risk-assessment-api-dev.hmpps.service.justice.gov.uk
     API_BASE_URL_BEDASSIGNMENT: https://change-someones-cell-api-dev.hmpps.service.justice.gov.uk
     API_BASE_URL_CALCULATE_RELEASE_DATES: https://calculate-release-dates-api-dev.hmpps.service.justice.gov.uk
-    API_BASE_URL_DRUG_TESTING: https://mandatory-drug-testing-api-dev.hmpps.service.justice.gov.uk
     API_BASE_URL_FINANCE: https://prisoner-finance-sync-api-dev.hmpps.service.justice.gov.uk
     API_BASE_URL_MAPPING: https://nomis-sync-prisoner-mapping-dev.hmpps.service.justice.gov.uk
     API_BASE_URL_SENTENCING: https://adjustments-api-dev.hmpps.service.justice.gov.uk
@@ -146,9 +145,6 @@ generic-prometheus-alerts:
       - "syscon-devs-dev-migration_bedassignment_dlq"
       - "syscon-devs-dev-prisoner_from_nomis_bedassignment_queue"
       - "syscon-devs-dev-prisoner_from_nomis_bedassignment_dl_queue"
-    drugtesting:
-      - "syscon-devs-dev-migration_drugtesting_queue"
-      - "syscon-devs-dev-migration_drugtesting_dlq"
     finance:
       - "syscon-devs-dev-migration_finance_queue"
       - "syscon-devs-dev-migration_finance_dlq"

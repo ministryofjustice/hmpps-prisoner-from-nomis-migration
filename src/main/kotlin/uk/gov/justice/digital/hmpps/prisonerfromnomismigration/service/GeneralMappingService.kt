@@ -50,7 +50,6 @@ class GeneralMappingService(
     MigrationType.COURT_SCHEDULER -> courtSchedulerMappingService.getMigrationCount(migrationId)
     MigrationType.COURT_SENTENCING -> courtSentencingMappingService.getMigrationCount(migrationId)
     MigrationType.CSRA -> csraMappingApiService.getMigrationCount(migrationId)
-    MigrationType.DRUG_TESTING -> -1 // No implementation necessary
     MigrationType.EXTERNAL_MOVEMENTS -> 0
     MigrationType.FINANCE_SCHEDULED_PAYMENTS -> scheduledPaymentsMappingService.getPagedModelMigrationCount(migrationId)
     MigrationType.PERSON_LOCATIONS -> -1 // No implementation necessary
