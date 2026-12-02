@@ -86,10 +86,16 @@ internal class CalculateReleaseDatesSynchronisationEventListenerTest(@Autowired 
   }
 }
 
-fun calculateReleaseDatesEventMessage(eventType: String) = // language=JSON
+fun calculateReleaseDatesEventMessage(
+  eventType: String,
+  sentenceCalculationId: Long = 98765,
+  bookingId: Long = 123456,
+  offenderNo: String = "A1234KT",
+  auditModuleName: String = "PRISON_API",
+) = // language=JSON
   """{
     "MessageId": "ae06c49e-1f41-4b9f-b2f2-dcca610d02cd", "Type": "Notification", "Timestamp": "2019-10-21T14:01:18.500Z",
-    "Message": "{\"eventType\":\"$eventType\",\"nomisEventType\":\"$eventType\",\"eventDatetime\":\"2026-11-30T13:41:50.0000000Z\",\"auditModuleName\":\"PRISON_API\",\"bookingId\":\"123456\",\"offenderIdDisplay\":\"A1234KT\",\"sentenceCalculationId\":\"98765\"}",
+    "Message": "{\"eventType\":\"$eventType\",\"nomisEventType\":\"$eventType\",\"eventDatetime\":\"2026-11-30T13:41:50.0000000Z\",\"auditModuleName\":\"$auditModuleName\",\"bookingId\":\"$bookingId\",\"offenderIdDisplay\":\"$offenderNo\",\"sentenceCalculationId\":\"$sentenceCalculationId\"}",
     "TopicArn": "arn:aws:sns:eu-west-1:000000000000:offender_events",
     "MessageAttributes": {
       "eventType": {"Type": "String", "Value": "$eventType"},

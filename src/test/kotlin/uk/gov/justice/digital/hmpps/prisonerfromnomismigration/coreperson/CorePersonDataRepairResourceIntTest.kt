@@ -783,8 +783,8 @@ class CorePersonDataRepairResourceIntTest(
 
         val alias = request.aliases.single { it.nomisOffenderId == 10000L }
         assertThat(alias.cprAliasId).isEqualTo("cpr-alias-10000")
-        assertThat(alias.identifiers.single { it.nomisIdentifierId.nomisSequence == 1 }.cprIdentifierId).isEqualTo("cpr-identifier-10000-1")
-        assertThat(alias.identifiers.single { it.nomisIdentifierId.nomisSequence == 2 }.cprIdentifierId).isNull()
+        assertThat(alias.identifiers.single { it.nomisIdentifierId!!.nomisSequence == 1 }.cprIdentifierId).isEqualTo("cpr-identifier-10000-1")
+        assertThat(alias.identifiers.single { it.nomisIdentifierId!!.nomisSequence == 2 }.cprIdentifierId).isNull()
         assertThat(request.aliases.single { it.nomisOffenderId == 10001L }.cprAliasId).isNull()
       }
 

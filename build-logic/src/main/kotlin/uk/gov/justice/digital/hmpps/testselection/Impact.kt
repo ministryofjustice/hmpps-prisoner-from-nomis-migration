@@ -1,5 +1,7 @@
 package uk.gov.justice.digital.hmpps.testselection
 
+import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Own
+
 // What a changed file needs tested, and the rule that decided it.
 sealed interface Impact {
   val rule: String
@@ -8,7 +10,21 @@ sealed interface Impact {
 
   data class AllTestSuites(override val rule: String) : Impact
 
-  data class SelectedTestSuites(override val rule: String, val testSuite: TestSuite) : Impact
+  data class SelectedTestSuites(override val rule: String, val testSuites: List<SelectedTestSuite>) : Impact {
+    constructor(rule: String, testSuite: TestSuite) : this(rule, listOf(Own(testSuite)))
+  }
+}
+
+// A test suite a changed file needs: its domain's own, one that imports the file or spec, or the fallback for a spec
+// nothing imports.
+sealed interface SelectedTestSuite {
+  val testSuite: TestSuite
+
+  data class Own(override val testSuite: TestSuite) : SelectedTestSuite
+
+  data class Importing(override val testSuite: TestSuite, val reason: String) : SelectedTestSuite
+
+  data class Fallback(override val testSuite: TestSuite, val reason: String) : SelectedTestSuite
 }
 
 data class ClassifiedFile(val path: FilePath, val impact: Impact)

@@ -5,6 +5,9 @@ import uk.gov.justice.digital.hmpps.testselection.Impact.NoTestSuites
 import uk.gov.justice.digital.hmpps.testselection.Impact.SelectedTestSuites
 import uk.gov.justice.digital.hmpps.testselection.ReportFormat.MARKDOWN
 import uk.gov.justice.digital.hmpps.testselection.ReportFormat.TEXT
+import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Fallback
+import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Importing
+import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Own
 
 /** The test suites as the GitHub matrix CI runs: `{"tests":["test","testAlerts"]}`. */
 internal fun List<TestSuite>.toGithubMatrix(): String = joinToString(",", """{"tests":[""", "]}") { "\"$it\"" }
@@ -63,7 +66,16 @@ private fun ClassifiedFile.cells(format: ReportFormat): List<String> {
 private fun Impact.testSuitesCell(format: ReportFormat) = when (this) {
   is NoTestSuites -> "none"
   is AllTestSuites -> "all"
-  is SelectedTestSuites -> format.code(testSuite.taskName)
+  is SelectedTestSuites -> testSuites.joinToString(", ") { it.describe(format) }
+}
+
+private fun SelectedTestSuite.describe(format: ReportFormat): String {
+  val reason = when (this) {
+    is Own -> null
+    is Importing -> reason
+    is Fallback -> reason
+  }?.let { " (${format.escape(it)})" }.orEmpty()
+  return format.code(testSuite.taskName) + reason
 }
 
 private fun markdownTable(rows: List<List<String>>): List<String> {

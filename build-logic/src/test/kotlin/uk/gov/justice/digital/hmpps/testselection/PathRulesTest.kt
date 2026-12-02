@@ -6,6 +6,7 @@ import org.junit.jupiter.params.provider.CsvSource
 import uk.gov.justice.digital.hmpps.testselection.Impact.AllTestSuites
 import uk.gov.justice.digital.hmpps.testselection.Impact.NoTestSuites
 import uk.gov.justice.digital.hmpps.testselection.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Own
 
 class PathRulesTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
@@ -102,7 +103,7 @@ class PathRulesTest {
   )
   fun `paths that affect one test suite`(path: String, task: String) {
     assertThat(impact(path)).isInstanceOfSatisfying(SelectedTestSuites::class.java) {
-      assertThat(it.testSuite).isEqualTo(TestSuite(task))
+      assertThat(it.testSuites).containsExactly(Own(TestSuite(task)))
     }
   }
 

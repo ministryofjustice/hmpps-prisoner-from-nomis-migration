@@ -2,29 +2,65 @@ package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculaterelease
 
 import com.microsoft.applicationinsights.TelemetryClient
 import org.springframework.stereotype.Service
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.calculatereleasedates.model.LegacySentenceCalculationToCrdsMappingResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.trackEvent
 
-private const val TELEMETRY_PREFIX = "calculatereleasedates-synchronisation-sentence-calculation"
+private const val TELEMETRY_PREFIX = "crds-calculation-synchronisation"
 
-/**
- * Skeleton - only tracks telemetry until the synchronisation is implemented.
- */
 @Service
 class CalculateReleaseDatesSynchronisationService(
   override val telemetryClient: TelemetryClient,
+  private val nomisApiService: CalculateReleaseDatesNomisApiService,
+  private val dpsApiService: CalculateReleaseDatesApiService,
 ) : TelemetryEnabled {
 
-  suspend fun sentenceCalculationInserted(event: SentenceCalculationEvent) = telemetryClient.trackEvent("$TELEMETRY_PREFIX-created", event.toTelemetry())
+  suspend fun sentenceCalculationInserted(event: SentenceCalculationEvent) {
+    val telemetry = event.toTelemetry()
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("$TELEMETRY_PREFIX-created-skipped", telemetry)
+    } else {
+      track("$TELEMETRY_PREFIX-created", telemetry) {
+        val calculation = nomisApiService.getSentenceCalculation(event.sentenceCalculationId)
+        dpsApiService.syncNew(calculation.toLegacySentenceCalculation())
+          .also { telemetry.addCrdsCalculationId(it) }
+      }
+    }
+  }
 
-  suspend fun sentenceCalculationUpdated(event: SentenceCalculationEvent) = telemetryClient.trackEvent("$TELEMETRY_PREFIX-updated", event.toTelemetry())
+  suspend fun sentenceCalculationUpdated(event: SentenceCalculationEvent) {
+    val telemetry = event.toTelemetry()
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("$TELEMETRY_PREFIX-updated-skipped", telemetry)
+    } else {
+      track("$TELEMETRY_PREFIX-updated", telemetry) {
+        val calculation = nomisApiService.getSentenceCalculation(event.sentenceCalculationId)
+        dpsApiService.syncUpdated(calculation.toLegacySentenceCalculation())
+          .also { telemetry.addCrdsCalculationId(it) }
+      }
+    }
+  }
 
-  suspend fun sentenceCalculationDeleted(event: SentenceCalculationEvent) = telemetryClient.trackEvent("$TELEMETRY_PREFIX-deleted", event.toTelemetry())
+  suspend fun sentenceCalculationDeleted(event: SentenceCalculationEvent) {
+    val telemetry = event.toTelemetry()
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("$TELEMETRY_PREFIX-deleted-skipped", telemetry)
+    } else {
+      track("$TELEMETRY_PREFIX-deleted", telemetry) {
+        dpsApiService.syncDeleted(event.sentenceCalculationId)
+      }
+    }
+  }
 
   private fun SentenceCalculationEvent.toTelemetry() = telemetryOf(
     "offenderNo" to offenderIdDisplay,
     "bookingId" to bookingId,
     "nomisCalculationId" to sentenceCalculationId,
   )
+
+  private fun MutableMap<String, Any>.addCrdsCalculationId(result: LegacySentenceCalculationToCrdsMappingResult) {
+    result.crdsCalculationId?.let { this["crdsCalculationId"] = it }
+  }
 }
