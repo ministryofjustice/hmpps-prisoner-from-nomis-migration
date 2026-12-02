@@ -24314,6 +24314,69 @@
         }
       }
     },
+    "/movements/{bookingId}/release-details" : {
+      "get" : {
+        "tags" : [ "release-details-resource" ],
+        "summary" : "Get the release details for a booking",
+        "description" : "Get the release details for a booking. Requires role NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        "operationId" : "getReleaseDetails",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "description" : "Booking ID",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Booking ID",
+            "example" : 12345
+          },
+          "example" : 12345
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Release details returned",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReleaseDetailsResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden, requires role NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Booking or release details not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/movements/root-offender-id/{rootOffenderId}/transfer" : {
       "get" : {
         "tags" : [ "offender-transfer-movements-resource" ],
@@ -47468,6 +47531,63 @@
           }
         },
         "required" : [ "audit", "bookingId", "movementDate", "movementReason", "movementTime", "sequence", "toPrison" ]
+      },
+      "ReleaseDetailsResponse" : {
+        "type" : "object",
+        "description" : "Release details for a booking",
+        "properties" : {
+          "bookingId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Booking ID"
+          },
+          "releaseDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Release date"
+          },
+          "reasonCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Release movement reason code"
+          },
+          "statusCode" : {
+            "type" : "string",
+            "description" : "Event status code"
+          },
+          "comments" : {
+            "type" : [ "string", "null" ],
+            "description" : "Comments"
+          },
+          "verified" : {
+            "type" : "boolean",
+            "description" : "Whether the release details have been verified"
+          },
+          "approvedReleaseDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Approved release date"
+          },
+          "autoReleaseDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Automatic release date"
+          },
+          "dtoApprovedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "DTO approved date"
+          },
+          "dtoMidTermDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "DTO mid term date"
+          },
+          "audit" : {
+            "$ref" : "#/components/schemas/NomisAudit",
+            "description" : "Audit data"
+          }
+        },
+        "required" : [ "audit", "bookingId", "statusCode", "verified" ]
       },
       "AmendmentResponse" : {
         "type" : "object",

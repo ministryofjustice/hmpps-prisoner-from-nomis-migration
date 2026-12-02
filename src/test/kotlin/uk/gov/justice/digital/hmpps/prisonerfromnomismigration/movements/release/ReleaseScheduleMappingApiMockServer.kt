@@ -1,0 +1,78 @@
+package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release
+
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.put
+import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder
+import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Component
+import tools.jackson.databind.json.JsonMapper
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ErrorResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingDto.MappingType.NOMIS_CREATED
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension.Companion.mappingApi
+import java.util.*
+
+@Component
+class ReleaseScheduleMappingApiMockServer(private val jsonMapper: JsonMapper) {
+
+  fun stubGetReleaseDetailsMapping(
+    nomisBookingId: Long = 12345L,
+    dpsId: UUID = UUID.randomUUID(),
+  ) {
+    mappingApi.stubFor(
+      get("/mapping/release-schedule/nomis-id/$nomisBookingId").willReturn(
+        aResponse()
+          .withHeader("Content-Type", "application/json")
+          .withBody(jsonMapper.writeValueAsString(releaseDetailsMapping(nomisBookingId, dpsId))),
+      ),
+    )
+  }
+
+  fun stubGetReleaseDetailsMapping(
+    nomisBookingId: Long = 12345L,
+    status: HttpStatus,
+    error: ErrorResponse = ErrorResponse(status = status.value()),
+  ) {
+    mappingApi.stubFor(
+      get("/mapping/release-schedule/nomis-id/$nomisBookingId").willReturn(
+        aResponse()
+          .withHeader("Content-Type", "application/json")
+          .withStatus(status.value())
+          .withBody(jsonMapper.writeValueAsString(error)),
+      ),
+    )
+  }
+
+  fun stubUpsertReleaseDetailsMapping() {
+    mappingApi.stubFor(
+      put("/mapping/release-schedule").willReturn(
+        aResponse()
+          .withHeader("Content-Type", "application/json")
+          .withStatus(200),
+      ),
+    )
+  }
+
+  fun stubUpsertReleaseDetailsMappingConflict(error: Any) {
+    mappingApi.stubFor(
+      put("/mapping/release-schedule").willReturn(
+        aResponse()
+          .withHeader("Content-Type", "application/json")
+          .withStatus(409)
+          .withBody(jsonMapper.writeValueAsString(error)),
+      ),
+    )
+  }
+
+  fun verify(pattern: RequestPatternBuilder) = mappingApi.verify(pattern)
+}
+
+fun releaseDetailsMapping(
+  nomisBookingId: Long = 12345L,
+  dpsId: UUID = UUID.randomUUID(),
+) = ReleaseDetailsMappingDto(
+  nomisBookingId = nomisBookingId,
+  dpsId = dpsId,
+  mappingType = NOMIS_CREATED,
+)
