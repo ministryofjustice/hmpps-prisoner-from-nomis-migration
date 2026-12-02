@@ -21,6 +21,6 @@ class BedAssignmentDpsApiService(@Qualifier("bedAssignmentApiWebClient") webClie
     .awaitSingle()
 
   suspend fun sync(offenderNo: String, bedAssignments: List<NomisBedAssignment>): BedAssignmentSyncResponse = api
-    .sync(offenderNo, bedAssignments)
+    .syncAll(offenderNo, bedAssignments)
     .awaitSingle()
 }
