@@ -1,5 +1,8 @@
 package uk.gov.justice.digital.hmpps.testselection
 
+import uk.gov.justice.digital.hmpps.testselection.GeneratedCodeKind.API
+import uk.gov.justice.digital.hmpps.testselection.GeneratedCodeKind.MODEL
+
 // The models and the package prefix their code lives under: what the selection needs to know about the project.
 class ProjectModels(private val models: List<ModelConfiguration>, val packagePrefix: String) {
   // test first, then the test suite of every model with its own test package
@@ -7,7 +10,10 @@ class ProjectModels(private val models: List<ModelConfiguration>, val packagePre
     listOf(TestSuite.DEFAULT) + models.filter { it.hasOwnTestSuite }.map { it.testSuite }.sorted()
 
   val generatedPackages: List<GeneratedPackage> = models.flatMap { model ->
-    model.generatedPackages(packagePrefix).map { GeneratedPackage(it, model.spec) }
+    listOf(
+      GeneratedPackage(model.generatedModelPackage(packagePrefix), model.spec, MODEL),
+      GeneratedPackage(model.generatedApiPackage(packagePrefix), model.spec, API),
+    )
   }
 
   fun testSuiteOfPackage(pkg: TopLevelPackage): TestSuite {
@@ -19,6 +25,6 @@ class ProjectModels(private val models: List<ModelConfiguration>, val packagePre
 }
 
 // A package of code generated from a model's spec.
-data class GeneratedPackage(val packageName: String, val spec: Spec) {
+data class GeneratedPackage(val packageName: String, val spec: Spec, val kind: GeneratedCodeKind) {
   fun contains(name: String) = name == packageName || name.startsWith("$packageName.")
 }

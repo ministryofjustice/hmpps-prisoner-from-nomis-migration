@@ -1,42 +1,51 @@
 package uk.gov.justice.digital.hmpps.testselection
 
 import uk.gov.justice.digital.hmpps.testselection.Impact.AllTestSuites
+import uk.gov.justice.digital.hmpps.testselection.Impact.NoTestSuites
 import uk.gov.justice.digital.hmpps.testselection.Impact.SelectedTestSuites
 
 /**
- * Plans the test suites [changedFiles] need, using an import graph built from the sources [readSources] returns.
- * If the graph can't be built, everything runs rather than risking a missed test suite.
+ * Plans the test suites [changedFiles] need, using an import graph built from the sources [readSources] returns and
+ * the changes [readSpecChanges] finds in changed shared specs. If the graph can't be built, everything runs rather than
+ * risking a missed test suite.
  */
 fun selectWithSources(
   changedFiles: List<FilePath>,
   runAll: Boolean,
   models: ProjectModels,
   readSources: () -> Map<FilePath, String>,
+  readSpecChanges: (Spec) -> SpecChanges?,
 ): SelectionPlan {
   val graph = runCatching { ImportGraph.build(readSources(), models) }
-  return select(changedFiles, runAll, models, graph)
+  return select(changedFiles, runAll, models, graph, readSpecChanges)
 }
 
 /**
  * Plans the test suites [changedFiles] need: each file is classified by its path, then the test suites that import it
- * are added from [graph]. Every test suite runs if [runAll] is set, the graph failed, there are no changed files, or a
- * file affects every test suite.
+ * are added from [graph]. A changed shared spec needs only the test suites using what [readSpecChanges] says changed in
+ * it; if that is null, unknown, it needs every test suite. Every test suite runs if [runAll] is set, the graph failed,
+ * there are no changed files, or a file affects every test suite.
  */
 fun select(
   changedFiles: List<FilePath>,
   runAll: Boolean,
   models: ProjectModels,
   graph: Result<ImportGraph> = Result.success(ImportGraph.EMPTY),
+  readSpecChanges: (Spec) -> SpecChanges? = { null },
 ): SelectionPlan {
   val allTestSuites = models.allTestSuites
-  val files = classifyChangedFiles(changedFiles, models, graph.getOrDefault(ImportGraph.EMPTY))
+  val files = classifyChangedFiles(changedFiles, models, graph.getOrDefault(ImportGraph.EMPTY), readSpecChanges)
   val runEverythingReason = reasonToRunEverything(runAll, graph, files)
   val selectedTestSuites = runEverythingReason?.let { allTestSuites } ?: suitesNeededBy(files, allTestSuites)
   return SelectionPlan(selectedTestSuites, allTestSuites, files, runEverythingReason)
 }
 
-private fun classifyChangedFiles(changedFiles: List<FilePath>, models: ProjectModels, graph: ImportGraph) = changedFiles
-  .map { classify(it, models).withImportingSuites(graph, models) }
+private fun classifyChangedFiles(
+  changedFiles: List<FilePath>,
+  models: ProjectModels,
+  graph: ImportGraph,
+  readSpecChanges: (Spec) -> SpecChanges?,
+) = changedFiles.map { classify(it, models).withSpecChanges(graph, readSpecChanges).withImportingSuites(graph, models) }
 
 private fun reasonToRunEverything(runAll: Boolean, graph: Result<ImportGraph>, files: List<ClassifiedFile>) = when {
   runAll -> "run-all requested"
@@ -56,6 +65,21 @@ private fun suitesNeededBy(files: List<ClassifiedFile>, allTestSuites: List<Test
 private fun ClassifiedFile.affectsEverySuite() = impact is AllTestSuites
 
 private fun Result<*>.failureMessage() = exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
+
+// the generator ignore file of a shared spec still affects every test suite
+private fun ClassifiedFile.withSpecChanges(
+  graph: ImportGraph,
+  readSpecChanges: (Spec) -> SpecChanges?,
+): ClassifiedFile {
+  val spec = path.spec?.takeIf { it.isShared && path == it.specFile } ?: return this
+  val changes = readSpecChanges(spec) ?: return this
+  return copy(impact = impactOf(spec, changes, graph))
+}
+
+private fun impactOf(spec: Spec, changes: SpecChanges, graph: ImportGraph) = when {
+  changes.isEmpty -> NoTestSuites("shared spec $spec: no schema or operation changed")
+  else -> SelectedTestSuites("shared spec $spec, ${changes.summary}", graph.importingTestSuitesOfChanges(spec, changes))
+}
 
 private fun ClassifiedFile.withImportingSuites(graph: ImportGraph, models: ProjectModels): ClassifiedFile {
   val selected = impact as? SelectedTestSuites ?: return this

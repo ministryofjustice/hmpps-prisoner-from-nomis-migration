@@ -2,6 +2,7 @@ package uk.gov.justice.digital.hmpps.testselection
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Fallback
 import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Importing
 
 class ImportGraphTest {
@@ -228,5 +229,86 @@ class ImportGraphTest {
 
     assertThat(graph.importingTestSuites("openapi-specs/nomis-prisoner-api-docs.json")).isEmpty()
     assertThat(graph.importingTestSuites("openapi-specs/unknown-api-docs.json")).isEmpty()
+  }
+
+  private val nomisPrisoner = Spec("nomis-prisoner")
+
+  private fun changes(schemas: List<String> = emptyList(), tags: List<String> = emptyList()) = SpecChanges(
+    schemas.map(::SchemaName).toSet(),
+    tags.mapIndexed { i, tag -> ChangedOperation(Operation("GET", "/$i"), setOf(OperationTag(tag))) },
+  )
+
+  private fun ImportGraph.importingTestSuitesOfChanges(changes: SpecChanges) = importingTestSuitesOfChanges(nomisPrisoner, changes)
+
+  @Test
+  fun `a changed schema selects the test suites importing its generated model, or the whole model package`() {
+    val graph = graph(
+      source("movements", "Importer", "import $prefix.nomisprisoner.model.Changed"),
+      source("alerts", "Importer", "import $prefix.nomisprisoner.model.Unchanged\nimport $prefix.courtscheduler.model.Changed"),
+      source("agency", "Importer", "import $prefix.nomisprisoner.model.Changed.Nested"),
+      source("sentencing", "Importer", "import $prefix.nomisprisoner.model.*"),
+    )
+
+    assertThat(graph.importingTestSuitesOfChanges(changes(schemas = listOf("Changed")))).containsExactly(
+      Importing(TestSuite("testAgencyRegisters"), "imports schema Changed"),
+      Importing(TestSuite("testMovements"), "imports schema Changed"),
+      Importing(TestSuite("testSentencingAdjustments"), "imports schema Changed"),
+    )
+  }
+
+  @Test
+  fun `a changed operation selects the test suites importing the api of its tag, including nested imports`() {
+    val graph = graph(
+      source("movements", "Importer", "import $prefix.nomisprisoner.api.PrisonersResourceApi.NomisType"),
+      source("alerts", "Importer", "import $prefix.nomisprisoner.api.OtherResourceApi\nimport $prefix.courtscheduler.api.PrisonersResourceApi"),
+    )
+
+    assertThat(graph.importingTestSuitesOfChanges(changes(tags = listOf("prisoners-resource")))).containsExactly(
+      Importing(TestSuite("testMovements"), "imports API PrisonersResourceApi"),
+    )
+  }
+
+  @Test
+  fun `a test suite importing several changed classes lists the first few in its reason`() {
+    val graph = graph(
+      source("movements", "Importer", "import $prefix.nomisprisoner.model.A\nimport $prefix.nomisprisoner.model.B\nimport $prefix.nomisprisoner.model.C\nimport $prefix.nomisprisoner.model.D"),
+    )
+
+    assertThat(graph.importingTestSuitesOfChanges(changes(schemas = listOf("A", "B", "C", "D")))).containsExactly(
+      Importing(TestSuite("testMovements"), "imports schema A, schema B, schema C and 1 more"),
+    )
+  }
+
+  @Test
+  fun `a shared package importing a changed schema or api selects test, and not every test suite`() {
+    val graph = graph(
+      source("service", "Mapper", "import $prefix.nomisprisoner.model.Changed\nimport $prefix.nomisprisoner.api.ChangedApi\nimport $prefix.nomisprisoner.model.Other"),
+      source("movements", "Importer", "import $prefix.nomisprisoner.model.Unrelated"),
+    )
+
+    assertThat(graph.importingTestSuitesOfChanges(changes(schemas = listOf("Changed"), tags = listOf("changed")))).containsExactly(
+      Fallback(TestSuite.DEFAULT, "a shared package imports schema Changed, API ChangedApi"),
+    )
+  }
+
+  @Test
+  fun `test is listed once, as an importer, when the default test suite and a shared package both import a change`() {
+    val graph = graph(
+      source("service", "Mapper", "import $prefix.nomisprisoner.model.Changed"),
+      source("incentives", "Importer", "import $prefix.nomisprisoner.model.Changed"),
+    )
+
+    assertThat(graph.importingTestSuitesOfChanges(changes(schemas = listOf("Changed")))).containsExactly(
+      Importing(TestSuite.DEFAULT, "imports schema Changed"),
+    )
+  }
+
+  @Test
+  fun `changes that nothing imports select test`() {
+    val graph = graph(source("movements", "Importer", "import $prefix.nomisprisoner.model.Unrelated"))
+
+    assertThat(graph.importingTestSuitesOfChanges(changes(schemas = listOf("Changed"), tags = listOf("changed")))).containsExactly(
+      Fallback(TestSuite.DEFAULT, "no importers of schema Changed, API ChangedApi found"),
+    )
   }
 }

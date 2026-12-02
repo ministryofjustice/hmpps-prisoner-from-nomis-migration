@@ -21,7 +21,8 @@ abstract class SelectiveTestsExtension {
   abstract val packagePrefix: Property<String>
 }
 
-// What both selection tasks share: the models, and planning which test suites a list of changed files needs.
+// What both selection tasks share: the models, the base branch, and planning which test suites a list of changed files
+// needs.
 abstract class TestSelectionTask : DefaultTask() {
   @get:Input
   abstract val models: ListProperty<ModelConfiguration>
@@ -29,12 +30,24 @@ abstract class TestSelectionTask : DefaultTask() {
   @get:Input
   abstract val packagePrefix: Property<String>
 
+  @get:Input
+  @get:Option(
+    option = "base",
+    description = "Branch to compare against, defaults to origin/main: where changed files and the old versions of " +
+      "changed shared specs come from",
+  )
+  abstract val base: Property<String>
+
   @get:Inject
   abstract val layout: ProjectLayout
 
+  init {
+    base.convention("origin/main")
+  }
+
   protected fun planChanges(changedFiles: List<String>, runAll: Boolean): SelectionPlan {
     val paths = changedFiles.toFilePaths()
-    return selectWithSources(paths, runAll, projectModels(), ::readSources)
+    return selectWithSources(paths, runAll, projectModels(), ::readSources, ::changesOf)
   }
 
   // a list that does not exist is treated as no changes
@@ -45,6 +58,12 @@ abstract class TestSelectionTask : DefaultTask() {
   protected fun projectFile(path: String): File = layout.projectDirectory.file(path).asFile
 
   private fun readSources() = readKotlinSources(layout.projectDirectory.asFile)
+
+  private fun changesOf(spec: Spec) = readSpecChanges(spec, ::readBaseFile, ::readCurrentFile)
+
+  private fun readBaseFile(path: FilePath) = fileAtMergeBase(base.get(), path, layout.projectDirectory.asFile)
+
+  private fun readCurrentFile(path: FilePath) = projectFile(path.value).takeIf { it.isFile }?.readText()
 }
 
 enum class SelectionMode { OFF, SHADOW, ON }
@@ -109,17 +128,9 @@ abstract class SelectTestsTask : TestSelectionTask() {
  */
 abstract class ExplainSelectTestsTask : TestSelectionTask() {
   @get:Input
-  @get:Option(option = "base", description = "Branch to compare against, defaults to origin/main")
-  abstract val base: Property<String>
-
-  @get:Input
   @get:Optional
   @get:Option(option = "changed-files", description = "File of newline-separated changed paths, instead of asking git")
   abstract val changedFilesList: Property<String>
-
-  init {
-    base.convention("origin/main")
-  }
 
   @TaskAction
   fun print() = println(planChanges(changedFiles(), runAll = false).toText())
