@@ -5,14 +5,15 @@ data class SpecChanges(val spec: Spec, val schemas: Set<SchemaName>, val operati
   val isEmpty get() = schemas.isEmpty() && operations.isEmpty()
 
   // the model of each changed schema, then the api of each tag of a changed operation
-  val generatedClasses = (schemas.map { it.generatedClass } + operations.flatMap { it.tags }.map { it.generatedClass })
-    .distinct()
+  val generatedClasses = (schemas.map { it.generatedClass } + operations.flatMap { it.apiClasses }).distinct()
 
   val summary get() = "changed schemas: ${schemas.size}, operations: ${operations.size}"
 }
 
 // An operation that changed or was removed, with the tags it had before and after, as each tag has an api class.
-data class ChangedOperation(val operation: Operation, val tags: Set<OperationTag>)
+data class ChangedOperation(val operation: Operation, val tags: Set<OperationTag>) {
+  val apiClasses get() = tags.map { it.generatedClass }
+}
 
 // An operation of a spec: an HTTP method on a URL path.
 data class Operation(val method: String, val urlPath: String) {

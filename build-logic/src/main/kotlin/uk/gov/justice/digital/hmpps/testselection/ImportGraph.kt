@@ -1,11 +1,11 @@
 package uk.gov.justice.digital.hmpps.testselection
 
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.DeclaringFiles
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.ImportedGeneratedClass
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.ImportedGeneratedCode
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.ImportedGeneratedPackage
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.UndeclaredName
-import uk.gov.justice.digital.hmpps.testselection.ImportGraph.ImportTarget.WholePackage
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.DeclaringFiles
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.ImportedGeneratedClass
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.ImportedGeneratedCode
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.ImportedGeneratedPackage
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.UndeclaredName
+import uk.gov.justice.digital.hmpps.testselection.ImportTarget.WholePackage
 import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Fallback
 import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Importing
 import java.io.File
@@ -13,7 +13,7 @@ import java.io.File
 // Which test suites use the code in a file, a package or generated code, other than the test suite the code belongs to.
 class ImportGraph private constructor(
   private val imports: List<ResolvedImport>,
-  private val sharedPackageImports: List<ImportTarget>,
+  private val generatedCodeImports: GeneratedCodeImports,
 ) {
   /**
    * The test suites that import [path]. For a source file, the other test suites that import it or its package; for
@@ -32,40 +32,9 @@ class ImportGraph private constructor(
   }
 
   /**
-   * The test suites that use what [changes] to a shared spec touch: those importing the generated class of a changed
-   * schema or the api of a changed operation's tag, or all of a generated package. `test` is added if a shared package
-   * imports one, or if nothing does.
+   * The test suites that use what [changes] to a shared spec touch (see [GeneratedCodeImports]), each listed once.
    */
-  fun importingTestSuitesOfChanges(changes: SpecChanges): List<SelectedTestSuite> {
-    val importing = testSuitesImportingChanged(changes)
-    val fallback = fallbackForChanges(changes, importing)
-    return (importing + listOfNotNull(fallback)).firstReasonForEachSuite()
-  }
-
-  private fun testSuitesImportingChanged(changes: SpecChanges) = imports
-    .groupBy({ it.testSuite }, { it.target })
-    .mapNotNull { (testSuite, targets) ->
-      changedClassesImportedBy(targets, changes).takeIf { it.isNotEmpty() }
-        ?.let { Importing(testSuite, "imports ${it.describe()}") }
-    }
-
-  // `test`, if a shared package imports a changed class, or if no test suite does
-  private fun fallbackForChanges(changes: SpecChanges, importing: List<SelectedTestSuite>): Fallback? {
-    val importedByShared = changedClassesImportedBy(sharedPackageImports, changes)
-    return when {
-      importedByShared.isNotEmpty() -> "a shared package imports ${importedByShared.describe()}"
-      importing.isEmpty() -> "no importers of ${changes.generatedClasses.describe()} found"
-      else -> null
-    }?.let { Fallback(TestSuite.DEFAULT, it) }
-  }
-
-  private fun changedClassesImportedBy(targets: List<ImportTarget>, changes: SpecChanges): List<GeneratedClass> {
-    val importedCode = targets.filterIsInstance<ImportedGeneratedCode>().filter { it.spec == changes.spec }
-    return changes.generatedClasses.filter { changed -> importedCode.any { it.includes(changed) } }
-  }
-
-  private fun List<GeneratedClass>.describe() = take(MAX_DESCRIBED).joinToString(", ") { it.describe() } +
-    if (size > MAX_DESCRIBED) " and ${size - MAX_DESCRIBED} more" else ""
+  fun importingTestSuitesOfChanges(changes: SpecChanges) = generatedCodeImports.importingTestSuitesOfChanges(changes).firstReasonForEachSuite()
 
   private fun importingSuitesOfSource(
     path: FilePath,
@@ -86,7 +55,7 @@ class ImportGraph private constructor(
   private fun importingSuitesOfSpec(spec: Spec, models: ProjectModels): List<SelectedTestSuite> {
     val model = models.modelOf(spec)
     if (spec.isShared || model == null) return emptyList()
-    val importers = importersOf { it is ImportedGeneratedCode && it.spec == spec }
+    val importers = generatedCodeImports.testSuitesImporting(spec)
     return when {
       importers.isNotEmpty() -> importers.importingBecause("imports the $spec model")
       model.hasOwnTestSuite -> listOf(Fallback(TestSuite.DEFAULT, "no importers of the $spec model found"))
@@ -102,35 +71,6 @@ class ImportGraph private constructor(
   private fun List<TestSuite>.importingBecause(reason: String) = map { Importing(it, reason) }
 
   private fun List<SelectedTestSuite>.firstReasonForEachSuite() = distinctBy { it.testSuite }.sortedBy { it.testSuite }
-
-  // An import of another file, generated code or a package below the prefix, by a file in a domain package.
-  private data class ResolvedImport(val testSuite: TestSuite, val target: ImportTarget)
-
-  private sealed interface ImportTarget {
-    data class DeclaringFiles(val paths: List<FilePath>) : ImportTarget
-
-    sealed interface ImportedGeneratedCode : ImportTarget {
-      val spec: Spec
-
-      fun includes(changed: GeneratedClass): Boolean
-    }
-
-    data class ImportedGeneratedClass(override val spec: Spec, val generatedClass: GeneratedClass) : ImportedGeneratedCode {
-      override fun includes(changed: GeneratedClass) = generatedClass == changed
-    }
-
-    // a wildcard import of a generated package
-    data class ImportedGeneratedPackage(override val spec: Spec, val kind: GeneratedCodeKind) : ImportedGeneratedCode {
-      override fun includes(changed: GeneratedClass) = kind == changed.kind
-    }
-
-    // a wildcard import of a package
-    data class WholePackage(val pkg: TopLevelPackage) : ImportTarget
-
-    // a name in the package that no parsed declaration matches: one the regexes missed, or one from a deleted file, so
-    // it may be in any file of the package
-    data class UndeclaredName(val pkg: TopLevelPackage) : ImportTarget
-  }
 
   // Finds what an import names: the source files declaring it, else the generated packages containing it (and, for a
   // wildcard, the source files in that package too), else its package.
@@ -169,9 +109,7 @@ class ImportGraph private constructor(
   }
 
   companion object {
-    val EMPTY = ImportGraph(emptyList(), emptyList())
-
-    private const val MAX_DESCRIBED = 3
+    val EMPTY = ImportGraph(emptyList(), GeneratedCodeImports.NONE)
 
     /**
      * Builds the [ImportGraph] from the project's Kotlin sources, recording what each import of a file in a domain
@@ -192,7 +130,7 @@ class ImportGraph private constructor(
       val sharedPackageImports = sharedFiles.flatMap { file ->
         file.importsBelow(models.packagePrefix).flatMap(resolver::targetsOf)
       }
-      return ImportGraph(imports, sharedPackageImports)
+      return ImportGraph(imports, GeneratedCodeImports.of(imports, sharedPackageImports))
     }
 
     // the top-level package of each source file; classes in the prefix package itself are left out: they belong to no
