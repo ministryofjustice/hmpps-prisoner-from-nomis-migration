@@ -92,7 +92,8 @@ the sources matches (such as one in a deleted file, or one the parsing missed), 
 in that package selects the importer. Code in shared packages is not followed. If the sources can't be read, everything runs.
 
 A change to a shared spec (`nomis-prisoner`, `nomis-mapping-service`) is compared with its version at the merge base. Only
-changed or removed schemas (including those that refer to one) and operations count, ignoring descriptions and examples.
+changed or removed schemas (including those that refer to one) and operations count, ignoring descriptions and examples. An
+operation also changes when what it inherits does: the spec's `security` or security schemes, or its path's parameters.
 The test suites that import a changed schema's generated model, or the generated api of a changed operation's tag, are
 selected. If a shared package imports one, or nothing does, `test` is selected. Calls written as `.uri(...)` paths aren't
 mapped to operations. If the old version can't be read or either spec can't be parsed, everything runs, and so it does for

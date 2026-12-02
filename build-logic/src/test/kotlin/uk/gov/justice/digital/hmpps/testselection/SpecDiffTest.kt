@@ -76,6 +76,32 @@ class SpecDiffTest {
   }
 
   @Test
+  fun `a change to what operations inherit changes every operation`() {
+    fun spec(security: String = "read", schemeUrl: String = "a", pathParameter: String = "x") = """{
+      "security":[{"bearer-jwt":["$security"]}],
+      "paths":{
+        "/a":{"parameters":[{"name":"$pathParameter","in":"query"}],"get":{"tags":["a-resource"]}},
+        "/b":{"get":{"tags":["b-resource"]}}
+      },
+      "components":{"securitySchemes":{"bearer-jwt":{"type":"http","description":"$schemeUrl"}},"schemas":{}}
+    }"""
+
+    assertThat(operations(diffSpecs(spec(), spec(security = "write")))).containsExactlyInAnyOrder("GET /a", "GET /b")
+    assertThat(operations(diffSpecs(spec(), spec(pathParameter = "y")))).containsExactly("GET /a")
+    assertThat(diffSpecs(spec(), spec(schemeUrl = "b")).isEmpty).isTrue()
+  }
+
+  @Test
+  fun `a security scheme change changes every operation`() {
+    fun spec(scheme: String) = """{
+      "paths":{"/a":{"get":{"tags":["a-resource"]}},"/b":{"get":{"tags":["b-resource"]}}},
+      "components":{"securitySchemes":{"bearer-jwt":{"type":"$scheme"}},"schemas":{}}
+    }"""
+
+    assertThat(operations(diffSpecs(spec("http"), spec("apiKey")))).containsExactlyInAnyOrder("GET /a", "GET /b")
+  }
+
+  @Test
   fun `a spec that cannot be parsed is an error`() {
     assertThatThrownBy { diffSpecs("{", specJson()) }.isInstanceOf(RuntimeException::class.java)
     assertThatThrownBy { diffSpecs(specJson(), "[]") }.isInstanceOf(RuntimeException::class.java)
@@ -92,6 +118,8 @@ class SpecDiffTest {
     assertThat(readSpecChanges(spec, { old }, { null })).isNull()
     assertThat(readSpecChanges(spec, { "{" }, { new })).isNull()
     assertThat(readSpecChanges(spec, { old }, { "{" })).isNull()
+    assertThat(readSpecChanges(spec, { old }, { error("unreadable") })).isNull()
+    assertThat(readSpecChanges(spec, { error("unreadable") }, { new })).isNull()
   }
 
   @Test

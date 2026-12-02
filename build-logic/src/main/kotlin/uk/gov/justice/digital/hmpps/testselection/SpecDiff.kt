@@ -30,9 +30,11 @@ fun readSpecChanges(
   readBaseFile: (FilePath) -> String?,
   readCurrentFile: (FilePath) -> String?,
 ): SpecChanges? {
-  val oldSpec = readBaseFile(spec.specFile) ?: return null
-  val newSpec = readCurrentFile(spec.specFile) ?: return null
-  return runCatching { diffSpecs(oldSpec, newSpec) }.getOrNull()
+  return runCatching {
+    val oldSpec = readBaseFile(spec.specFile) ?: return null
+    val newSpec = readCurrentFile(spec.specFile) ?: return null
+    diffSpecs(oldSpec, newSpec)
+  }.getOrNull()
 }
 
 /**
@@ -73,25 +75,31 @@ private class ParsedSpec(val schemas: Map<SchemaName, Any?>, val operations: Map
   companion object {
     fun parse(json: String): ParsedSpec {
       val spec = mapper.readValue(json, Map::class.java)
+      val inherited = listOf(spec["security"], spec.objectAt("components", "securitySchemes"))
+        .map { it.withoutDocumentation() }
       return ParsedSpec(
         spec.objectAt("components", "schemas").entries.associate { (name, schema) ->
           SchemaName(name) to schema.withoutDocumentation()
         },
-        spec.objectAt("paths").entries.flatMap { (path, item) -> operationsOf(path, item) }.toMap(),
+        spec.objectAt("paths").entries.flatMap { (path, item) -> operationsOf(path, item, inherited) }.toMap(),
       )
     }
 
-    private fun operationsOf(path: String, pathItem: Any?) = pathItem.asObject()
-      .filterKeys { it in httpMethods }
-      .map { (method, operation) -> Operation(method.uppercase(), path) to SpecOperation.of(operation) }
+    // an operation also depends on what it inherits: the spec's security and the parameters of its path
+    private fun operationsOf(path: String, pathItem: Any?, specInherited: List<Any?>) = pathItem.asObject().let { item ->
+      val inherited = specInherited + item["parameters"].withoutDocumentation()
+      item.filterKeys { it in httpMethods }
+        .map { (method, operation) -> Operation(method.uppercase(), path) to SpecOperation.of(operation, inherited) }
+    }
   }
 }
 
 private class SpecOperation(val tags: Set<OperationTag>, val content: Any?) {
   companion object {
-    fun of(operation: Any?): SpecOperation {
+    fun of(operation: Any?, inherited: List<Any?>): SpecOperation {
       val tags = operation.asObject()["tags"].asList().map { OperationTag(it.toString()) }
-      return SpecOperation(tags.ifEmpty { listOf(OperationTag.DEFAULT) }.toSet(), operation.withoutDocumentation())
+      val content = listOf(operation.withoutDocumentation()) + inherited
+      return SpecOperation(tags.ifEmpty { listOf(OperationTag.DEFAULT) }.toSet(), content)
     }
   }
 }
