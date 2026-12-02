@@ -154,11 +154,6 @@ spring:
             client-id: ${person.location.client.id}
             client-secret: ${person.location.client.secret}
             authorization-grant-type: client_credentials
-          drug-testing-api:
-            provider: hmpps-auth
-            client-id: ${drug.testing.client.id}
-            client-secret: ${drug.testing.client.secret}
-            authorization-grant-type: client_credentials
         provider:
           hmpps-auth:
             token-uri: ${api.base.url.hmpps-auth}/oauth/token
@@ -257,11 +252,6 @@ courtmovements:
     delay-seconds: 180
     count: 9
 
-drugtesting:
-  complete-check:
-    delay-seconds: 10
-    count: 9
-
 finance:
   transactions:
     forwardingDelaySeconds: 20
@@ -351,9 +341,6 @@ hmpps.sqs:
       errorVisibilityTimeout: 1, 1, 1, 10
       propagateTracing: false
     migrationbedassignment:
-      errorVisibilityTimeout: 1, 1, 1, 10
-      propagateTracing: false
-    migrationdrugtesting:
       errorVisibilityTimeout: 1, 1, 1, 10
       propagateTracing: false
     migrationfinance:

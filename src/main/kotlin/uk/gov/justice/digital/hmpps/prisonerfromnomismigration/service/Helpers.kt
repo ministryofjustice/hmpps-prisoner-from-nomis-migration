@@ -27,7 +27,6 @@ const val CALCULATE_RELEASE_DATES_QUEUE_ID = "migrationcalculatereleasedates"
 const val CSRA_QUEUE_ID = "migrationcsra"
 const val COURT_SCHEDULER_QUEUE_ID = "migrationcourtmovements"
 const val COURT_SENTENCING_QUEUE_ID = "migrationcourtsentencing"
-const val DRUG_TESTING_QUEUE_ID = "migrationdrugtesting"
 const val EXTERNAL_MOVEMENTS_QUEUE_ID = "migrationexternalmovements"
 const val FINANCE_QUEUE_ID = "migrationfinance"
 const val PERSON_LOCATIONS_QUEUE_ID = "migrationpersonlocations"
@@ -78,7 +77,6 @@ enum class MigrationType(val queueId: String, val telemetryName: String) {
   CSRA(CSRA_QUEUE_ID, "csra"),
   COURT_SCHEDULER(COURT_SCHEDULER_QUEUE_ID, "court-scheduler"),
   COURT_SENTENCING(COURT_SENTENCING_QUEUE_ID, "court-sentencing"),
-  DRUG_TESTING(DRUG_TESTING_QUEUE_ID, "drugtesting"),
   EXTERNAL_MOVEMENTS(EXTERNAL_MOVEMENTS_QUEUE_ID, "temporary-absences"),
   FINANCE_SCHEDULED_PAYMENTS(FINANCE_QUEUE_ID, "scheduled-payments"),
   PERSON_LOCATIONS(PERSON_LOCATIONS_QUEUE_ID, "person-location"),
@@ -93,7 +91,6 @@ enum class MigrationType(val queueId: String, val telemetryName: String) {
 enum class SynchronisationType(val queueId: String) {
   ALERTS(ALERTS_SYNC_QUEUE_ID),
   BED_ASSIGNMENTS(BED_ASSIGNMENT_SYNC_QUEUE_ID),
-  CALCULATE_RELEASE_DATES(CALCULATE_RELEASE_DATES_SYNC_QUEUE_ID),
   CASENOTES(CASENOTES_SYNC_QUEUE_ID),
   CORE_PERSON(CORE_PERSON_SYNC_QUEUE_ID),
   COURT_SCHEDULER(COURTSCHEDULER_SYNC_QUEUE_ID),

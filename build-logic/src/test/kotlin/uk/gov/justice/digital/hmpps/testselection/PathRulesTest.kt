@@ -94,7 +94,6 @@ class PathRulesTest {
     "src/main/kotlin/<base>/sentencing/Thing.kt,testSentencingAdjustments",
     "src/main/kotlin/<base>/visitbalances/Thing.kt,testVisitBalance",
     "src/main/kotlin/<base>/health/Thing.kt,test",
-    "src/test/kotlin/<base>/drugtesting/Thing.kt,test",
     "openapi-specs/alerts-api-docs.json,testAlerts",
     "openapi-generator-ignore-alerts,testAlerts",
     "openapi-specs/agency-registers-api-docs.json,testAgencyRegisters",
