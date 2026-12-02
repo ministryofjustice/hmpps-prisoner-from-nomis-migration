@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-11-16.1007.42e398e"
+    "version" : "2026-12-02"
   },
   "servers" : [ {
     "url" : "https://nomis-sync-prisoner-mapping.hmpps.service.justice.gov.uk",
@@ -6005,13 +6005,13 @@
       "post" : {
         "tags" : [ "core-person-merge-mapping-resource" ],
         "summary" : "Replaces mappings for a merge",
-        "description" : "Replaces mappings for a merge with the provided mappings on the to person. The mappings of the from person will be deleted \n      Requires ROLE_NOMIS_MAPPING_API__SYNCHRONISATION__RW",
+        "description" : "Replaces address, contact, address usage, alias and identifier mappings for a merge with the provided mappings on the to person.\n      The corresponding mappings of the from person will be deleted.\n      Requires ROLE_NOMIS_MAPPING_API__SYNCHRONISATION__RW",
         "operationId" : "merge",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/CorePersonAddressContactMergeMappingsDto"
+                "$ref" : "#/components/schemas/CorePersonMergeMappingsDto"
               }
             }
           },
@@ -6021,6 +6021,16 @@
           "200" : {
             "description" : "Mappings replaced",
             "content" : { }
+          },
+          "400" : {
+            "description" : "Invalid request, e.g. to and from prison numbers are the same or child mappings are not for the to person",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401" : {
             "description" : "Unauthorized to access this endpoint",
@@ -11874,6 +11884,65 @@
           },
           "403" : {
             "description" : "Forbidden to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mapping/release-schedule/nomis-id/{nomisBookingId}" : {
+      "get" : {
+        "tags" : [ "release-details-mapping-resource" ],
+        "summary" : "Gets the release details mapping for a booking by NOMIS booking ID",
+        "description" : "Gets the release details mapping for a booking by NOMIS booking ID. Requires ROLE_NOMIS_MAPPING_API__SYNCHRONISATION__RW",
+        "operationId" : "getReleaseDetailsMappingByNomisBookingId",
+        "parameters" : [ {
+          "name" : "nomisBookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Release details mapping returned",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReleaseDetailsMappingDto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Access forbidden for this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "The mapping does not exist.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -27526,11 +27595,11 @@
             "example" : "2021-07-05T10:35:17",
             "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
           },
-          "id" : {
-            "type" : "string"
-          },
           "isNew" : {
             "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
           }
         },
         "required" : [ "dpsCSIPReportId", "dpsCSIPReviewId", "id", "isNew", "mappingType", "new", "nomisCSIPReviewId" ]
@@ -27563,11 +27632,11 @@
             "example" : "2021-07-05T10:35:17",
             "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
           },
-          "id" : {
-            "type" : "string"
-          },
           "isNew" : {
             "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
           }
         },
         "required" : [ "dpsCSIPPlanId", "dpsCSIPReportId", "id", "isNew", "mappingType", "new", "nomisCSIPPlanId" ]
@@ -27600,11 +27669,11 @@
             "example" : "2021-07-05T10:35:17",
             "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
           },
-          "id" : {
-            "type" : "string"
-          },
           "isNew" : {
             "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
           }
         },
         "required" : [ "dpsCSIPInterviewId", "dpsCSIPReportId", "id", "isNew", "mappingType", "new", "nomisCSIPInterviewId" ]
@@ -27637,11 +27706,11 @@
             "example" : "2021-07-05T10:35:17",
             "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
           },
-          "id" : {
-            "type" : "string"
-          },
           "isNew" : {
             "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
           }
         },
         "required" : [ "dpsCSIPFactorId", "dpsCSIPReportId", "id", "isNew", "mappingType", "new", "nomisCSIPFactorId" ]
@@ -27742,11 +27811,11 @@
             "example" : "2021-07-05T10:35:17",
             "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
           },
-          "id" : {
-            "type" : "string"
-          },
           "isNew" : {
             "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
           }
         },
         "required" : [ "dpsCSIPAttendeeId", "dpsCSIPReportId", "id", "isNew", "mappingType", "new", "nomisCSIPAttendeeId" ]
@@ -27809,11 +27878,11 @@
             "example" : "2021-07-05T10:35:17",
             "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
           },
-          "id" : {
-            "type" : "string"
-          },
           "isNew" : {
             "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
           }
         },
         "required" : [ "dpsCSIPId", "id", "isNew", "mappingType", "new", "nomisCSIPId" ]
@@ -27866,11 +27935,11 @@
             "example" : "2021-07-05T10:35:17",
             "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
           },
-          "id" : {
-            "type" : "string"
-          },
           "isNew" : {
             "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
           }
         },
         "required" : [ "dpsSentenceId", "id", "isNew", "mappingType", "new", "nomisBookingId", "nomisSentenceSequence" ]
@@ -27908,11 +27977,11 @@
             "example" : "2021-07-05T10:35:17",
             "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
           },
-          "id" : {
-            "type" : "string"
-          },
           "isNew" : {
             "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
           }
         },
         "required" : [ "dpsTermId", "id", "isNew", "mappingType", "new", "nomisBookingId", "nomisSentenceSequence", "nomisTermSequence" ]
@@ -27942,11 +28011,11 @@
             "example" : "2021-07-05T10:35:17",
             "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
           },
-          "id" : {
-            "type" : "string"
-          },
           "isNew" : {
             "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
           }
         },
         "required" : [ "dpsCourtChargeId", "id", "isNew", "mappingType", "new", "nomisCourtChargeId" ]
@@ -28114,11 +28183,11 @@
             "example" : "2021-07-05T10:35:17",
             "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
           },
-          "id" : {
-            "type" : "string"
-          },
           "isNew" : {
             "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
           }
         },
         "required" : [ "dpsCourtAppearanceId", "id", "isNew", "mappingType", "new", "nomisCourtAppearanceId" ]
@@ -28515,7 +28584,7 @@
         },
         "required" : [ "cprId", "mappingType", "nomisIdentifierSequence", "nomisOffenderId", "nomisPrisonNumber" ]
       },
-      "CorePersonAddressContactMergeMappingsDto" : {
+      "CorePersonMergeMappingsDto" : {
         "type" : "object",
         "description" : "Mappings for a Core Person and its associated child entities after it has been merged to.",
         "properties" : {
@@ -28547,9 +28616,23 @@
             "items" : {
               "$ref" : "#/components/schemas/CorePersonAddressUsageMappingDto"
             }
+          },
+          "aliases" : {
+            "type" : "array",
+            "description" : "Offender alias mappings of the person being merged to",
+            "items" : {
+              "$ref" : "#/components/schemas/OffenderAliasMappingDto"
+            }
+          },
+          "identifiers" : {
+            "type" : "array",
+            "description" : "Offender identifier mappings of the person being merged to",
+            "items" : {
+              "$ref" : "#/components/schemas/OffenderIdentifierMappingDto"
+            }
           }
         },
-        "required" : [ "addressUsages", "addresses", "contacts", "fromNomisPrisonNumber", "toNomisPrisonNumber" ]
+        "required" : [ "addressUsages", "addresses", "aliases", "contacts", "fromNomisPrisonNumber", "identifiers", "toNomisPrisonNumber" ]
       },
       "CorePersonAliasIdentifierMappingsDto" : {
         "type" : "object",
@@ -30236,6 +30319,31 @@
           }
         },
         "required" : [ "content", "page" ]
+      },
+      "ReleaseDetailsMappingDto" : {
+        "type" : "object",
+        "description" : "Mapping for the release details of a single booking",
+        "properties" : {
+          "nomisBookingId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The NOMIS ID of the booking",
+            "example" : 12345
+          },
+          "dpsId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The DPS release details id",
+            "example" : "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          },
+          "mappingType" : {
+            "type" : "string",
+            "description" : "The source of the mapping",
+            "enum" : [ "MIGRATED", "NOMIS_CREATED", "DPS_CREATED" ],
+            "example" : "NOMIS_CREATED"
+          }
+        },
+        "required" : [ "dpsId", "mappingType", "nomisBookingId" ]
       },
       "PagedModelPrisonerBalanceMappingDto" : {
         "type" : "object",

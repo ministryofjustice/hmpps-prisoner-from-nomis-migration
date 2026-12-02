@@ -11,9 +11,10 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetry
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressContactMappingsDto.MappingType.NOMIS_CREATED
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressContactMappingsResult
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressContactMergeMappingsDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAliasIdentifierMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAliasIdentifierMappingsResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonMappingsByNomisIdsRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonMergeMappingsDto
 
 @Service
 class CorePersonSynchronisationService(
@@ -36,13 +37,16 @@ class CorePersonSynchronisationService(
       val prisonMergeRequest = constructPrisonMerge(prisonNumber = offenderNo, removedPrisonNumber = removedOffenderNo)
       val cprMergeResponse = corePersonCprApiService.processPrisonMerge(offenderNo, prisonMergeRequest)
       val newAddressAndContactsMappings = cprMergeResponse.sysconAddressesAndContactsResponseBody.toCorePersonAddressContactMappingsDto(migrationType = NOMIS_CREATED)
+      val newAliasesAndIdentifiersMappings = cprMergeResponse.sysconAliasesAndIdentifiersResponseBody?.toCorePersonAliasIdentifierMappingsDto(mappingType = CorePersonAliasIdentifierMappingsDto.MappingType.NOMIS_CREATED)
       corePersonMappingService.merge(
-        CorePersonAddressContactMergeMappingsDto(
-          offenderNo,
-          removedOffenderNo,
-          newAddressAndContactsMappings.addresses,
-          newAddressAndContactsMappings.contacts,
-          newAddressAndContactsMappings.addressUsages,
+        CorePersonMergeMappingsDto(
+          toNomisPrisonNumber = offenderNo,
+          fromNomisPrisonNumber = removedOffenderNo,
+          addresses = newAddressAndContactsMappings.addresses,
+          contacts = newAddressAndContactsMappings.contacts,
+          addressUsages = newAddressAndContactsMappings.addressUsages,
+          aliases = newAliasesAndIdentifiersMappings?.aliases ?: emptyList(),
+          identifiers = newAliasesAndIdentifiersMappings?.identifiers ?: emptyList(),
         ),
       )
     }

@@ -12,12 +12,12 @@ import org.springframework.context.annotation.Import
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.SpringAPIServiceTest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.AddressUsageByNomisIdRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ContactByNomisIdRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressContactMergeMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressUsageMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonContactMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonMappingsByNomisIdsRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonMappingsResult
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonMergeMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.IdentifierByNomisIdRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.OffenderAliasMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.OffenderIdentifierMappingDto
@@ -127,12 +127,29 @@ class CorePersonMappingServiceTest(
       mockServer.stubMerge()
 
       apiService.merge(
-        CorePersonAddressContactMergeMappingsDto(
+        CorePersonMergeMappingsDto(
           toNomisPrisonNumber = "A1234BC",
           fromNomisPrisonNumber = "B1234CD",
           addresses = listOf(addressMapping()),
           contacts = listOf(contactMapping()),
           addressUsages = listOf(addressUsageMapping()),
+          aliases = listOf(
+            OffenderAliasMappingDto(
+              cprId = "cpr-alias-id",
+              nomisOffenderId = 54321,
+              nomisPrisonNumber = "A1234BC",
+              mappingType = OffenderAliasMappingDto.MappingType.NOMIS_CREATED,
+            ),
+          ),
+          identifiers = listOf(
+            OffenderIdentifierMappingDto(
+              cprId = "cpr-identifier-id",
+              nomisOffenderId = 54321,
+              nomisIdentifierSequence = 1,
+              nomisPrisonNumber = "A1234BC",
+              mappingType = OffenderIdentifierMappingDto.MappingType.NOMIS_CREATED,
+            ),
+          ),
         ),
       )
 
@@ -142,7 +159,9 @@ class CorePersonMappingServiceTest(
           .withRequestBodyJsonPath("fromNomisPrisonNumber", "B1234CD")
           .withRequestBodyJsonPath("addresses[0].cprId", "cpr-address-id")
           .withRequestBodyJsonPath("contacts[0].cprId", "cpr-contact-id")
-          .withRequestBodyJsonPath("addressUsages[0].cprId", "cpr-address-usage-id"),
+          .withRequestBodyJsonPath("addressUsages[0].cprId", "cpr-address-usage-id")
+          .withRequestBodyJsonPath("aliases[0].cprId", "cpr-alias-id")
+          .withRequestBodyJsonPath("identifiers[0].cprId", "cpr-identifier-id"),
       )
     }
   }
