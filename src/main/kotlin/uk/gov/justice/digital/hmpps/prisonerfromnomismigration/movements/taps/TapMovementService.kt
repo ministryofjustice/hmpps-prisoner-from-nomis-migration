@@ -61,7 +61,7 @@ class TapMovementService(
       "directionCode" to directionCode,
     )
 
-    if (event.originatesInDpsOrHasMissingAudit) {
+    if (event.originatesInDps) {
       telemetryClient.trackEvent("${TELEMETRY_PREFIX}-inserted-skipped", telemetry)
       return
     }
@@ -196,7 +196,7 @@ class TapMovementService(
       "directionCode" to directionCode,
     )
 
-    if (event.originatesInDpsOrHasMissingAudit) {
+    if (event.originatesInDps) {
       telemetryClient.trackEvent("${TELEMETRY_PREFIX}-updated-skipped", telemetry)
       return
     }
