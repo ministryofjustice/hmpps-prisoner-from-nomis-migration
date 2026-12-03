@@ -1,22 +1,45 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release
 
+import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.untilAsserted
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.kotlin.any
 import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.verify
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus.NOT_FOUND
 import software.amazon.awssdk.services.sqs.SqsAsyncClient
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.MovementsIntegrationTestBase
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseScheduleDpsApiExtension.Companion.dpsReleaseSchedulerServer
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ReleaseDetailsResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncReleaseRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.RELEASE_SCHEDULES_SYNC_QUEUE_ID
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.withRequestBodyJsonPath
 import uk.gov.justice.hmpps.sqs.HmppsQueue
 import uk.gov.justice.hmpps.sqs.countAllMessagesOnQueue
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.UUID
 
-class ReleaseScheduleSyncIntTest : MovementsIntegrationTestBase() {
+@ExtendWith(ReleaseScheduleDpsApiExtension::class)
+class ReleaseScheduleSyncIntTest(
+  @Autowired private val nomisApi: ReleaseScheduleNomisApiMockServer,
+  @Autowired private val mappingApi: ReleaseScheduleMappingApiMockServer,
+) : MovementsIntegrationTestBase() {
   private val releaseSchedulesQueue by lazy { hmppsQueueService.findByQueueId(RELEASE_SCHEDULES_SYNC_QUEUE_ID) as HmppsQueue }
   private val dlqClient by lazy { releaseSchedulesQueue.sqsDlqClient as SqsAsyncClient }
   private val dlqUrl by lazy { releaseSchedulesQueue.dlqUrl as String }
@@ -24,13 +47,13 @@ class ReleaseScheduleSyncIntTest : MovementsIntegrationTestBase() {
   override fun getQueues(): List<HmppsQueue> = listOf(releaseSchedulesQueue)
 
   @ParameterizedTest
-  @ValueSource(strings = ["inserted", "updated", "deleted"])
+  @ValueSource(strings = ["updated", "deleted"])
   fun `should publish telemetry for release details event`(action: String) {
     releaseSchedulesQueue.sendMessage(releaseDetailsEvent("RELEASE_DETAILS-${action.uppercase()}"))
 
     await untilAsserted {
       verify(telemetryClient).trackEvent(
-        eq("releaseschedule-synchronisation-$action-received"),
+        eq("releaseschedule-sync-$action-received"),
         check {
           assertThat(it["bookingId"]).isEqualTo("12345")
           assertThat(it["offenderNo"]).isEqualTo("A1234BC")
@@ -41,12 +64,143 @@ class ReleaseScheduleSyncIntTest : MovementsIntegrationTestBase() {
     assertThat(dlqClient.countAllMessagesOnQueue(dlqUrl).get()).isEqualTo(0)
   }
 
-  private fun releaseDetailsEvent(eventType: String) = // language=JSON
-    """{
+  @Nested
+  @DisplayName("RELEASE_DETAILS-INSERTED")
+  inner class ReleaseDetailsInserted {
+    private val dpsId = UUID.randomUUID()
+
+    @ParameterizedTest
+    @ValueSource(strings = ["DPS_SYNCHRONISATION", "DPS_SYNCHRONISATION_RELEASE"])
+    fun `should ignore event originating in DPS`(auditModule: String) {
+      sendInserted(auditModule)
+      waitForIgnoredTelemetry()
+    }
+
+    @Test
+    fun `should process event with missing audit module`() {
+      stubSuccess(releaseDetailsResponse())
+
+      sendInserted(auditModule = null)
+
+      await untilAsserted {
+        verify(telemetryClient).trackEvent(eq("releaseschedule-sync-inserted-success"), any(), isNull())
+      }
+      dpsReleaseSchedulerServer.verify(1, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
+    }
+
+    @Test
+    fun `should create DPS release and mapping using the create audit`() {
+      stubSuccess(releaseDetailsResponse(12345L, releaseDetailsAudit(createDatetime = created, createUsername = "CREATE_USER")))
+
+      sendInserted("OIDADMIS")
+
+      await untilAsserted {
+        verify(telemetryClient).trackEvent(
+          eq("releaseschedule-sync-inserted-success"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo("A1234BC")
+            assertThat(it["bookingId"]).isEqualTo("12345")
+            assertThat(it["dpsReleaseId"]).isEqualTo("$dpsId")
+          },
+          isNull(),
+        )
+      }
+      NomisApiExtension.nomisApi.verify(getRequestedFor(urlPathEqualTo("/movements/12345/release-details")))
+      ReleaseScheduleDpsApiMockServer.getRequestBody<SyncReleaseRequest>(
+        putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")),
+      ).apply {
+        assertThat(occurredAt).isEqualTo(created)
+        assertThat(syncUser.username).isEqualTo("CREATE_USER")
+        assertThat(syncUser.activeCaseloadId).isEqualTo("MDI")
+        assertThat(release.dpsId).isNull()
+        assertThat(release.legacyBookingId).isEqualTo(12345L)
+        assertThat(release.legacySequenceNumber).isNull()
+        assertThat(release.releaseDate).isEqualTo(LocalDate.parse("2026-12-25"))
+        assertThat(release.reasonCode).isEqualTo("CR")
+        assertThat(release.statusCode).isEqualTo("SCH")
+        assertThat(release.verified).isTrue
+        assertThat(release.comments).isEqualTo("some release comment")
+        assertThat(release.approvedReleaseDate).isEqualTo(LocalDate.parse("2026-12-24"))
+        assertThat(release.autoReleaseDate).isEqualTo(LocalDate.parse("2026-12-23"))
+        assertThat(release.dtoApprovedDate).isEqualTo(LocalDate.parse("2026-12-22"))
+        assertThat(release.dtoMidTermDate).isEqualTo(LocalDate.parse("2026-12-21"))
+      }
+      mappingApi.verify(
+        putRequestedFor(urlPathEqualTo("/mapping/release-schedule"))
+          .withRequestBodyJsonPath("nomisBookingId", 12345)
+          .withRequestBodyJsonPath("dpsId", dpsId)
+          .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
+      )
+      MappingApiExtension.mappingApi.verify(0, getRequestedFor(urlPathEqualTo("/mapping/release-schedule/nomis-id/12345")))
+    }
+
+    @Test
+    fun `should use the modify audit when present`() {
+      stubSuccess(
+        releaseDetailsResponse(
+          12345L,
+          releaseDetailsAudit(createUsername = "CREATE_USER", modifyDatetime = modified, modifyUserId = "MODIFY_USER"),
+        ),
+      )
+
+      sendInserted("OIDADMIS")
+
+      await untilAsserted {
+        ReleaseScheduleDpsApiMockServer.getRequestBody<SyncReleaseRequest>(
+          putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")),
+        ).apply {
+          assertThat(occurredAt).isEqualTo(modified)
+          assertThat(syncUser.username).isEqualTo("MODIFY_USER")
+        }
+      }
+    }
+
+    @Test
+    fun `should send event to DLQ when NOMIS call fails`() {
+      nomisApi.stubGetReleaseDetails(bookingId = 12345L, status = NOT_FOUND)
+
+      sendInserted("OIDADMIS")
+
+      await untilAsserted { assertThat(dlqClient.countAllMessagesOnQueue(dlqUrl).get()).isEqualTo(1) }
+      dpsReleaseSchedulerServer.verify(0, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
+    }
+
+    private val created = LocalDateTime.parse("2026-11-01T10:00:00")
+    private val modified = LocalDateTime.parse("2026-11-02T11:30:00")
+
+    private fun stubSuccess(response: ReleaseDetailsResponse) {
+      nomisApi.stubGetReleaseDetails(bookingId = 12345L, response = response)
+      dpsReleaseSchedulerServer.stubSyncRelease("A1234BC", ReleaseScheduleDpsApiMockServer.referenceId(dpsId))
+      mappingApi.stubUpsertReleaseDetailsMapping()
+    }
+
+    private fun sendInserted(auditModule: String?) = releaseSchedulesQueue.sendMessage(
+      releaseDetailsEvent("RELEASE_DETAILS-INSERTED", auditModule),
+    )
+
+    private fun waitForIgnoredTelemetry() {
+      await untilAsserted {
+        verify(telemetryClient).trackEvent(
+          eq("releaseschedule-sync-inserted-ignored"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo("A1234BC")
+            assertThat(it["bookingId"]).isEqualTo("12345")
+          },
+          isNull(),
+        )
+      }
+      dpsReleaseSchedulerServer.verify(0, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
+      NomisApiExtension.nomisApi.verify(0, getRequestedFor(urlPathEqualTo("/movements/12345/release-details")))
+    }
+  }
+
+  private fun releaseDetailsEvent(eventType: String, auditModule: String? = "OIDADMIS"): String {
+    val auditField = auditModule?.let { ",\\\"auditModuleName\\\":\\\"$it\\\"" }.orEmpty()
+    return """{
          "Type" : "Notification",
          "MessageId" : "57126174-e2d7-518f-914e-0056a63363b0",
          "TopicArn" : "arn:aws:sns:eu-west-2:754256621582:cloud-platform-Digital-Prison-Services-f221e27fcfcf78f6ab4f4c3cc165eee7",
-         "Message" : "{\"eventType\":\"$eventType\",\"eventDatetime\":\"2026-11-11T11:21:42\",\"nomisEventType\":\"$eventType\",\"bookingId\":12345,\"offenderIdDisplay\":\"A1234BC\",\"auditModuleName\":\"OIDADMIS\"}",
+         "Message" : "{\"eventType\":\"$eventType\",\"eventDatetime\":\"2026-11-11T11:21:42\",\"nomisEventType\":\"$eventType\",\"bookingId\":12345,\"offenderIdDisplay\":\"A1234BC\"$auditField}",
          "Timestamp" : "2026-11-11T11:21:42.998Z",
          "SignatureVersion" : "1",
          "Signature" : "eePe/HtUdMyeFriH6GJe4FAJjYhQFjohJOu0+t8qULvpaw+qsGBfolKYa83fARpGDZJf9ceKd6kYGwF+OVeNViXluqPeUyoWbJ/lOjCs1tvlUuceCLy/7+eGGxkNASKJ1sWdwhO5J5I8WKUq5vfyYgL/Mygae6U71Bc0H9I2uVkw7tUYg0ZQBMSkA8HpuLLAN06qR5ahJnNDDxxoV07KY6E2dy8TheEo2Dhxq8hicl272LxWKMifM9VfR+D1i1eZNXDGsvvHmMCjumpxxYAJmrU+aqUzAU2KnhoZJTfeZT+RV+ZazjPLqX52zwA47ZFcqzCBnmrU6XwuHT4gKJcj1Q==",
@@ -59,4 +213,5 @@ class ReleaseScheduleSyncIntTest : MovementsIntegrationTestBase() {
          }
        }
     """.trimMargin()
+  }
 }
