@@ -25,6 +25,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.NomisIdentifierId
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAlias
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonContact
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonIdentifier
@@ -32,7 +33,10 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressUsageMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressesAndContactsResponseBody
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAliasMapping
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAliasesAndIdentifiersResponseBody
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconContactMapping
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconIdentifierMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconPersonMergeResponseBody
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.bookingDeletedEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.bookingReassignedEvent
@@ -41,7 +45,6 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.count
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.AddressUsageByNomisIdRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ContactByNomisIdRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressContactMergeMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressUsageMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonContactMappingDto
@@ -50,6 +53,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.mod
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonContactMappingDto.NomisContactType.PHONE
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonMappingsByNomisIdsRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonMappingsResult
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonMergeMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.IdentifierByNomisIdRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.OffenderAliasMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.OffenderIdentifierMappingDto
@@ -148,6 +152,17 @@ class CorePersonSynchronisationIntTest(
               ),
             ),
         )
+      }
+
+      @Test
+      fun `will merge the mappings without any aliases or identifiers when CPR returns none`() {
+        val request: CorePersonMergeMappingsDto =
+          MappingApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/mapping/core-person/merge")))
+
+        assertThat(request.toNomisPrisonNumber).isEqualTo(offenderNo)
+        assertThat(request.fromNomisPrisonNumber).isEqualTo(removedOffenderNo)
+        assertThat(request.aliases).isEmpty()
+        assertThat(request.identifiers).isEmpty()
       }
     }
 
@@ -263,6 +278,21 @@ class CorePersonSynchronisationIntTest(
                 ),
               ),
             ),
+            sysconAliasesAndIdentifiersResponseBody = SysconAliasesAndIdentifiersResponseBody(
+              prisonNumber = offenderNo,
+              aliasesMappings = listOf(
+                SysconAliasMapping(
+                  nomisOffenderId = 1,
+                  cprAliasId = "cpr-alias-1",
+                  identifierMappings = listOf(
+                    SysconIdentifierMapping(
+                      nomisIdentifierId = NomisIdentifierId(nomisOffenderId = 1, nomisSequence = 1),
+                      cprIdentifierId = "cpr-identifier-1-1",
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         )
         corePersonMappingApiMock.stubMerge()
@@ -279,7 +309,7 @@ class CorePersonSynchronisationIntTest(
 
       @Test
       fun `will merge the mappings returned from CPR`() {
-        val request: CorePersonAddressContactMergeMappingsDto =
+        val request: CorePersonMergeMappingsDto =
           MappingApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/mapping/core-person/merge")))
 
         assertThat(request.toNomisPrisonNumber).isEqualTo(offenderNo)
@@ -300,6 +330,19 @@ class CorePersonSynchronisationIntTest(
         assertThat(contacts.filter { it.nomisId == 20000L && it.nomisContactType == PHONE && it.cprId == "cpr-phone-20000" }).isNotEmpty()
         assertThat(contacts.filter { it.nomisId == 30000L && it.nomisContactType == PHONE && it.cprId == "cpr-phone-30000" }).isNotEmpty()
         assertThat(contacts.filter { it.nomisId == 40000L && it.nomisContactType == EMAIL && it.cprId == "cpr-email-40000" }).isNotEmpty()
+        with(request.aliases.single()) {
+          assertThat(nomisOffenderId).isEqualTo(1L)
+          assertThat(cprId).isEqualTo("cpr-alias-1")
+          assertThat(nomisPrisonNumber).isEqualTo(offenderNo)
+          assertThat(mappingType).isEqualTo(OffenderAliasMappingDto.MappingType.NOMIS_CREATED)
+        }
+        with(request.identifiers.single()) {
+          assertThat(nomisOffenderId).isEqualTo(1L)
+          assertThat(nomisIdentifierSequence).isEqualTo(1)
+          assertThat(cprId).isEqualTo("cpr-identifier-1-1")
+          assertThat(nomisPrisonNumber).isEqualTo(offenderNo)
+          assertThat(mappingType).isEqualTo(OffenderIdentifierMappingDto.MappingType.NOMIS_CREATED)
+        }
       }
 
       @Test
