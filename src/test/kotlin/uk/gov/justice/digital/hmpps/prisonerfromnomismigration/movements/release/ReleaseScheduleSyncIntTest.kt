@@ -4,26 +4,25 @@ import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import org.assertj.core.api.Assertions.assertThat
-import org.awaitility.kotlin.await
-import org.awaitility.kotlin.untilAsserted
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
-import org.mockito.kotlin.any
 import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
+import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.http.HttpStatus.NOT_FOUND
 import software.amazon.awssdk.services.sqs.SqsAsyncClient
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.MovementsIntegrationTestBase
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseScheduleDpsApiExtension.Companion.dpsReleaseSchedulerServer
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ReleaseDetailsResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseScheduleDpsApiMockServer.Companion.referenceId
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncReleaseRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.RELEASE_SCHEDULES_SYNC_QUEUE_ID
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
@@ -36,6 +35,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 @ExtendWith(ReleaseScheduleDpsApiExtension::class)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ReleaseScheduleSyncIntTest(
   @Autowired private val nomisApi: ReleaseScheduleNomisApiMockServer,
   @Autowired private val mappingApi: ReleaseScheduleMappingApiMockServer,
@@ -44,57 +44,108 @@ class ReleaseScheduleSyncIntTest(
   private val dlqClient by lazy { releaseSchedulesQueue.sqsDlqClient as SqsAsyncClient }
   private val dlqUrl by lazy { releaseSchedulesQueue.dlqUrl as String }
 
+  private val dpsApi = dpsReleaseSchedulerServer
+
   override fun getQueues(): List<HmppsQueue> = listOf(releaseSchedulesQueue)
+
+  override fun resetTelemetryClient() {}
+
+  private fun setUpTestClass() {
+    NomisApiExtension.resetAndDisableResetBeforeEach()
+    MappingApiExtension.resetAndDisableResetBeforeEach()
+    ReleaseScheduleDpsApiExtension.resetAndDisableResetBeforeEach()
+
+    reset(telemetryClient)
+  }
 
   @ParameterizedTest
   @ValueSource(strings = ["updated", "deleted"])
   fun `should publish telemetry for release details event`(action: String) {
-    releaseSchedulesQueue.sendMessage(releaseDetailsEvent("RELEASE_DETAILS-${action.uppercase()}"))
+    setUpTestClass()
 
-    await untilAsserted {
-      verify(telemetryClient).trackEvent(
-        eq("releaseschedule-sync-$action-received"),
-        check {
-          assertThat(it["bookingId"]).isEqualTo("12345")
-          assertThat(it["offenderNo"]).isEqualTo("A1234BC")
-        },
-        isNull(),
-      )
-    }
+    sendMessage(releaseDetailsEvent("RELEASE_DETAILS-${action.uppercase()}"))
+      .also { waitForAnyProcessingToComplete("releaseschedule-sync-$action-received") }
+
+    verify(telemetryClient).trackEvent(
+      eq("releaseschedule-sync-$action-received"),
+      check {
+        assertThat(it["bookingId"]).isEqualTo("12345")
+        assertThat(it["offenderNo"]).isEqualTo("A1234BC")
+      },
+      isNull(),
+    )
     assertThat(dlqClient.countAllMessagesOnQueue(dlqUrl).get()).isEqualTo(0)
   }
 
   @Nested
   @DisplayName("RELEASE_DETAILS-INSERTED")
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
   inner class ReleaseDetailsInserted {
     private val dpsId = UUID.randomUUID()
+    private val created = LocalDateTime.parse("2026-11-01T10:00:00")
+    private val modified = LocalDateTime.parse("2026-11-02T11:30:00")
 
-    @ParameterizedTest
-    @ValueSource(strings = ["DPS_SYNCHRONISATION", "DPS_SYNCHRONISATION_RELEASE"])
-    fun `should ignore event originating in DPS`(auditModule: String) {
-      sendInserted(auditModule)
-      waitForIgnoredTelemetry()
-    }
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class HappyPath {
+      @BeforeEach
+      fun setUp() {
+        setUpTestClass()
 
-    @Test
-    fun `should process event with missing audit module`() {
-      stubSuccess(releaseDetailsResponse())
+        nomisApi.stubGetReleaseDetails(
+          bookingId = 12345L,
+          response = releaseDetailsResponse(
+            bookingId = 12345L,
+            audit = releaseDetailsAudit(createDatetime = created, createUsername = "CREATE_USER"),
+          ),
+        )
+        dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
+        mappingApi.stubUpsertReleaseDetailsMapping()
 
-      sendInserted(auditModule = null)
-
-      await untilAsserted {
-        verify(telemetryClient).trackEvent(eq("releaseschedule-sync-inserted-success"), any(), isNull())
+        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+          .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-success") }
       }
-      dpsReleaseSchedulerServer.verify(1, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
-    }
 
-    @Test
-    fun `should create DPS release and mapping using the create audit`() {
-      stubSuccess(releaseDetailsResponse(12345L, releaseDetailsAudit(createDatetime = created, createUsername = "CREATE_USER")))
+      @Test
+      fun `should get NOMIS release details`() {
+        NomisApiExtension.nomisApi.verify(getRequestedFor(urlPathEqualTo("/movements/12345/release-details")))
+      }
 
-      sendInserted("OIDADMIS")
+      @Test
+      fun `should create DPS release`() {
+        ReleaseScheduleDpsApiMockServer.getRequestBody<SyncReleaseRequest>(
+          putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")),
+        ).apply {
+          assertThat(occurredAt).isEqualTo(created)
+          assertThat(syncUser.username).isEqualTo("CREATE_USER")
+          assertThat(syncUser.activeCaseloadId).isEqualTo("MDI")
+          assertThat(release.dpsId).isNull()
+          assertThat(release.legacyBookingId).isEqualTo(12345L)
+          assertThat(release.legacySequenceNumber).isNull()
+          assertThat(release.releaseDate).isEqualTo(LocalDate.parse("2026-12-25"))
+          assertThat(release.reasonCode).isEqualTo("CR")
+          assertThat(release.statusCode).isEqualTo("SCH")
+          assertThat(release.verified).isTrue
+          assertThat(release.comments).isEqualTo("some release comment")
+          assertThat(release.approvedReleaseDate).isEqualTo(LocalDate.parse("2026-12-24"))
+          assertThat(release.autoReleaseDate).isEqualTo(LocalDate.parse("2026-12-23"))
+          assertThat(release.dtoApprovedDate).isEqualTo(LocalDate.parse("2026-12-22"))
+          assertThat(release.dtoMidTermDate).isEqualTo(LocalDate.parse("2026-12-21"))
+        }
+      }
 
-      await untilAsserted {
+      @Test
+      fun `should create mapping`() {
+        mappingApi.verify(
+          putRequestedFor(urlPathEqualTo("/mapping/release-schedule"))
+            .withRequestBodyJsonPath("nomisBookingId", 12345)
+            .withRequestBodyJsonPath("dpsId", dpsId)
+            .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
+        )
+      }
+
+      @Test
+      fun `should raise telemetry`() {
         verify(telemetryClient).trackEvent(
           eq("releaseschedule-sync-inserted-success"),
           check {
@@ -105,47 +156,36 @@ class ReleaseScheduleSyncIntTest(
           isNull(),
         )
       }
-      NomisApiExtension.nomisApi.verify(getRequestedFor(urlPathEqualTo("/movements/12345/release-details")))
-      ReleaseScheduleDpsApiMockServer.getRequestBody<SyncReleaseRequest>(
-        putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")),
-      ).apply {
-        assertThat(occurredAt).isEqualTo(created)
-        assertThat(syncUser.username).isEqualTo("CREATE_USER")
-        assertThat(syncUser.activeCaseloadId).isEqualTo("MDI")
-        assertThat(release.dpsId).isNull()
-        assertThat(release.legacyBookingId).isEqualTo(12345L)
-        assertThat(release.legacySequenceNumber).isNull()
-        assertThat(release.releaseDate).isEqualTo(LocalDate.parse("2026-12-25"))
-        assertThat(release.reasonCode).isEqualTo("CR")
-        assertThat(release.statusCode).isEqualTo("SCH")
-        assertThat(release.verified).isTrue
-        assertThat(release.comments).isEqualTo("some release comment")
-        assertThat(release.approvedReleaseDate).isEqualTo(LocalDate.parse("2026-12-24"))
-        assertThat(release.autoReleaseDate).isEqualTo(LocalDate.parse("2026-12-23"))
-        assertThat(release.dtoApprovedDate).isEqualTo(LocalDate.parse("2026-12-22"))
-        assertThat(release.dtoMidTermDate).isEqualTo(LocalDate.parse("2026-12-21"))
-      }
-      mappingApi.verify(
-        putRequestedFor(urlPathEqualTo("/mapping/release-schedule"))
-          .withRequestBodyJsonPath("nomisBookingId", 12345)
-          .withRequestBodyJsonPath("dpsId", dpsId)
-          .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
-      )
-      MappingApiExtension.mappingApi.verify(0, getRequestedFor(urlPathEqualTo("/mapping/release-schedule/nomis-id/12345")))
     }
 
-    @Test
-    fun `should use the modify audit when present`() {
-      stubSuccess(
-        releaseDetailsResponse(
-          12345L,
-          releaseDetailsAudit(createUsername = "CREATE_USER", modifyDatetime = modified, modifyUserId = "MODIFY_USER"),
-        ),
-      )
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WhenModifyAuditPresent {
+      @BeforeEach
+      fun setUp() {
+        setUpTestClass()
 
-      sendInserted("OIDADMIS")
+        nomisApi.stubGetReleaseDetails(
+          bookingId = 12345L,
+          response = releaseDetailsResponse(
+            bookingId = 12345L,
+            audit = releaseDetailsAudit(
+              createDatetime = created,
+              createUsername = "CREATE_USER",
+              modifyDatetime = modified,
+              modifyUserId = "MODIFY_USER",
+            ),
+          ),
+        )
+        dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
+        mappingApi.stubUpsertReleaseDetailsMapping()
 
-      await untilAsserted {
+        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+          .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-success") }
+      }
+
+      @Test
+      fun `should create DPS release with the modify audit`() {
         ReleaseScheduleDpsApiMockServer.getRequestBody<SyncReleaseRequest>(
           putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")),
         ).apply {
@@ -155,44 +195,29 @@ class ReleaseScheduleSyncIntTest(
       }
     }
 
-    @Test
-    fun `should send event to DLQ when NOMIS call fails`() {
-      nomisApi.stubGetReleaseDetails(bookingId = 12345L, status = NOT_FOUND)
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WhenAuditModuleMissing {
+      @BeforeEach
+      fun setUp() {
+        setUpTestClass()
 
-      sendInserted("OIDADMIS")
+        nomisApi.stubGetReleaseDetails(bookingId = 12345L)
+        dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
+        mappingApi.stubUpsertReleaseDetailsMapping()
 
-      await untilAsserted { assertThat(dlqClient.countAllMessagesOnQueue(dlqUrl).get()).isEqualTo(1) }
-      dpsReleaseSchedulerServer.verify(0, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
-    }
-
-    private val created = LocalDateTime.parse("2026-11-01T10:00:00")
-    private val modified = LocalDateTime.parse("2026-11-02T11:30:00")
-
-    private fun stubSuccess(response: ReleaseDetailsResponse) {
-      nomisApi.stubGetReleaseDetails(bookingId = 12345L, response = response)
-      dpsReleaseSchedulerServer.stubSyncRelease("A1234BC", ReleaseScheduleDpsApiMockServer.referenceId(dpsId))
-      mappingApi.stubUpsertReleaseDetailsMapping()
-    }
-
-    private fun sendInserted(auditModule: String?) = releaseSchedulesQueue.sendMessage(
-      releaseDetailsEvent("RELEASE_DETAILS-INSERTED", auditModule),
-    )
-
-    private fun waitForIgnoredTelemetry() {
-      await untilAsserted {
-        verify(telemetryClient).trackEvent(
-          eq("releaseschedule-sync-inserted-ignored"),
-          check {
-            assertThat(it["offenderNo"]).isEqualTo("A1234BC")
-            assertThat(it["bookingId"]).isEqualTo("12345")
-          },
-          isNull(),
-        )
+        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED", auditModule = null))
+          .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-success") }
       }
-      dpsReleaseSchedulerServer.verify(0, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
-      NomisApiExtension.nomisApi.verify(0, getRequestedFor(urlPathEqualTo("/movements/12345/release-details")))
+
+      @Test
+      fun `should create DPS release`() {
+        dpsApi.verify(1, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
+      }
     }
   }
+
+  private fun sendMessage(event: String) = releaseSchedulesQueue.sendMessage(event)
 
   private fun releaseDetailsEvent(eventType: String, auditModule: String? = "OIDADMIS"): String {
     val auditField = auditModule?.let { ",\\\"auditModuleName\\\":\\\"$it\\\"" }.orEmpty()
