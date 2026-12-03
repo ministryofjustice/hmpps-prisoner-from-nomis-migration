@@ -335,12 +335,12 @@ per distinct living-unit ID; missing mappings become null, while lookup failures
 and invalid UUIDs fail the operation. Historical negative IDs, nullable fields,
 raw reason codes and the NOMIS creation username are preserved.
 
-`BED_ASSIGNMENT_HISTORY-INSERTED`, `BED_ASSIGNMENT_HISTORY-UPDATED` and
-`BED_ASSIGNMENT_HISTORY-DELETED` all re-read and synchronise the whole current
-history. An empty history removes remaining DPS assignments. Mapping-only retries
-retain created/updated keys and original deleted DPS IDs without repeating the DPS
-call. Events explicitly originating in DPS are skipped; legacy events without audit
-are processed. Concurrent snapshots have no additional ordering guarantee.
+`BED_ASSIGNMENT_HISTORY-INSERTED` and `BED_ASSIGNMENT_HISTORY-UPDATED` re-read
+the individual NOMIS assignment. An insert creates the DPS assignment and mapping;
+it fails if the NOMIS row is missing or a mapping already exists. Updates require
+an existing mapping. Mapping-only retries preserve the created DPS ID without
+repeating the create call. Events originating in DPS or without audit information
+are skipped.
 
 Configure `API_BASE_URL_BEDASSIGNMENT`, `BEDASSIGNMENT_CLIENT_ID` and
 `BEDASSIGNMENT_CLIENT_SECRET`; the client needs `CELL_MOVEMENTS__SYNC__RW`.
@@ -351,8 +351,9 @@ actual queue names against the Helm monitoring lists. Verify update/delete produ
 payloads include prisoner identity, booking ID and `bedAssignmentSeq`: published
 legacy insert examples are verified, but update/delete producer contracts are not.
 The three `feature.event.bedassignment.BED_ASSIGNMENT_HISTORY-*` switches remain
-disabled in deployed environments and are enabled in tests; only enable them once
-these prerequisites are satisfied.
+disabled in deployed environments and are enabled in tests; only enable insert and
+update once these prerequisites are satisfied. Leave delete disabled until it is
+implemented.
 
 Migration status counts local `BED_ASSIGNMENT_MIGRATION_COMPLETION` markers,
 scoped to the migration ID. Each prisoner counts once, including successful empty

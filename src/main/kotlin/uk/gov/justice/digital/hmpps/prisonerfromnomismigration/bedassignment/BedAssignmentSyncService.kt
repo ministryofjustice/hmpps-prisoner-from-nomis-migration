@@ -39,36 +39,29 @@ class BedAssignmentSyncService(
   }
 
   suspend fun create(event: BedAssignmentEvent) = synchronise(event, "created") { telemetry ->
-    val assignment = bedAssignmentNomisApiService.getBedAssignmentOrNull(event.bookingId, event.bedAssignmentSeq)
-    if (assignment == null) {
-      telemetry["ignored"] = "no-nomis-bed-assignment"
-    } else {
-      val existing = mappingApiService.getMappingByNomisIdOrNull(event.bookingId, event.bedAssignmentSeq)
-      val dpsAssignment = toDps(assignment, toDpsLocation(assignment.livingUnitId))
-      if (existing != null) {
-        telemetry["dpsBedAssignmentId"] = existing.dpsBedAssignmentId
-        dpsApiService.update(event.offenderIdDisplay, UUID.fromString(existing.dpsBedAssignmentId), dpsAssignment)
-      } else {
-        val result = dpsApiService.create(event.offenderIdDisplay, dpsAssignment)
-        check(result.bookingId == event.bookingId && result.sequence == event.bedAssignmentSeq) {
-          "DPS returned a bed-assignment mapping for a different NOMIS key"
-        }
-        telemetry["dpsBedAssignmentId"] = result.id.toString()
-        val mappings = BedAssignmentMappingRetry(listOf(result.toMapping()), emptyList())
-        try {
-          reconcileMappings(mappings)
-        } catch (e: Exception) {
-          log.error("Failed to synchronise bed-assignment mappings for {}", event.offenderIdDisplay, e)
-          telemetry["original-error"] = e.message ?: e.javaClass.name
-          queueService.sendMessage(
-            messageType = RETRY_SYNCHRONISATION_MAPPING.name,
-            synchronisationType = SynchronisationType.BED_ASSIGNMENTS,
-            message = mappings,
-            telemetryAttributes = telemetry.valuesAsStrings(),
-          )
-          telemetry["mapping"] = "initial-failure"
-        }
-      }
+    val assignment = bedAssignmentNomisApiService.getBedAssignment(event.bookingId, event.bedAssignmentSeq)
+    check(mappingApiService.getMappingByNomisIdOrNull(event.bookingId, event.bedAssignmentSeq) == null) {
+      "Bed-assignment mapping already exists for booking ${event.bookingId}, sequence ${event.bedAssignmentSeq}"
+    }
+    val dpsAssignment = toDps(assignment, toDpsLocation(assignment.livingUnitId))
+    val result = dpsApiService.create(event.offenderIdDisplay, dpsAssignment)
+    check(result.bookingId == event.bookingId && result.sequence == event.bedAssignmentSeq) {
+      "DPS returned a bed-assignment mapping for a different NOMIS key"
+    }
+    telemetry["dpsBedAssignmentId"] = result.id.toString()
+    val mapping = result.toMapping()
+    try {
+      createMapping(mapping)
+    } catch (e: Exception) {
+      log.error("Failed to synchronise bed-assignment mappings for {}", event.offenderIdDisplay, e)
+      telemetry["original-error"] = e.message ?: e.javaClass.name
+      queueService.sendMessage(
+        messageType = RETRY_SYNCHRONISATION_MAPPING.name,
+        synchronisationType = SynchronisationType.BED_ASSIGNMENTS,
+        message = mapping,
+        telemetryAttributes = telemetry.valuesAsStrings(),
+      )
+      telemetry["mapping"] = "initial-failure"
     }
   }
 
@@ -123,9 +116,9 @@ class BedAssignmentSyncService(
   private suspend fun toDpsLocation(livingUnitId: Long): UUID? = locationsMappingService
     .getMappingGivenNomisId(livingUnitId)?.dpsLocationId?.let(UUID::fromString)
 
-  suspend fun retryCreateMapping(retryMessage: InternalMessage<BedAssignmentMappingRetry>) {
+  suspend fun retryCreateMapping(retryMessage: InternalMessage<BedAssignmentMappingDto>) {
     try {
-      reconcileMappings(retryMessage.body)
+      createMapping(retryMessage.body)
       telemetryClient.trackEvent("$TELEMETRY_BASE-mapping-created-success", retryMessage.telemetryAttributes)
     } catch (e: Exception) {
       telemetryClient.trackEvent(
@@ -136,25 +129,15 @@ class BedAssignmentSyncService(
     }
   }
 
-  private suspend fun reconcileMappings(retry: BedAssignmentMappingRetry) {
-    // Delete by DPS identity, never by a NOMIS key that might now point to a replacement row.
-    retry.deletedDpsIds.forEach { mappingApiService.deleteMappingByDpsId(it) }
-    retry.mappings.forEach { mapping ->
-      val existing = mappingApiService.getMappingByNomisIdOrNull(mapping.nomisBookingId, mapping.nomisSequence)
-      if (existing == null) {
-        val result = mappingApiService.createMapping(
-          mapping,
-          object : ParameterizedTypeReference<DuplicateErrorResponse<BedAssignmentMappingDto>>() {},
-        )
-        result.errorResponse?.moreInfo?.let { duplicate ->
-          reportDuplicate(duplicate.duplicate, duplicate.existing)
-          check(duplicate.duplicate.isSameMappingAs(duplicate.existing)) {
-            "Conflicting bed-assignment mapping for booking ${mapping.nomisBookingId}, sequence ${mapping.nomisSequence}"
-          }
-        }
-      } else if (!mapping.isSameMappingAs(existing)) {
-        reportDuplicate(mapping, existing)
-        error("Conflicting bed-assignment mapping for booking ${mapping.nomisBookingId}, sequence ${mapping.nomisSequence}")
+  private suspend fun createMapping(mapping: BedAssignmentMappingDto) {
+    val result = mappingApiService.createMapping(
+      mapping,
+      object : ParameterizedTypeReference<DuplicateErrorResponse<BedAssignmentMappingDto>>() {},
+    )
+    result.errorResponse?.moreInfo?.let { duplicate ->
+      reportDuplicate(duplicate.duplicate, duplicate.existing)
+      check(mapping.isSameMappingAs(duplicate.duplicate) && mapping.isSameMappingAs(duplicate.existing)) {
+        "Conflicting bed-assignment mapping for booking ${mapping.nomisBookingId}, sequence ${mapping.nomisSequence}"
       }
     }
   }
@@ -184,9 +167,4 @@ private fun BedAssignmentNomisMapping.toMapping() = BedAssignmentMappingDto(
   nomisBookingId = bookingId,
   nomisSequence = sequence,
   mappingType = BedAssignmentMappingDto.MappingType.NOMIS_CREATED,
-)
-
-data class BedAssignmentMappingRetry(
-  val mappings: List<BedAssignmentMappingDto>,
-  val deletedDpsIds: List<String>,
 )

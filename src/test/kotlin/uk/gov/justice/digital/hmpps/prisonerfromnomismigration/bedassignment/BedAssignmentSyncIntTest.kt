@@ -101,6 +101,7 @@ class BedAssignmentSyncIntTest(
             .withRequestBodyJsonPath("nomisSequence", SEQUENCE)
             .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
         )
+        mappingApi.verify(1, getRequestedFor(urlEqualTo(mappingPath())))
         assertNoWholeHistorySync()
       }
 
@@ -125,30 +126,31 @@ class BedAssignmentSyncIntTest(
     @Nested
     inner class ExistingOrMissingRows {
       @Test
-      fun `updates an existing mapping instead of creating a duplicate`() {
+      fun `retries and dead letters a creation with an existing mapping`() {
         stubAssignment()
         stubExistingMapping()
-        stubDpsUpdate()
         send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
+        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
 
-        bedAssignmentApi.verify(putRequestedFor(urlEqualTo(updatePath())).withRequestBodyJsonPath("sequence", SEQUENCE))
+        verify(telemetryClient, times(2)).trackEvent(
+          eq("bedassignment-synchronisation-created-error"),
+          check { assertThat(it["error"]).contains("mapping already exists") },
+          isNull(),
+        )
+        bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
         bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
         mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
       }
 
       @Test
-      fun `ignores a creation whose NOMIS row has already disappeared`() {
+      fun `retries and dead letters a creation whose NOMIS row has disappeared`() {
         nomisMockServer.stubGetBedAssignmentError(BOOKING_ID, SEQUENCE, 404)
         send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
+        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
 
-        verify(telemetryClient).trackEvent(
-          eq("bedassignment-synchronisation-created-success"),
-          check { assertThat(it).containsEntry("ignored", "no-nomis-bed-assignment") },
-          isNull(),
-        )
+        verify(telemetryClient, times(2)).trackEvent(eq("bedassignment-synchronisation-created-error"), anyMap(), isNull())
         bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
+        bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
         mappingApi.verify(0, getRequestedFor(urlEqualTo(mappingPath())))
       }
     }
@@ -165,6 +167,7 @@ class BedAssignmentSyncIntTest(
         waitForAnyProcessingToComplete("bedassignment-synchronisation-mapping-created-success")
 
         bedAssignmentApi.verify(1, postRequestedFor(urlEqualTo(createPath())))
+        mappingApi.verify(1, getRequestedFor(urlEqualTo(mappingPath())))
         mappingApi.verify(2, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
         verify(telemetryClient).trackEvent(
           eq("bedassignment-synchronisation-created-success"),
