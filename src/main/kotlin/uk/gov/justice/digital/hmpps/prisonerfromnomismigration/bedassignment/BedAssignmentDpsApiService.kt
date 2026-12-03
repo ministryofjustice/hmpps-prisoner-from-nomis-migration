@@ -8,6 +8,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.bedassignment.api
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.bedassignment.model.BedAssignmentNomisMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.bedassignment.model.BedAssignmentSyncResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.bedassignment.model.NomisBedAssignment
+import java.util.UUID
 
 @Service
 class BedAssignmentDpsApiService(@Qualifier("bedAssignmentApiWebClient") webClient: WebClient) {
@@ -23,4 +24,12 @@ class BedAssignmentDpsApiService(@Qualifier("bedAssignmentApiWebClient") webClie
   suspend fun sync(offenderNo: String, bedAssignments: List<NomisBedAssignment>): BedAssignmentSyncResponse = api
     .syncAll(offenderNo, bedAssignments)
     .awaitSingle()
+
+  suspend fun create(offenderNo: String, bedAssignment: NomisBedAssignment): BedAssignmentNomisMapping = api
+    .create(offenderNo, bedAssignment)
+    .awaitSingle()
+
+  suspend fun update(offenderNo: String, id: UUID, bedAssignment: NomisBedAssignment) {
+    api.update(offenderNo, id, bedAssignment).awaitSingle()
+  }
 }
