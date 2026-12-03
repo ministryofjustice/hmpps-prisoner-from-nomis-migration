@@ -55,7 +55,7 @@ class PersonLocationSyncBookingService(
     val (bookingId, prisonerNumber) = event
     val telemetry = event.telemetry()
 
-    if (event.auditExactMatchOrHasMissingAudit(DPS_SYNC_AUDIT_MODULE)) {
+    if (event.auditModuleName == DPS_SYNC_AUDIT_MODULE) {
       telemetryClient.trackEvent("$TELEMETRY_PREFIX-updated-ignored", telemetry)
       return
     }
@@ -90,7 +90,7 @@ class PersonLocationSyncBookingService(
     val (bookingId, prisonerNumber) = event
     val telemetry = event.telemetry()
 
-    if (event.auditExactMatchOrHasMissingAudit(DPS_SYNC_AUDIT_MODULE)) {
+    if (event.auditModuleName == DPS_SYNC_AUDIT_MODULE) {
       telemetryClient.trackEvent("$TELEMETRY_PREFIX-inserted-ignored", telemetry)
       return
     }
