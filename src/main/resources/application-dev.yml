@@ -29,6 +29,7 @@ api.base.url:
   movements-transfer: http://localhost:8108
   agencyregisters: http://localhost:8109
   person-location: http://localhost:8111
+  release-scheduler: http://localhost:8114
 
 spring:
   r2dbc:

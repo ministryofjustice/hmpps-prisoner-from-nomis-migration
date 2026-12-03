@@ -791,19 +791,29 @@ class CourtSchedulerSyncScheduleIntTest(
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class WhenAuditModuleIsMissing {
+      private val dpsCourtAppearanceId: UUID = UUID.randomUUID()
 
       @BeforeAll
       fun setUp() {
         setUpTestClass()
+
+        mappingApi.stubGetCourtScheduleMapping(nomisEventId = 123L, dpsCourtAppearanceId = dpsCourtAppearanceId)
+        nomisApi.stubGetCourtScheduleOut("A1234BC", 123L)
+        dpsApi.stubSyncCourtEvent("A1234BC", referenceId(dpsCourtAppearanceId))
 
         sendMessage(courtScheduleEvent("COURT_EVENTS-UPDATED", auditModuleName = null))
           .also { waitForAnyProcessingToComplete() }
       }
 
       @Test
-      fun `should treat the update as ignored`() {
+      fun `should update DPS court appearance`() {
+        dpsApi.verify(putRequestedFor(urlPathEqualTo("/sync/court-appearances/A1234BC")))
+      }
+
+      @Test
+      fun `should create success telemetry`() {
         verify(telemetryClient).trackEvent(
-          eq("court-scheduler-sync-schedule-updated-ignored"),
+          eq("court-scheduler-sync-schedule-updated-success"),
           check { assertThat(it["nomisEventId"]).isEqualTo("123") },
           isNull(),
         )

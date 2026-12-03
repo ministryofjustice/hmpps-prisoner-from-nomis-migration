@@ -98,7 +98,7 @@ class PersonLocationSyncMovementService(
       "movementSeq" to movementSeq,
     )
 
-    if (event.auditExactMatchOrHasMissingAudit(DPS_SYNC_AUDIT_MODULE)) {
+    if (event.auditModuleName == DPS_SYNC_AUDIT_MODULE) {
       telemetryClient.trackEvent("$TELEMETRY_PREFIX-inserted-ignored", telemetry)
       return
     }
@@ -129,7 +129,7 @@ class PersonLocationSyncMovementService(
       "movementSeq" to movementSeq,
     )
 
-    if (event.auditExactMatchOrHasMissingAudit(DPS_SYNC_AUDIT_MODULE)) {
+    if (event.auditModuleName == DPS_SYNC_AUDIT_MODULE) {
       telemetryClient.trackEvent("$TELEMETRY_PREFIX-updated-ignored", telemetry)
       return
     }
@@ -151,7 +151,7 @@ class PersonLocationSyncMovementService(
       "movementSeq" to movementSeq,
     )
 
-    if (event.auditExactMatchOrHasMissingAudit(DPS_SYNC_AUDIT_MODULE)) {
+    if (event.auditModuleName == DPS_SYNC_AUDIT_MODULE) {
       telemetryClient.trackEvent("$TELEMETRY_PREFIX-deleted-ignored", telemetry)
       return
     }

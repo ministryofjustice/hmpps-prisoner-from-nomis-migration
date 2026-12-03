@@ -58,7 +58,7 @@ class CourtSchedulerSyncScheduleService(
       if (caseId != null) this["caseId"] = caseId
     }
 
-    if (event.auditExactMatchOrHasMissingAudit(COURT_SCHEDULER_SYNC_AUDIT_MODULE) || caseId != null) {
+    if (event.auditModuleName == COURT_SCHEDULER_SYNC_AUDIT_MODULE || caseId != null) {
       telemetryClient.trackEvent("${TELEMETRY_PREFIX}-inserted-ignored", telemetry)
       return
     }
@@ -135,7 +135,7 @@ class CourtSchedulerSyncScheduleService(
       if (caseId != null) this["caseId"] = caseId
     }
 
-    if (event.auditExactMatchOrHasMissingAudit(COURT_SCHEDULER_SYNC_AUDIT_MODULE) || caseId != null) {
+    if (event.auditModuleName == COURT_SCHEDULER_SYNC_AUDIT_MODULE || caseId != null) {
       telemetryClient.trackEvent("${TELEMETRY_PREFIX}-updated-ignored", telemetry)
       return
     }
@@ -167,7 +167,7 @@ class CourtSchedulerSyncScheduleService(
       if (caseId != null) this["caseId"] = caseId
     }
 
-    if (event.auditExactMatchOrHasMissingAudit(COURT_SCHEDULER_SYNC_AUDIT_MODULE) || caseId != null) {
+    if (event.auditModuleName == COURT_SCHEDULER_SYNC_AUDIT_MODULE || caseId != null) {
       telemetryClient.trackEvent("${TELEMETRY_PREFIX}-deleted-ignored", telemetry)
       return
     }
