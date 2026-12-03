@@ -16,6 +16,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.histo
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.SynchronisationMessageType.RETRY_SYNCHRONISATION_MAPPING
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.locations.LocationsMappingService
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.BedAssignmentMappingDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.BedAssignmentHistoryResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.PrisonerBedAssignmentHistoryResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.InternalMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationQueueService
@@ -37,13 +38,57 @@ class BedAssignmentSyncService(
     val log: Logger = LoggerFactory.getLogger(this::class.java)
   }
 
-  suspend fun create(event: BedAssignmentEvent) = synchronise(event, "created")
+  suspend fun create(event: BedAssignmentEvent) = synchronise(event, "created") { telemetry ->
+    val assignment = bedAssignmentNomisApiService.getBedAssignmentOrNull(event.bookingId, event.bedAssignmentSeq)
+    if (assignment == null) {
+      telemetry["ignored"] = "no-nomis-bed-assignment"
+    } else {
+      val existing = mappingApiService.getMappingByNomisIdOrNull(event.bookingId, event.bedAssignmentSeq)
+      val dpsAssignment = toDps(assignment, toDpsLocation(assignment.livingUnitId))
+      if (existing != null) {
+        telemetry["dpsBedAssignmentId"] = existing.dpsBedAssignmentId
+        dpsApiService.update(event.offenderIdDisplay, UUID.fromString(existing.dpsBedAssignmentId), dpsAssignment)
+      } else {
+        val result = dpsApiService.create(event.offenderIdDisplay, dpsAssignment)
+        check(result.bookingId == event.bookingId && result.sequence == event.bedAssignmentSeq) {
+          "DPS returned a bed-assignment mapping for a different NOMIS key"
+        }
+        telemetry["dpsBedAssignmentId"] = result.id.toString()
+        val mappings = BedAssignmentMappingRetry(listOf(result.toMapping()), emptyList())
+        try {
+          reconcileMappings(mappings)
+        } catch (e: Exception) {
+          log.error("Failed to synchronise bed-assignment mappings for {}", event.offenderIdDisplay, e)
+          telemetry["original-error"] = e.message ?: e.javaClass.name
+          queueService.sendMessage(
+            messageType = RETRY_SYNCHRONISATION_MAPPING.name,
+            synchronisationType = SynchronisationType.BED_ASSIGNMENTS,
+            message = mappings,
+            telemetryAttributes = telemetry.valuesAsStrings(),
+          )
+          telemetry["mapping"] = "initial-failure"
+        }
+      }
+    }
+  }
 
-  suspend fun update(event: BedAssignmentEvent) = synchronise(event, "updated")
+  suspend fun update(event: BedAssignmentEvent) = synchronise(event, "updated") { telemetry ->
+    val assignment = bedAssignmentNomisApiService.getBedAssignment(event.bookingId, event.bedAssignmentSeq)
+    val mapping = mappingApiService.getMappingByNomisId(event.bookingId, event.bedAssignmentSeq)
+    telemetry["dpsBedAssignmentId"] = mapping.dpsBedAssignmentId
+    dpsApiService.update(
+      event.offenderIdDisplay,
+      UUID.fromString(mapping.dpsBedAssignmentId),
+      toDps(assignment, toDpsLocation(assignment.livingUnitId)),
+    )
+  }
 
-  suspend fun delete(event: BedAssignmentEvent) = synchronise(event, "deleted")
+  suspend fun delete(event: BedAssignmentEvent) = synchronise(event, "deleted") {
+    // TODO Synchronise bed-assignment deletions.
+    throw UnsupportedOperationException("Bed-assignment deletion synchronisation is not implemented")
+  }
 
-  private suspend fun synchronise(event: BedAssignmentEvent, action: String) {
+  private suspend fun synchronise(event: BedAssignmentEvent, action: String, operation: suspend (MutableMap<String, Any>) -> Unit) {
     val telemetryName = "$TELEMETRY_BASE-$action"
     val telemetry = telemetryOf(
       "offenderNo" to event.offenderIdDisplay,
@@ -55,50 +100,25 @@ class BedAssignmentSyncService(
       telemetryClient.trackEvent("$telemetryName-skipped", telemetry.valuesAsStrings())
       return
     }
-    track(telemetryName, telemetry) {
-      val history = toDps(bedAssignmentNomisApiService.getBedAssignments(event.offenderIdDisplay))
-      val result = dpsApiService.sync(event.offenderIdDisplay, history)
-      telemetry["historyCount"] = history.size
-      telemetry["createdCount"] = result.created.size
-      telemetry["updatedCount"] = result.updated.size
-      telemetry["deletedCount"] = result.deleted.size
-      val mappings = BedAssignmentMappingRetry(
-        mappings = (result.created + result.updated).map { it.toMapping() },
-        deletedDpsIds = result.deleted.map { it.id.toString() },
-      )
-      try {
-        reconcileMappings(mappings)
-      } catch (e: Exception) {
-        log.error("Failed to synchronise bed-assignment mappings for {}", event.offenderIdDisplay, e)
-        telemetry["original-error"] = e.message ?: e.javaClass.name
-        // Keep the original deleted IDs: a repeated DPS sync will no longer return those deletions.
-        queueService.sendMessage(
-          messageType = RETRY_SYNCHRONISATION_MAPPING.name,
-          synchronisationType = SynchronisationType.BED_ASSIGNMENTS,
-          message = mappings,
-          telemetryAttributes = telemetry.valuesAsStrings(),
-        )
-        telemetry["mapping"] = "initial-failure"
-      }
-    }
+    track(telemetryName, telemetry) { operation(telemetry) }
   }
 
   suspend fun toDps(nomisHistory: PrisonerBedAssignmentHistoryResponse): List<NomisBedAssignment> {
     val locations = nomisHistory.bedAssignments.map { it.livingUnitId }.distinct().associateWith { toDpsLocation(it) }
-    return nomisHistory.bedAssignments.map {
-      NomisBedAssignment(
-        bookingId = it.bookingId,
-        sequence = it.sequence,
-        livingUnitId = it.livingUnitId,
-        livingUnitDescription = it.livingUnitDescription,
-        locationId = locations[it.livingUnitId],
-        assignmentDateTime = it.assignmentDateTime,
-        assignmentEndDateTime = it.assignmentEndDateTime,
-        assignmentReasonCode = it.assignmentReasonCode,
-        createdBy = it.audit.createUsername,
-      )
-    }
+    return nomisHistory.bedAssignments.map { toDps(it, locations[it.livingUnitId]) }
   }
+
+  private fun toDps(assignment: BedAssignmentHistoryResponse, locationId: UUID?) = NomisBedAssignment(
+    bookingId = assignment.bookingId,
+    sequence = assignment.sequence,
+    livingUnitId = assignment.livingUnitId,
+    livingUnitDescription = assignment.livingUnitDescription,
+    locationId = locationId,
+    assignmentDateTime = assignment.assignmentDateTime,
+    assignmentEndDateTime = assignment.assignmentEndDateTime,
+    assignmentReasonCode = assignment.assignmentReasonCode,
+    createdBy = assignment.audit.createUsername,
+  )
 
   private suspend fun toDpsLocation(livingUnitId: Long): UUID? = locationsMappingService
     .getMappingGivenNomisId(livingUnitId)?.dpsLocationId?.let(UUID::fromString)

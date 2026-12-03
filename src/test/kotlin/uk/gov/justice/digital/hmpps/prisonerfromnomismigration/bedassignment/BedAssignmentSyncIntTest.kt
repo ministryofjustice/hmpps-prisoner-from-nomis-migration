@@ -1,8 +1,11 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.bedassignment
 
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
-import com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.equalToJson
+import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.jsonResponse
+import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
@@ -11,7 +14,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.matches
 import org.awaitility.kotlin.untilCallTo
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -30,12 +32,14 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingA
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension.Companion.nomisApi
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.withRequestBodyJsonPath
 import uk.gov.justice.hmpps.sqs.HmppsQueue
+import java.util.UUID
 
-private const val SYNC_OFFENDER_NO = "A1234KT"
-private const val SYNC_BOOKING_ID = 123456L
-private const val SYNC_SEQUENCE = 1
-private const val SYNC_DPS_ID = "e52d7268-6e10-41a8-a0b9-2319b32520d6"
-private const val SYNC_DPS_ID_2 = "f3f31737-6ee3-4ec5-8a79-0ac110fe50e2"
+private const val OFFENDER_NO = "A1234KT"
+private const val BOOKING_ID = 123456L
+private const val SEQUENCE = 1
+private const val DPS_ID = "e52d7268-6e10-41a8-a0b9-2319b32520d6"
+private const val OTHER_DPS_ID = "f3f31737-6ee3-4ec5-8a79-0ac110fe50e2"
+private const val LOCATION_ID = "abcdef12-1234-5678-9012-abcdef123456"
 
 class BedAssignmentSyncIntTest(
   @Autowired private val nomisMockServer: BedAssignmentNomisApiMockServer,
@@ -49,264 +53,223 @@ class BedAssignmentSyncIntTest(
     private val eventType = "BED_ASSIGNMENT_HISTORY-INSERTED"
 
     @Nested
-    inner class DpsOrigin {
-      @BeforeEach
-      fun setUp() {
-        send(eventType, auditModuleName = "DPS_SYNCHRONISATION")
+    inner class SourceOriginatedEvents {
+      @Test
+      fun `skips DPS originated events`() {
+        send(eventType, "DPS_SYNCHRONISATION")
         waitForAnyProcessingToComplete("bedassignment-synchronisation-created-skipped")
+        assertNoDownstreamCalls()
       }
 
       @Test
-      fun `skips events explicitly originating from DPS`() {
-        verify(telemetryClient).trackEvent(
-          eq("bedassignment-synchronisation-created-skipped"),
-          check {
-            assertThat(it).containsEntry("offenderNo", SYNC_OFFENDER_NO)
-              .containsEntry("bookingId", SYNC_BOOKING_ID.toString())
-              .containsEntry("sequence", SYNC_SEQUENCE.toString())
-          },
-          isNull(),
-        )
-        nomisApi.verify(0, getRequestedFor(urlPathMatching("/prisoners/.*")))
-        bedAssignmentApi.verify(0, putRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/sync/.*")))
+      fun `skips events without an audit module`() {
+        send(eventType, null)
+        waitForAnyProcessingToComplete("bedassignment-synchronisation-created-skipped")
+        assertNoDownstreamCalls()
       }
     }
 
     @Nested
-    inner class WholeHistory {
-      @BeforeEach
-      fun setUp() {
-        stubTwoRowHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(
-            created = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, 1),
-            updated = assignmentResult(SYNC_DPS_ID_2, 234567, 2),
-            deleted = assignmentResult("8b07cbd9-0820-0a0f-c32f-a9429b618e0b", 345678, 3),
-          ),
-        )
-        mappingMockServer.stubGetByNomisId(SYNC_BOOKING_ID, 1, HttpStatus.NOT_FOUND)
+    inner class NewAssignment {
+      @Test
+      fun `creates one assignment and its mapping`() {
+        stubAssignment()
+        stubMissingMapping()
+        stubDpsCreate()
         mappingMockServer.stubCreateMapping()
-        mappingMockServer.stubGetByNomisId(
-          234567,
-          2,
-          bedAssignmentMappingJson(234567, 2, SYNC_DPS_ID_2, "NOMIS_CREATED"),
-        )
-        mappingMockServer.stubDeleteMapping()
+
         send(eventType)
         waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
-      }
 
-      @Test
-      fun `sends all bookings in the current history to DPS`() {
+        nomisApi.verify(getRequestedFor(urlEqualTo(nomisPath())))
+        nomisApi.verify(0, getRequestedFor(urlEqualTo("/prisoners/$OFFENDER_NO/bed-assignments")))
         bedAssignmentApi.verify(
-          putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO"))
-            .withRequestBodyJsonPath("$[0].bookingId", 123456)
-            .withRequestBodyJsonPath("$[0].sequence", 1)
-            .withRequestBodyJsonPath("$[0].livingUnitId", 987654)
-            .withRequestBodyJsonPath("$[0].livingUnitDescription", "A-1-001")
-            .withRequestBodyJsonPath("$[0].locationId", SYNC_LOCATION_ID)
-            .withRequestBodyJsonPath("$[0].createdBy", "NOMIS.USER")
-            .withRequestBodyJsonPath("$[1].bookingId", 234567)
-            .withRequestBodyJsonPath("$[1].sequence", 2),
+          postRequestedFor(urlEqualTo(createPath()))
+            .withRequestBodyJsonPath("bookingId", BOOKING_ID)
+            .withRequestBodyJsonPath("sequence", SEQUENCE)
+            .withRequestBodyJsonPath("livingUnitId", 987654)
+            .withRequestBodyJsonPath("livingUnitDescription", "A-1-001")
+            .withRequestBodyJsonPath("locationId", LOCATION_ID)
+            .withRequestBodyJsonPath("assignmentDateTime", "2024-01-02T03:04:05")
+            .withRequestBodyJsonPath("assignmentReasonCode", "TRANSFER")
+            .withRequestBodyJsonPath("createdBy", "NOMIS.USER"),
         )
-      }
-
-      @Test
-      fun `creates missing, preserves matching and deletes mappings by DPS id`() {
         mappingApi.verify(
           postRequestedFor(urlEqualTo("/mapping/bed-assignments"))
-            .withRequestBodyJsonPath("dpsBedAssignmentId", SYNC_DPS_ID)
-            .withRequestBodyJsonPath("nomisBookingId", "123456")
-            .withRequestBodyJsonPath("nomisSequence", "1")
+            .withRequestBodyJsonPath("dpsBedAssignmentId", DPS_ID)
+            .withRequestBodyJsonPath("nomisBookingId", BOOKING_ID)
+            .withRequestBodyJsonPath("nomisSequence", SEQUENCE)
             .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
         )
-        mappingApi.verify(
-          0,
-          postRequestedFor(urlEqualTo("/mapping/bed-assignments"))
-            .withRequestBodyJsonPath("dpsBedAssignmentId", SYNC_DPS_ID_2),
-        )
-        mappingApi.verify(
-          deleteRequestedFor(urlEqualTo("/mapping/bed-assignments/dps-bed-assignment-id/8b07cbd9-0820-0a0f-c32f-a9429b618e0b")),
-        )
+        assertNoWholeHistorySync()
       }
 
       @Test
-      fun `records operation counts`() {
-        verify(telemetryClient).trackEvent(
-          eq("bedassignment-synchronisation-created-success"),
-          check {
-            assertThat(it).containsEntry("offenderNo", SYNC_OFFENDER_NO)
-              .containsEntry("bookingId", SYNC_BOOKING_ID.toString())
-              .containsEntry("sequence", SYNC_SEQUENCE.toString())
-              .containsEntry("historyCount", "2")
-              .containsEntry("createdCount", "1")
-              .containsEntry("updatedCount", "1")
-              .containsEntry("deletedCount", "1")
-          },
-          isNull(),
-        )
-      }
-    }
-
-    @Nested
-    inner class RepeatedAndOutOfOrderEvents {
-      @Test
-      fun `each event re-reads current history instead of applying stale row deltas`() {
-        stubTwoRowHistory()
-        bedAssignmentApi.stubSync(SYNC_OFFENDER_NO)
-
-        send("BED_ASSIGNMENT_HISTORY-UPDATED", sequence = 2)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-updated-success")
-        send("BED_ASSIGNMENT_HISTORY-DELETED", sequence = 1)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-deleted-success")
-
-        nomisApi.verify(2, getRequestedFor(urlEqualTo("/prisoners/$SYNC_OFFENDER_NO/bed-assignments")))
-        bedAssignmentApi.verify(
-          2,
-          putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO"))
-            .withRequestBodyJsonPath("$[0].bookingId", SYNC_BOOKING_ID)
-            .withRequestBodyJsonPath("$[1].bookingId", 234567),
-        )
-      }
-    }
-
-    @Nested
-    inner class EmptyHistory {
-      @Test
-      fun `sends an empty history to remove the final DPS row`() {
-        stubEmptyHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(deleted = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubDeleteMapping()
+      fun `creates with a missing location mapping`() {
+        nomisMockServer.stubGetBedAssignment(BOOKING_ID, SEQUENCE)
+        mappingApi.stubFor(get("/mapping/locations/nomis/987654").willReturn(aResponse().withStatus(404)))
+        stubMissingMapping()
+        stubDpsCreate()
+        mappingMockServer.stubCreateMapping()
 
         send(eventType)
         waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
 
         bedAssignmentApi.verify(
-          putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO"))
-            .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.equalToJson("[]")),
+          postRequestedFor(urlEqualTo(createPath()))
+            .withRequestBody(equalToJson("""{"livingUnitId":987654,"locationId":null}""", true, true)),
         )
-        mappingApi.verify(deleteRequestedFor(urlEqualTo("/mapping/bed-assignments/dps-bed-assignment-id/$SYNC_DPS_ID")))
+      }
+    }
+
+    @Nested
+    inner class ExistingOrMissingRows {
+      @Test
+      fun `updates an existing mapping instead of creating a duplicate`() {
+        stubAssignment()
+        stubExistingMapping()
+        stubDpsUpdate()
+        send(eventType)
+        waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
+
+        bedAssignmentApi.verify(putRequestedFor(urlEqualTo(updatePath())).withRequestBodyJsonPath("sequence", SEQUENCE))
+        bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
+        mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
+      }
+
+      @Test
+      fun `ignores a creation whose NOMIS row has already disappeared`() {
+        nomisMockServer.stubGetBedAssignmentError(BOOKING_ID, SEQUENCE, 404)
+        send(eventType)
+        waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
+
+        verify(telemetryClient).trackEvent(
+          eq("bedassignment-synchronisation-created-success"),
+          check { assertThat(it).containsEntry("ignored", "no-nomis-bed-assignment") },
+          isNull(),
+        )
+        bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
+        mappingApi.verify(0, getRequestedFor(urlEqualTo(mappingPath())))
       }
     }
 
     @Nested
     inner class MappingRecovery {
-      @BeforeEach
-      fun setUp() {
-        stubSingleRowHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(created = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubGetByNomisId(SYNC_BOOKING_ID, SYNC_SEQUENCE, HttpStatus.NOT_FOUND)
+      @Test
+      fun `retries mapping creation without creating the assignment again`() {
+        stubAssignment()
+        stubMissingMapping()
+        stubDpsCreate()
         mappingMockServer.stubCreateMappingFailureFollowedBySuccess()
-
         send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
         waitForAnyProcessingToComplete("bedassignment-synchronisation-mapping-created-success")
-      }
 
-      @Test
-      fun `mapping-only retry does not repeat the successful whole-history DPS sync`() {
-        bedAssignmentApi.verify(1, putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO")))
+        bedAssignmentApi.verify(1, postRequestedFor(urlEqualTo(createPath())))
         mappingApi.verify(2, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
-      }
-
-      @Test
-      fun `reports the initial mapping failure separately from overall success`() {
         verify(telemetryClient).trackEvent(
           eq("bedassignment-synchronisation-created-success"),
           check { assertThat(it).containsEntry("mapping", "initial-failure") },
           isNull(),
         )
       }
-    }
 
-    @Nested
-    inner class DuplicateMappings {
       @Test
-      fun `reports and retries a conflicting mapping rather than overwriting it`() {
-        stubSingleRowHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(created = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubGetByNomisId(
-          SYNC_BOOKING_ID,
-          SYNC_SEQUENCE,
-          bedAssignmentMappingJson(SYNC_BOOKING_ID, SYNC_SEQUENCE, SYNC_DPS_ID_2, "NOMIS_CREATED"),
-        )
+      fun `dead letters permanent mapping failures without repeating DPS creation`() {
+        stubAssignment()
+        stubMissingMapping()
+        stubDpsCreate()
+        mappingMockServer.stubCreateMapping(HttpStatus.INTERNAL_SERVER_ERROR)
+        send(eventType)
+        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
 
+        bedAssignmentApi.verify(1, postRequestedFor(urlEqualTo(createPath())))
+        verify(telemetryClient, times(2)).trackEvent(eq("bedassignment-synchronisation-mapping-created-failure"), anyMap(), isNull())
+      }
+
+      @Test
+      fun `rejects conflicting duplicate mappings`() {
+        stubAssignment()
+        stubMissingMapping()
+        stubDpsCreate()
+        mappingApi.stubFor(
+          post("/mapping/bed-assignments").willReturn(
+            jsonResponse(
+              """{"status":409,"moreInfo":{"duplicate":${bedAssignmentMappingJson(BOOKING_ID, SEQUENCE, DPS_ID)},"existing":${bedAssignmentMappingJson(BOOKING_ID, SEQUENCE, OTHER_DPS_ID)}}}""",
+              409,
+            ),
+          ),
+        )
+        send(eventType)
+        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
+
+        bedAssignmentApi.verify(1, postRequestedFor(urlEqualTo(createPath())))
+        verify(telemetryClient, times(3)).trackEvent(eq("bedassignment-synchronisation-duplicate"), anyMap(), isNull())
+      }
+
+      @Test
+      fun `accepts an identical duplicate mapping`() {
+        stubAssignment()
+        stubMissingMapping()
+        stubDpsCreate()
+        mappingApi.stubFor(
+          post("/mapping/bed-assignments").willReturn(
+            jsonResponse(
+              """{"status":409,"moreInfo":{"duplicate":${bedAssignmentMappingJson(BOOKING_ID, SEQUENCE, DPS_ID)},"existing":${bedAssignmentMappingJson(BOOKING_ID, SEQUENCE, DPS_ID)}}}""",
+              409,
+            ),
+          ),
+        )
         send(eventType)
         waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
-
-        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-        verify(telemetryClient, times(3)).trackEvent(eq("bedassignment-synchronisation-duplicate"), anyMap(), isNull())
-        verify(telemetryClient).trackEvent(
-          eq("bedassignment-synchronisation-created-success"),
-          check { assertThat(it).containsEntry("mapping", "initial-failure") },
-          isNull(),
-        )
-        mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
+        verify(telemetryClient).trackEvent(eq("bedassignment-synchronisation-duplicate"), anyMap(), isNull())
+        bedAssignmentApi.verify(1, postRequestedFor(urlEqualTo(createPath())))
       }
     }
 
     @Nested
-    inner class DownstreamFailures {
+    inner class Failures {
       @Test
-      fun `retries and dead letters NOMIS history failures`() {
-        nomisMockServer.stubGetBedAssignmentsError(SYNC_OFFENDER_NO)
+      fun `retries NOMIS failures`() {
+        nomisMockServer.stubGetBedAssignmentError(BOOKING_ID, SEQUENCE)
         send(eventType)
-
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-        verify(telemetryClient, times(2)).trackEvent(
-          eq("bedassignment-synchronisation-created-error"),
-          anyMap(),
-          isNull(),
-        )
-        bedAssignmentApi.verify(0, putRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/sync/.*")))
+        bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
       }
 
       @Test
-      fun `retries and dead letters DPS sync failures`() {
-        stubSingleRowHistory()
-        bedAssignmentApi.stubSyncError(SYNC_OFFENDER_NO, 400)
+      fun `retries DPS create failures`() {
+        stubAssignment()
+        stubMissingMapping()
+        bedAssignmentApi.stubCreateError(OFFENDER_NO, 400)
         send(eventType)
-
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-        bedAssignmentApi.verify(2, putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO")))
+        bedAssignmentApi.verify(2, postRequestedFor(urlEqualTo(createPath())))
         mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
       }
 
       @Test
-      fun `retries and dead letters location lookup failures`() {
-        nomisMockServer.stubGetBedAssignmentsForPrisoner(SYNC_OFFENDER_NO, bedAssignmentHistoryJson())
-        stubLocationFailure()
-        bedAssignmentApi.stubSync(SYNC_OFFENDER_NO)
+      fun `retries location mapping failures`() {
+        nomisMockServer.stubGetBedAssignment(BOOKING_ID, SEQUENCE)
+        stubMissingMapping()
+        mappingApi.stubFor(get("/mapping/locations/nomis/987654").willReturn(aResponse().withStatus(500)))
         send(eventType)
-
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-        bedAssignmentApi.verify(0, putRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/sync/.*")))
+        bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
       }
-    }
 
-    @Nested
-    inner class InvalidEvents {
       @Test
-      fun `dead letters events missing their required booking id or sequence`() {
-        bedAssignmentEventClient.sendMessage(
-          bedAssignmentEventQueueUrl,
-          malformedBedAssignmentEvent(eventType, missingBookingId = true),
-        )
-        bedAssignmentEventClient.sendMessage(
-          bedAssignmentEventQueueUrl,
-          malformedBedAssignmentEvent(eventType, missingSequence = true),
-        )
+      fun `retries mapping lookup failures before creating DPS assignment`() {
+        stubAssignment()
+        mappingMockServer.stubGetByNomisId(BOOKING_ID, SEQUENCE, HttpStatus.INTERNAL_SERVER_ERROR)
+        send(eventType)
+        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
+        bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
+      }
 
+      @Test
+      fun `dead letters events missing their required key`() {
+        bedAssignmentEventClient.sendMessage(bedAssignmentEventQueueUrl, malformedEvent(eventType, missingBookingId = true))
+        bedAssignmentEventClient.sendMessage(bedAssignmentEventQueueUrl, malformedEvent(eventType, missingSequence = true))
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 2 }
       }
     }
@@ -318,163 +281,99 @@ class BedAssignmentSyncIntTest(
     private val eventType = "BED_ASSIGNMENT_HISTORY-UPDATED"
 
     @Nested
-    inner class DpsOrigin {
+    inner class SourceOriginatedEvents {
       @Test
-      fun `skips an explicitly DPS-originated update`() {
-        send(eventType, auditModuleName = "DPS_SYNCHRONISATION")
+      fun `skips DPS originated events`() {
+        send(eventType, "DPS_SYNCHRONISATION")
         waitForAnyProcessingToComplete("bedassignment-synchronisation-updated-skipped")
+        assertNoDownstreamCalls()
+      }
 
-        nomisApi.verify(0, getRequestedFor(urlPathMatching("/prisoners/.*")))
-        bedAssignmentApi.verify(0, putRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/sync/.*")))
+      @Test
+      fun `skips events without audit`() {
+        send(eventType, null)
+        waitForAnyProcessingToComplete("bedassignment-synchronisation-updated-skipped")
+        assertNoDownstreamCalls()
       }
     }
 
     @Nested
-    inner class CurrentHistory {
+    inner class ExistingAssignment {
       @Test
-      fun `re-reads and sends the full cross-booking history for an update`() {
-        stubTwoRowHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(updated = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubGetByNomisId(SYNC_BOOKING_ID, SYNC_SEQUENCE, bedAssignmentMappingJson())
-
+      fun `updates only the mapped assignment using the current NOMIS row`() {
+        stubAssignment()
+        stubExistingMapping()
+        stubDpsUpdate()
         send(eventType)
         waitForAnyProcessingToComplete("bedassignment-synchronisation-updated-success")
 
-        nomisApi.verify(1, getRequestedFor(urlEqualTo("/prisoners/$SYNC_OFFENDER_NO/bed-assignments")))
+        nomisApi.verify(getRequestedFor(urlEqualTo(nomisPath())))
         bedAssignmentApi.verify(
-          putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO"))
-            .withRequestBodyJsonPath("$[0].bookingId", 123456)
-            .withRequestBodyJsonPath("$[1].bookingId", 234567),
+          putRequestedFor(urlEqualTo(updatePath()))
+            .withRequestBodyJsonPath("bookingId", BOOKING_ID)
+            .withRequestBodyJsonPath("sequence", SEQUENCE)
+            .withRequestBodyJsonPath("locationId", LOCATION_ID)
+            .withRequestBodyJsonPath("createdBy", "NOMIS.USER"),
         )
         mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
-      }
-
-      @Test
-      fun `processes a no-op empty history`() {
-        stubEmptyHistory()
-        bedAssignmentApi.stubSync(SYNC_OFFENDER_NO)
-
-        send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-updated-success")
-
-        bedAssignmentApi.verify(
-          putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO"))
-            .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.equalToJson("[]")),
-        )
+        assertNoWholeHistorySync()
       }
     }
 
     @Nested
-    inner class MappingReconciliation {
+    inner class MissingOrFailingDependencies {
       @Test
-      fun `creates a mapping when DPS reports an updated row whose mapping is missing`() {
-        stubSingleRowHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(updated = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubGetByNomisId(SYNC_BOOKING_ID, SYNC_SEQUENCE, HttpStatus.NOT_FOUND)
-        mappingMockServer.stubCreateMapping()
-
-        send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-updated-success")
-
-        mappingApi.verify(
-          postRequestedFor(urlEqualTo("/mapping/bed-assignments"))
-            .withRequestBodyJsonPath("dpsBedAssignmentId", SYNC_DPS_ID)
-            .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
-        )
-      }
-
-      @Test
-      fun `does not overwrite a conflicting mapping and schedules recovery`() {
-        stubSingleRowHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(updated = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubGetByNomisId(
-          SYNC_BOOKING_ID,
-          SYNC_SEQUENCE,
-          bedAssignmentMappingJson(SYNC_BOOKING_ID, SYNC_SEQUENCE, SYNC_DPS_ID_2, "NOMIS_CREATED"),
-        )
-
-        send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-updated-success")
-
-        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-        verify(telemetryClient, times(3)).trackEvent(eq("bedassignment-synchronisation-duplicate"), anyMap(), isNull())
-        mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
-      }
-    }
-
-    @Nested
-    inner class MappingFailures {
-      @Test
-      fun `recovers transient mapping creation without another DPS call`() {
-        stubSingleRowHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(created = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubGetByNomisId(SYNC_BOOKING_ID, SYNC_SEQUENCE, HttpStatus.NOT_FOUND)
-        mappingMockServer.stubCreateMappingFailureFollowedBySuccess()
-
-        send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-mapping-created-success")
-
-        bedAssignmentApi.verify(1, putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO")))
-        mappingApi.verify(2, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
-      }
-
-      @Test
-      fun `dead letters permanently failing mapping retry messages`() {
-        stubSingleRowHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(created = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubGetByNomisId(SYNC_BOOKING_ID, SYNC_SEQUENCE, HttpStatus.NOT_FOUND)
-        mappingApi.stubFor(
-          com.github.tomakehurst.wiremock.client.WireMock.post(urlEqualTo("/mapping/bed-assignments"))
-            .willReturn(aResponse().withStatus(500)),
-        )
-
+      fun `retries a missing mapping rather than creating an unrelated assignment`() {
+        stubAssignment()
+        stubMissingMapping()
         send(eventType)
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-
-        bedAssignmentApi.verify(1, putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO")))
-        verify(telemetryClient, times(2)).trackEvent(eq("bedassignment-synchronisation-mapping-created-failure"), anyMap(), isNull())
-      }
-    }
-
-    @Nested
-    inner class DownstreamFailures {
-      @Test
-      fun `retries and dead letters NOMIS history failures`() {
-        nomisMockServer.stubGetBedAssignmentsError(SYNC_OFFENDER_NO)
-        send(eventType)
-
-        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-        verify(telemetryClient, times(2)).trackEvent(
-          eq("bedassignment-synchronisation-updated-error"),
-          anyMap(),
-          isNull(),
-        )
-        bedAssignmentApi.verify(0, putRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/sync/.*")))
+        bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
+        bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
       }
 
       @Test
-      fun `retries and dead letters DPS sync failures`() {
-        stubEmptyHistory()
-        bedAssignmentApi.stubSyncError(SYNC_OFFENDER_NO, 400)
+      fun `retries a missing NOMIS assignment`() {
+        nomisMockServer.stubGetBedAssignmentError(BOOKING_ID, SEQUENCE, 404)
         send(eventType)
-
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-        bedAssignmentApi.verify(2, putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO")))
+        bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
+      }
+
+      @Test
+      fun `retries a failed DPS update`() {
+        stubAssignment()
+        stubExistingMapping()
+        bedAssignmentApi.stubUpdateError(OFFENDER_NO, UUID.fromString(DPS_ID), 500)
+        send(eventType)
+        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
+        bedAssignmentApi.verify(2, putRequestedFor(urlEqualTo(updatePath())))
+      }
+
+      @Test
+      fun `retries mapping lookup failures`() {
+        stubAssignment()
+        mappingMockServer.stubGetByNomisId(BOOKING_ID, SEQUENCE, HttpStatus.INTERNAL_SERVER_ERROR)
+        send(eventType)
+        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
+        bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
+      }
+
+      @Test
+      fun `retries location lookup failures`() {
+        nomisMockServer.stubGetBedAssignment(BOOKING_ID, SEQUENCE)
+        stubExistingMapping()
+        mappingApi.stubFor(get("/mapping/locations/nomis/987654").willReturn(aResponse().withStatus(500)))
+        send(eventType)
+        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
+        bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
+      }
+
+      @Test
+      fun `dead letters events missing their required key`() {
+        bedAssignmentEventClient.sendMessage(bedAssignmentEventQueueUrl, malformedEvent(eventType, missingBookingId = true))
+        bedAssignmentEventClient.sendMessage(bedAssignmentEventQueueUrl, malformedEvent(eventType, missingSequence = true))
+        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 2 }
       }
     }
   }
@@ -485,272 +384,80 @@ class BedAssignmentSyncIntTest(
     private val eventType = "BED_ASSIGNMENT_HISTORY-DELETED"
 
     @Nested
-    inner class DpsOrigin {
+    inner class SourceOriginatedEvents {
       @Test
-      fun `skips an explicitly DPS-originated deletion`() {
-        send(eventType, auditModuleName = "DPS_SYNCHRONISATION")
+      fun `skips DPS originated events`() {
+        send(eventType, "DPS_SYNCHRONISATION")
         waitForAnyProcessingToComplete("bedassignment-synchronisation-deleted-skipped")
-
-        nomisApi.verify(0, getRequestedFor(urlPathMatching("/prisoners/.*")))
-        bedAssignmentApi.verify(0, putRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/sync/.*")))
+        assertNoDownstreamCalls()
       }
 
       @Test
-      fun `skips a deletion with no audit module`() {
-        send(eventType, auditModuleName = null)
+      fun `skips events without audit`() {
+        send(eventType, null)
         waitForAnyProcessingToComplete("bedassignment-synchronisation-deleted-skipped")
-
-        nomisApi.verify(0, getRequestedFor(urlPathMatching("/prisoners/.*")))
-        bedAssignmentApi.verify(0, putRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/sync/.*")))
+        assertNoDownstreamCalls()
       }
     }
 
     @Nested
-    inner class CurrentHistory {
+    inner class NotImplemented {
       @Test
-      fun `re-reads the current history when the deleted row has already disappeared`() {
-        stubTwoRowHistory()
-        bedAssignmentApi.stubSync(SYNC_OFFENDER_NO)
-
-        send(eventType, sequence = 3)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-deleted-success")
-
-        bedAssignmentApi.verify(
-          putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO"))
-            .withRequestBodyJsonPath("$[0].bookingId", 123456)
-            .withRequestBodyJsonPath("$[1].bookingId", 234567),
-        )
-      }
-
-      @Test
-      fun `removes all rows for an empty history`() {
-        stubEmptyHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(deleted = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubDeleteMapping()
-
-        send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-deleted-success")
-
-        bedAssignmentApi.verify(
-          putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO"))
-            .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.equalToJson("[]")),
-        )
-        mappingApi.verify(deleteRequestedFor(urlEqualTo("/mapping/bed-assignments/dps-bed-assignment-id/$SYNC_DPS_ID")))
-      }
-    }
-
-    @Nested
-    inner class DeletionMapping {
-      @Test
-      fun `deletes each returned mapping by DPS id before recreating mappings`() {
-        stubSingleRowHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(
-            deleted = assignmentResult(SYNC_DPS_ID_2, 234567, 2),
-            created = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE),
-          ),
-        )
-        mappingMockServer.stubDeleteMapping()
-        mappingMockServer.stubGetByNomisId(SYNC_BOOKING_ID, SYNC_SEQUENCE, HttpStatus.NOT_FOUND)
-        mappingMockServer.stubCreateMapping()
-
-        send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-deleted-success")
-
-        mappingApi.verify(deleteRequestedFor(urlEqualTo("/mapping/bed-assignments/dps-bed-assignment-id/$SYNC_DPS_ID_2")))
-        mappingApi.verify(postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
-      }
-
-      @Test
-      fun `keeps a matching mapping and does not create it again`() {
-        stubSingleRowHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(updated = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubGetByNomisId(SYNC_BOOKING_ID, SYNC_SEQUENCE, bedAssignmentMappingJson())
-
-        send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-deleted-success")
-
-        mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
-      }
-    }
-
-    @Nested
-    inner class MappingRetry {
-      @Test
-      fun `retries original deleted DPS ids without syncing DPS again`() {
-        stubEmptyHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(deleted = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingMockServer.stubDeleteMappingFailureFollowedBySuccess(SYNC_DPS_ID)
-
-        send(eventType)
-        waitForAnyProcessingToComplete("bedassignment-synchronisation-mapping-created-success")
-
-        bedAssignmentApi.verify(1, putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO")))
-        mappingApi.verify(
-          2,
-          deleteRequestedFor(urlEqualTo("/mapping/bed-assignments/dps-bed-assignment-id/$SYNC_DPS_ID")),
-        )
-      }
-
-      @Test
-      fun `dead letters permanent mapping deletion failures`() {
-        stubEmptyHistory()
-        bedAssignmentApi.stubSync(
-          SYNC_OFFENDER_NO,
-          syncResponse(deleted = assignmentResult(SYNC_DPS_ID, SYNC_BOOKING_ID, SYNC_SEQUENCE)),
-        )
-        mappingApi.stubFor(
-          com.github.tomakehurst.wiremock.client.WireMock.delete(urlEqualTo("/mapping/bed-assignments/dps-bed-assignment-id/$SYNC_DPS_ID"))
-            .willReturn(aResponse().withStatus(500)),
-        )
-
+      fun `does not acknowledge unimplemented deletions`() {
         send(eventType)
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-
-        bedAssignmentApi.verify(1, putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO")))
-        verify(telemetryClient, times(2)).trackEvent(eq("bedassignment-synchronisation-mapping-created-failure"), anyMap(), isNull())
-      }
-    }
-
-    @Nested
-    inner class DownstreamFailures {
-      @Test
-      fun `retries and dead letters NOMIS errors`() {
-        nomisMockServer.stubGetBedAssignmentsError(SYNC_OFFENDER_NO)
-        send(eventType)
-
-        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-        verify(telemetryClient, times(2)).trackEvent(
-          eq("bedassignment-synchronisation-deleted-error"),
-          anyMap(),
-          isNull(),
-        )
-      }
-
-      @Test
-      fun `retries and dead letters DPS errors`() {
-        stubEmptyHistory()
-        bedAssignmentApi.stubSyncError(SYNC_OFFENDER_NO, 400)
-        send(eventType)
-
-        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-        bedAssignmentApi.verify(2, putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$SYNC_OFFENDER_NO")))
-      }
-
-      @Test
-      fun `retries and dead letters location lookup errors`() {
-        nomisMockServer.stubGetBedAssignmentsForPrisoner(SYNC_OFFENDER_NO, bedAssignmentHistoryJson())
-        stubLocationFailure()
-        bedAssignmentApi.stubSync(SYNC_OFFENDER_NO)
-        send(eventType)
-
-        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
-        bedAssignmentApi.verify(0, putRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/sync/.*")))
+        assertNoDownstreamCalls()
       }
     }
   }
 
-  private fun send(
-    eventType: String,
-    sequence: Int = SYNC_SEQUENCE,
-    auditModuleName: String? = "OIDSTUFF",
-    attributeEventType: String = eventType,
-  ) {
-    bedAssignmentEventClient.sendMessage(
-      bedAssignmentEventQueueUrl,
-      bedAssignmentEvent(eventType, sequence, auditModuleName, attributeEventType),
-    )
+  private fun send(eventType: String, auditModuleName: String? = "OIDSTUFF") {
+    bedAssignmentEventClient.sendMessage(bedAssignmentEventQueueUrl, bedAssignmentEvent(eventType, auditModuleName))
   }
 
-  private fun stubSingleRowHistory() {
-    nomisMockServer.stubGetBedAssignmentsForPrisoner(SYNC_OFFENDER_NO, bedAssignmentHistoryJson())
-    stubLocationMapping(987654, SYNC_LOCATION_ID)
-  }
-
-  private fun stubTwoRowHistory() {
-    nomisMockServer.stubGetBedAssignmentsForPrisoner(
-      SYNC_OFFENDER_NO,
-      bedAssignmentHistoryWithRowsJson(
-        bedAssignmentJson(bookingId = SYNC_BOOKING_ID, sequence = 1, livingUnitId = 987654),
-        bedAssignmentJson(bookingId = 234567, sequence = 2, livingUnitId = 987654),
-      ),
-    )
-    stubLocationMapping(987654, SYNC_LOCATION_ID)
-  }
-
-  private fun stubEmptyHistory() {
-    nomisMockServer.stubGetBedAssignmentsForPrisoner(SYNC_OFFENDER_NO, """{"bedAssignments":[]}""")
-  }
-
-  private fun stubLocationMapping(nomisLocationId: Long, dpsLocationId: String) {
+  private fun stubAssignment() {
+    nomisMockServer.stubGetBedAssignment(BOOKING_ID, SEQUENCE)
     mappingApi.stubFor(
-      com.github.tomakehurst.wiremock.client.WireMock.get("/mapping/locations/nomis/$nomisLocationId")
-        .willReturn(
-          aResponse().withHeader("Content-Type", "application/json").withStatus(200)
-            .withBody("""{"dpsLocationId":"$dpsLocationId","nomisLocationId":$nomisLocationId,"mappingType":"MIGRATED"}"""),
-        ),
+      get("/mapping/locations/nomis/987654")
+        .willReturn(jsonResponse("""{"dpsLocationId":"$LOCATION_ID","nomisLocationId":987654,"mappingType":"MIGRATED"}""", 200)),
     )
   }
 
-  private fun stubLocationFailure() {
-    mappingApi.stubFor(
-      com.github.tomakehurst.wiremock.client.WireMock.get(urlPathMatching("/mapping/locations/nomis/.*"))
-        .willReturn(aResponse().withStatus(500)),
-    )
+  private fun stubMissingMapping() = mappingMockServer.stubGetByNomisId(BOOKING_ID, SEQUENCE, HttpStatus.NOT_FOUND)
+  private fun stubExistingMapping() = mappingMockServer.stubGetByNomisId(BOOKING_ID, SEQUENCE, bedAssignmentMappingJson())
+  private fun stubDpsCreate() = bedAssignmentApi.stubCreate(OFFENDER_NO, """{"id":"$DPS_ID","bookingId":$BOOKING_ID,"sequence":$SEQUENCE}""")
+  private fun stubDpsUpdate() = bedAssignmentApi.stubUpdate(OFFENDER_NO, UUID.fromString(DPS_ID))
+  private fun assertNoWholeHistorySync() {
+    bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$OFFENDER_NO")))
+  }
+  private fun assertNoDownstreamCalls() {
+    nomisApi.verify(0, getRequestedFor(urlPathMatching("/prisoners/.*")))
+    bedAssignmentApi.verify(0, postRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/.*")))
+    bedAssignmentApi.verify(0, putRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/.*")))
   }
 }
 
-private const val SYNC_LOCATION_ID = "abcdef12-1234-5678-9012-abcdef123456"
+private fun nomisPath() = "/prisoners/booking-id/$BOOKING_ID/bed-assignments/$SEQUENCE"
+private fun mappingPath() = "/mapping/bed-assignments/booking-id/$BOOKING_ID/sequence/$SEQUENCE"
+private fun createPath() = "/nomis-sync/bed-assignments/sync/$OFFENDER_NO/assignment"
+private fun updatePath() = "${createPath()}/$DPS_ID"
 
-private fun assignmentResult(id: String, bookingId: Long, sequence: Int) = """{"id":"$id","bookingId":$bookingId,"sequence":$sequence}"""
-
-private fun syncResponse(
-  created: String? = null,
-  updated: String? = null,
-  deleted: String? = null,
-) = """{"created":[${created.orEmpty()}],"updated":[${updated.orEmpty()}],"deleted":[${deleted.orEmpty()}]}"""
-
-private fun bedAssignmentEvent(
-  payloadEventType: String,
-  sequence: Int,
-  auditModuleName: String?,
-  attributeEventType: String = payloadEventType,
-) = """
+private fun bedAssignmentEvent(eventType: String, auditModuleName: String?) = """
 {
   "MessageId":"ae06c49e-1f41-4b9f-b2f2-dcca610d02cd",
   "Type":"Notification",
   "Timestamp":"2019-10-21T14:01:18.500Z",
-  "Message":"{\"eventType\":\"$payloadEventType\",\"eventDatetime\":\"2024-07-10T15:00:25.489964\",\"bookingId\":$SYNC_BOOKING_ID,\"offenderIdDisplay\":\"$SYNC_OFFENDER_NO\",\"bedAssignmentSeq\":$sequence${auditModuleName?.let { ",\\\"auditModuleName\\\":\\\"$it\\\"" } ?: ""}}",
+  "Message":"{\"eventType\":\"$eventType\",\"eventDatetime\":\"2024-07-10T15:00:25.489964\",\"bookingId\":$BOOKING_ID,\"offenderIdDisplay\":\"$OFFENDER_NO\",\"bedAssignmentSeq\":$SEQUENCE${auditModuleName?.let { ",\\\"auditModuleName\\\":\\\"$it\\\"" } ?: ""}}",
   "TopicArn":"arn:aws:sns:eu-west-1:000000000000:offender_events",
-  "MessageAttributes":{
-    "eventType":{"Type":"String","Value":"$attributeEventType"},
-    "id":{"Type":"String","Value":"8b07cbd9-0820-0a0f-c32f-a9429b618e0b"},
-    "contentType":{"Type":"String","Value":"text/plain;charset=UTF-8"},
-    "timestamp":{"Type":"Number.java.lang.Long","Value":"1571666478344"}
-  }
+  "MessageAttributes":{"eventType":{"Type":"String","Value":"$eventType"}}
 }
 """.trimIndent()
 
-private fun malformedBedAssignmentEvent(
-  eventType: String,
-  missingBookingId: Boolean = false,
-  missingSequence: Boolean = false,
-  offenderNo: String = SYNC_OFFENDER_NO,
-) = """
+private fun malformedEvent(eventType: String, missingBookingId: Boolean = false, missingSequence: Boolean = false) = """
 {
   "MessageId":"ae06c49e-1f41-4b9f-b2f2-dcca610d02cd",
   "Type":"Notification",
-  "Message":"{\"eventType\":\"$eventType\",\"eventDatetime\":\"2024-07-10T15:00:25.489964\",\"offenderIdDisplay\":\"$offenderNo\"${if (missingBookingId) "" else ",\\\"bookingId\\\":123456"}${if (missingSequence) "" else ",\\\"bedAssignmentSeq\\\":1"}}",
+  "Message":"{\"eventType\":\"$eventType\",\"eventDatetime\":\"2024-07-10T15:00:25.489964\",\"offenderIdDisplay\":\"$OFFENDER_NO\"${if (missingBookingId) "" else ",\\\"bookingId\\\":$BOOKING_ID"}${if (missingSequence) "" else ",\\\"bedAssignmentSeq\\\":$SEQUENCE"}}",
   "MessageAttributes":{"eventType":{"Type":"String","Value":"$eventType"}}
 }
 """.trimIndent()
