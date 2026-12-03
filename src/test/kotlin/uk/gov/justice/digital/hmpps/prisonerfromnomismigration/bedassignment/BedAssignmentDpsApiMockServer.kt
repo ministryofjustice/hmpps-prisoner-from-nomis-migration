@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.BeforeEachCallback
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import tools.jackson.databind.json.JsonMapper
+import java.util.UUID
 
 class BedAssignmentDpsApiExtension :
   BeforeAllCallback,
@@ -57,6 +58,22 @@ class BedAssignmentDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
 
   fun stubSyncError(offenderNo: String, status: Int = 500) {
     stubFor(put("/nomis-sync/bed-assignments/sync/$offenderNo").willReturn(status(status)))
+  }
+
+  fun stubCreate(offenderNo: String, response: String) {
+    stubFor(post("/nomis-sync/bed-assignments/sync/$offenderNo/assignment").willReturn(jsonResponse(response, 200)))
+  }
+
+  fun stubCreateError(offenderNo: String, status: Int = 500) {
+    stubFor(post("/nomis-sync/bed-assignments/sync/$offenderNo/assignment").willReturn(status(status)))
+  }
+
+  fun stubUpdate(offenderNo: String, id: UUID) {
+    stubFor(put("/nomis-sync/bed-assignments/sync/$offenderNo/assignment/$id").willReturn(status(200)))
+  }
+
+  fun stubUpdateError(offenderNo: String, id: UUID, status: Int = 500) {
+    stubFor(put("/nomis-sync/bed-assignments/sync/$offenderNo/assignment/$id").willReturn(status(status)))
   }
 
   fun stubHealthPing(status: Int) {
