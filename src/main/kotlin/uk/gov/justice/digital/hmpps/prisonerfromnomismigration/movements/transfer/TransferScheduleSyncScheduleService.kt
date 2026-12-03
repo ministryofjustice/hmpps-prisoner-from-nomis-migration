@@ -6,7 +6,6 @@ import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.config.trackEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.EventAudited.Companion.DPS_SYNC_AUDIT_MODULE
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.auditExactMatchOrHasMissingAudit
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.trackEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.valuesAsStrings
@@ -54,7 +53,7 @@ class TransferScheduleSyncScheduleService(
       "bookingId" to bookingId,
       "nomisEventId" to eventId,
     )
-    if (event.auditExactMatchOrHasMissingAudit(DPS_SYNC_AUDIT_MODULE)) {
+    if (event.auditModuleName == DPS_SYNC_AUDIT_MODULE) {
       telemetryClient.trackEvent("${TELEMETRY_PREFIX}-inserted-ignored", telemetry)
       return
     }
@@ -93,7 +92,7 @@ class TransferScheduleSyncScheduleService(
       "nomisEventId" to eventId,
     )
 
-    if (auditModuleName.auditExactMatchOrHasMissingAudit(DPS_SYNC_AUDIT_MODULE)) {
+    if (auditModuleName == DPS_SYNC_AUDIT_MODULE) {
       telemetryClient.trackEvent("${TELEMETRY_PREFIX}-updated-ignored", telemetry)
       return
     }
@@ -132,7 +131,7 @@ class TransferScheduleSyncScheduleService(
       "nomisEventId" to eventId,
     )
 
-    if (event.auditExactMatchOrHasMissingAudit(DPS_SYNC_AUDIT_MODULE)) {
+    if (event.auditModuleName == DPS_SYNC_AUDIT_MODULE) {
       telemetryClient.trackEvent("${TELEMETRY_PREFIX}-deleted-ignored", telemetry)
       return
     }

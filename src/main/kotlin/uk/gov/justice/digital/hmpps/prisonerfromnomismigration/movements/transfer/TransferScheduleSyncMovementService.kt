@@ -58,7 +58,7 @@ class TransferScheduleSyncMovementService(
       "movementSeq" to movementSeq,
     )
 
-    if (event.auditExactMatchOrHasMissingAudit(DPS_SYNC_AUDIT_MODULE)) {
+    if (event.auditModuleName == DPS_SYNC_AUDIT_MODULE) {
       telemetryClient.trackEvent("${TELEMETRY_PREFIX}-inserted-ignored", telemetry)
       return
     }
@@ -84,7 +84,7 @@ class TransferScheduleSyncMovementService(
       "movementSeq" to movementSeq,
     )
 
-    if (event.auditExactMatchOrHasMissingAudit(DPS_SYNC_AUDIT_MODULE)) {
+    if (event.auditModuleName == DPS_SYNC_AUDIT_MODULE) {
       telemetryClient.trackEvent("${TELEMETRY_PREFIX}-updated-ignored", telemetry)
       return
     }
