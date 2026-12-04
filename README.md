@@ -99,6 +99,9 @@ selected. If a shared package imports one, or nothing does, `test` is selected. 
 mapped to operations. If the old version can't be read or either spec can't be parsed, everything runs, and so it does for
 a change to a shared spec's `openapi-generator-ignore-` file.
 
+The pipeline's validate job always compiles the test code (`compileTestKotlin`), so a test that doesn't compile fails the
+build even when no selected test suite would have compiled it.
+
 Anything the rules in `build-logic` don't recognise, or that is shared by all domains, selects every test suite.
 In CI the mode comes from the `TEST_SELECTION` repository variable (`off`, `shadow` or `on`, default `shadow`), and the
 selection summary (written in `shadow` and `on` mode) is added to the workflow run summary. In `shadow` mode the matrix still runs every test suite.
