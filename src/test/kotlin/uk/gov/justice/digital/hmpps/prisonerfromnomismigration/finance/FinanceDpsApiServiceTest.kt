@@ -420,7 +420,15 @@ class FinanceDpsApiServiceTest {
         apiService.repayAdvance(advanceUuid, repayAdvanceDto())
 
         financeApi.verify(
-          postRequestedFor(urlPathEqualTo("/sync/advances/$advanceUuid/repay")),
+          postRequestedFor(urlPathEqualTo("/sync/advances/$advanceUuid/repay"))
+            .withRequestBodyJsonPath("transactionId", 3456)
+            .withRequestBodyJsonPath("entrySequence", 2)
+            .withRequestBodyJsonPath("amount", "2")
+            .withRequestBodyJsonPath("prisonerPostingType", "DR")
+            .withRequestBodyJsonPath("caseloadId", "LEI")
+            .withRequestBodyJsonPath("description", "Repayment of advance")
+            .withRequestBodyJsonPath("createdBy", "KE12345")
+            .withRequestBodyJsonPath("createdAt", "2024-06-20T11:30:00"),
         )
       }
     }

@@ -182,6 +182,7 @@ class FinanceApiMockServer : WireMockServer(WIREMOCK_PORT) {
       transactionId = 3456,
       caseloadId = "LEI",
       entrySequence = 2,
+      prisonerPostingType = SyncCreateAdvanceRepayRequest.PrisonerPostingType.DR,
       description = "Repayment of advance",
       createdBy = "KE12345",
       createdAt = LocalDateTime.of(2024, Month.JUNE, 20, 11, 30),
