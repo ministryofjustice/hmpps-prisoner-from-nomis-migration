@@ -160,18 +160,21 @@ class AdvancesSynchronisationService(
       val mapping = mappingService.getByNomisId(advance.id)
       telemetry["dpsAdvanceId"] = mapping.dpsId
 
-      dpsApiService.repayAdvance(
-        UUID.fromString(mapping.dpsId),
-        SyncCreateAdvanceRepayRequest(
-          transactionId = nomisTransaction.transactionId,
-          entrySequence = nomisTransaction.transactionEntrySequence,
-          amount = nomisTransaction.amount,
-          caseloadId = nomisTransaction.caseloadId,
-          description = nomisTransaction.description,
-          createdBy = nomisTransaction.createdBy,
-          createdAt = nomisTransaction.transactionTimestamp,
-        ),
-      )
+      with(nomisTransaction) {
+        dpsApiService.repayAdvance(
+          UUID.fromString(mapping.dpsId),
+          SyncCreateAdvanceRepayRequest(
+            transactionId = transactionId,
+            entrySequence = transactionEntrySequence,
+            amount = amount,
+            caseloadId = caseloadId,
+            description = description,
+            createdBy = createdBy,
+            createdAt = transactionTimestamp,
+            prisonerPostingType = postingType.toDpsPostingType(),
+          ),
+        )
+      }
     }
   }
 
@@ -234,3 +237,8 @@ fun PrisonerAdvanceDto.toSyncAdvanceDto() = SyncCreateAdvanceRecordRequest(
   legacyInformationNumber = informationNumber,
   legacyTransactionId = advanceCreateTransactionId!!,
 )
+
+fun OffenderTransactionDto.PostingType.toDpsPostingType() = when (this) {
+  OffenderTransactionDto.PostingType.CR -> SyncCreateAdvanceRepayRequest.PrisonerPostingType.CR
+  OffenderTransactionDto.PostingType.DR -> SyncCreateAdvanceRepayRequest.PrisonerPostingType.DR
+}

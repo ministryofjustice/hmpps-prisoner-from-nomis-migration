@@ -44,6 +44,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.EventTy
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.MessageAttributes
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.SQSMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.TransactionMappingDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.GeneralLedgerTransactionDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.OffenderTransactionDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.persistence.repository.TransactionIdBufferRepository
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.withRequestBodyJsonPath
@@ -302,7 +303,8 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
           expectedCount,
           postRequestedFor(urlPathEqualTo("/sync/advances/$dpsId/repay"))
             .withRequestBodyJsonPath("entrySequence", index + 3)
-            .withRequestBodyJsonPath("amount", listOf("15.59", "1.5", "3.12")[index]),
+            .withRequestBodyJsonPath("amount", listOf("15.59", "1.5", "3.12")[index])
+            .withRequestBodyJsonPath("prisonerPostingType", "DR"),
         )
       }
 
@@ -774,6 +776,73 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
       }
     }
 
+    @Nested
+    @DisplayName("When a DED TxnType is a credit reversal")
+    inner class CreditReversal {
+      private val creditEntry = repaymentTransaction.generalLedgerTransactions.first().copy(
+        transactionId = NOMIS_TRANSACTION_ID,
+        generalLedgerEntrySequence = 1,
+        amount = BigDecimal("7.34"),
+        type = "DED",
+        postingType = GeneralLedgerTransactionDto.PostingType.CR,
+        accountCode = 2102,
+      )
+      private val reversal = repaymentTransaction.copy(
+        amount = BigDecimal("7.34"),
+        postingType = OffenderTransactionDto.PostingType.CR,
+        description = "REVERSE test",
+        subAccountType = OffenderTransactionDto.SubAccountType.SPND,
+        generalLedgerTransactions = listOf(
+          creditEntry,
+          creditEntry.copy(
+            generalLedgerEntrySequence = 2,
+            postingType = GeneralLedgerTransactionDto.PostingType.DR,
+            accountCode = 2504,
+          ),
+        ),
+      )
+
+      @BeforeEach
+      fun setUp() {
+        financeNomisApiMockServer.stubGetPrisonerTransaction(
+          bookingId = BOOKING_ID,
+          transactionId = NOMIS_TRANSACTION_ID,
+          response = listOf(reversal),
+        )
+      }
+
+      @Nested
+      inner class HappyPath {
+        @Test
+        fun `will synchronise the credit reversal and send a credit repayment`() {
+          sendRepaymentEvent()
+          waitForAnyProcessingToComplete("transactions-synchronisation-created-success", "finance-advances-synchronisation-updated-success")
+          financeApi.verify(
+            1,
+            postRequestedFor(urlPathEqualTo("/sync/offender-transactions"))
+              .withRequestBodyJsonPath("transactionId", NOMIS_TRANSACTION_ID)
+              .withRequestBodyJsonPath("offenderTransactions[0].offenderDisplayId", OFFENDER_ID_DISPLAY)
+              .withRequestBodyJsonPath("offenderTransactions[0].postingType", "CR")
+              .withRequestBodyJsonPath("offenderTransactions[0].generalLedgerEntries[0].code", 2102)
+              .withRequestBodyJsonPath("offenderTransactions[0].generalLedgerEntries[1].code", 2504),
+          )
+          advancesNomisApiMockServer.verify(1, getRequestedFor(urlPathEqualTo("/finance/advances/deduction-id/$deductionId")))
+          advancesMappingApiMockServer.verify(1, getRequestedFor(urlPathEqualTo("/mapping/advances/nomis-id/${advance.id}")))
+          financeApi.verify(
+            postRequestedFor(urlPathEqualTo("/sync/advances/$dpsAdvanceId/repay"))
+              .withRequestBodyJsonPath("transactionId", NOMIS_TRANSACTION_ID)
+              .withRequestBodyJsonPath("entrySequence", 1)
+              .withRequestBodyJsonPath("amount", "7.34")
+              .withRequestBodyJsonPath("prisonerPostingType", "CR")
+              .withRequestBodyJsonPath("caseloadId", reversal.caseloadId)
+              .withRequestBodyJsonPath("description", reversal.description)
+              .withRequestBodyJsonPath("createdBy", reversal.createdBy)
+              .withRequestBodyJsonPath("createdAt", creditEntry.transactionTimestamp),
+          )
+        }
+      }
+    }
+
     fun sendRepaymentEvent(entrySequence: Int = 1, auditModuleName: String = "OTIDTACC") {
       financeOffenderEventsQueue.sendMessage(
         offenderTransactionEvent(entrySequence = entrySequence, auditModuleName = auditModuleName),
@@ -787,6 +856,7 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
           .withRequestBodyJsonPath("transactionId", NOMIS_TRANSACTION_ID)
           .withRequestBodyJsonPath("entrySequence", repaymentTransaction.transactionEntrySequence)
           .withRequestBodyJsonPath("amount", repaymentTransaction.amount)
+          .withRequestBodyJsonPath("prisonerPostingType", "DR")
           .withRequestBodyJsonPath("caseloadId", repaymentTransaction.caseloadId)
           .withRequestBodyJsonPath("description", repaymentTransaction.description)
           .withRequestBodyJsonPath("createdBy", repaymentTransaction.createdBy)
