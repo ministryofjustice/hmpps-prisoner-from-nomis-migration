@@ -18,6 +18,8 @@ here. The code is in package `testselection` because the repository ignores any 
    test suite. What this repository's paths and packages mean, such as the shared packages, is in `SelectionPolicy.kt`.
 4. `SelectionPlan.kt`: the result. `SelectionReport.kt` prints it as a GitHub matrix, a markdown summary (shadow mode)
    or a text table (`explainSelectTests`).
+5. Any other failure in `selectTests` in shadow or on mode (not `explainSelectTests`) prints every test suite and writes a
+   warning to the summary file.
 
 ## Glossary
 

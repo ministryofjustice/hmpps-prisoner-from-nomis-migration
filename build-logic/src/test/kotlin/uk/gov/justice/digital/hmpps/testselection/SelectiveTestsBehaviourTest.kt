@@ -305,6 +305,47 @@ class SelectiveTestsBehaviourTest {
   }
 
   @Nested
+  inner class SelectionFailure {
+    private fun changedFilesThatCannotBeRead() = File(dir, "changed.txt").mkdirs()
+
+    @Test
+    fun `on prints every test suite and writes a warning when the selection fails`() {
+      changedFilesThatCannotBeRead()
+
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--summary-file=summary.md"))
+        .isEqualTo(everyTestSuite)
+
+      assertThat(summary()).startsWith("## Test selection failed, running every test suite")
+    }
+
+    @Test
+    fun `shadow prints every test suite and writes a warning when the selection fails`() {
+      changedFilesThatCannotBeRead()
+
+      assertThat(gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--summary-file=summary.md"))
+        .isEqualTo(everyTestSuite)
+
+      assertThat(summary()).startsWith("## Test selection failed, running every test suite")
+    }
+
+    @Test
+    fun `a failed selection without a summary file only prints`() {
+      changedFilesThatCannotBeRead()
+
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo(everyTestSuite)
+    }
+
+    @Test
+    fun `off ignores the changes list, so it cannot fail`() {
+      changedFilesThatCannotBeRead()
+
+      assertThat(gradle("selectTests", "--mode=off", "--changed-files=changed.txt", "--summary-file=summary.md"))
+        .isEqualTo(everyTestSuite)
+      assertThat(File(dir, "summary.md")).doesNotExist()
+    }
+  }
+
+  @Nested
   inner class ExplainSelectTests {
     private fun explainChangedFiles() = gradle("explainSelectTests", "--changed-files=changed.txt")
 
