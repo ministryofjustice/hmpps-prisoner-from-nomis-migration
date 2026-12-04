@@ -111,12 +111,8 @@ abstract class SelectTestsTask : TestSelectionTask() {
 
   private fun printSelection() {
     val plan = planChanges(changedFiles(), runAll.get())
-    if (mode.get() == SHADOW) {
-      writeSummary(plan.toMarkdown())
-      printMatrix(plan.allTestSuites)
-    } else {
-      printMatrix(plan.selectedTestSuites)
-    }
+    writeSummary(plan.toMarkdown(mode.get()))
+    printMatrix(if (mode.get() == SHADOW) plan.allTestSuites else plan.selectedTestSuites)
   }
 
   // an unexpected failure must not stop the build: running everything is always safe

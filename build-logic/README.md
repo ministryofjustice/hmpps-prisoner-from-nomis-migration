@@ -16,7 +16,7 @@ here. The code is in package `testselection` because the repository ignores any 
    the test suites using what changed in it (`SpecDiff.kt`, with the old version from `GitDiff.kt`), then adds the test suites that
    import it from the graph. Everything runs if `--run-all` is set, there are no changed files, or a file affects every
    test suite. What this repository's paths and packages mean, such as the shared packages, is in `SelectionPolicy.kt`.
-4. `SelectionPlan.kt`: the result. `SelectionReport.kt` prints it as a GitHub matrix, a markdown summary (shadow mode)
+4. `SelectionPlan.kt`: the result. `SelectionReport.kt` prints it as a GitHub matrix, a markdown summary (shadow and on mode)
    or a text table (`explainSelectTests`).
 5. Any other failure in `selectTests` in shadow or on mode (not `explainSelectTests`) prints every test suite and writes a
    warning to the summary file.
@@ -43,4 +43,4 @@ here. The code is in package `testselection` because the repository ignores any 
 | import graph | Each import of the application's code by a file in a domain package, with the importing file's test suite (`ImportGraph`), built from the imports in `src/main/kotlin` and `src/test/kotlin`. Queried for the test suites importing a changed file, other than the file's own. |
 | import target | What an import names (`ImportTarget.kt`): the files declaring it (`DeclaringFiles`); else a generated class of a spec (`ImportedGeneratedClass`), or for a wildcard import the whole generated package (`ImportedGeneratedPackage`); else its top-level package, as a wildcard import (`WholePackage`) or a name no parsed declaration matches, such as one from a deleted file or one the regexes missed (`UndeclaredName`), which any changed file in the package selects. |
 | selection plan | The selected test suites, every test suite, the classified files and, when everything runs, why (`SelectionPlan`). |
-| mode | `off` prints every test suite; `shadow` prints every test suite and writes what it would run; `on` prints only the selected test suites (`SelectionMode`). |
+| mode | `off` prints every test suite; `shadow` prints every test suite and writes what it would run; `on` prints only the selected test suites and writes what it runs (`SelectionMode`). |

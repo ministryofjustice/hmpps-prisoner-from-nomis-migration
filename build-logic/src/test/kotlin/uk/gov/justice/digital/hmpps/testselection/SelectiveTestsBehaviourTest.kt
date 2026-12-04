@@ -116,6 +116,35 @@ class SelectiveTestsBehaviourTest {
     }
 
     @Test
+    fun `on writes a summary of what it runs`() {
+      changed("$main/agency/AgencyService.kt", "README.md")
+
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--summary-file=summary.md"))
+        .isEqualTo("""{"tests":["testAgencyRegisters","testVisitBalance"]}""")
+      assertThat(summary()).isEqualTo(
+        """
+        ## Test selection (running 2 of 3 test suites)
+
+        `testAgencyRegisters`, `testVisitBalance`
+
+        | File | Rule | Test suites |
+        | --- | --- | --- |
+        | $main/agency/AgencyService.kt | domain package agency | `testAgencyRegisters`, `testVisitBalance` (imports agency/AgencyService.kt) |
+        | README.md | documentation | none |
+        """.trimIndent(),
+      )
+    }
+
+    @Test
+    fun `on summary explains why everything runs`() {
+      changed("build.gradle.kts")
+
+      gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--summary-file=summary.md")
+
+      assertThat(summary()).contains("## Test selection (running 3 of 3 test suites)", "Everything runs: ")
+    }
+
+    @Test
     fun `on prints every test suite when a changed file affects them all`() {
       changed("$main/agency/AgencySibling.kt", "build.gradle.kts")
 
