@@ -21,6 +21,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.m
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.InternalMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationQueueService
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationType
+import java.util.UUID
 
 private const val TELEMETRY_PREFIX = "releaseschedule-sync"
 
@@ -55,8 +56,9 @@ class ReleaseScheduleSyncService(
   }
 
   suspend fun retryCreateMapping(retryMessage: InternalMessage<ReleaseDetailsMappingDto>) {
-    createMapping(retryMessage.body, retryMessage.telemetryAttributes)
-    telemetryClient.trackEvent("$TELEMETRY_PREFIX-mapping-retry-created", retryMessage.telemetryAttributes)
+    if (createMapping(retryMessage.body, retryMessage.telemetryAttributes)) {
+      telemetryClient.trackEvent("$TELEMETRY_PREFIX-mapping-retry-created", retryMessage.telemetryAttributes)
+    }
   }
 
   private suspend fun tryToCreateMapping(mapping: ReleaseDetailsMappingDto, telemetry: MutableMap<String, Any>) {
@@ -73,7 +75,8 @@ class ReleaseScheduleSyncService(
     }
   }
 
-  private suspend fun createMapping(mapping: ReleaseDetailsMappingDto, telemetry: Map<String, Any>) {
+  /** Returns true if the mapping was created, false if it was a duplicate. */
+  private suspend fun createMapping(mapping: ReleaseDetailsMappingDto, telemetry: Map<String, Any>): Boolean {
     val response = mappingApiService.upsertReleaseDetailsMapping(mapping)
     if (response.isError) {
       with(response.errorResponse!!.moreInfo) {
@@ -88,21 +91,37 @@ class ReleaseScheduleSyncService(
         )
       }
     }
+    return !response.isError
   }
 
-  suspend fun releaseDetailsUpdated(event: ReleaseDetailsEvent) = trackReceived("updated", event)
+  suspend fun releaseDetailsUpdated(event: ReleaseDetailsEvent) {
+    val telemetry = telemetryOf("offenderNo" to event.offenderIdDisplay, "bookingId" to event.bookingId)
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("$TELEMETRY_PREFIX-updated-ignored", telemetry)
+      return
+    }
+    track("$TELEMETRY_PREFIX-updated", telemetry) {
+      val dpsId = mappingApiService.getReleaseDetailsMappingOrNull(event.bookingId)?.dpsId
+        ?.also { telemetry["dpsReleaseId"] = it }
+        ?: throw IllegalStateException(
+          "No mapping found when handling an update event for release details with booking id ${event.bookingId} - " +
+            "hopefully messages are being processed out of order and this event will succeed on a retry once the " +
+            "insert event is processed. Otherwise we need to understand why the original insert event was never processed.",
+        )
+      val nomisReleaseDetails = nomisApiService.getReleaseDetails(event.bookingId)
+      dpsApiService.syncRelease(event.offenderIdDisplay, nomisReleaseDetails.toDpsRequest(dpsId))
+    }
+  }
 
-  suspend fun releaseDetailsDeleted(event: ReleaseDetailsEvent) = trackReceived("deleted", event)
-
-  private fun trackReceived(action: String, event: ReleaseDetailsEvent) {
+  suspend fun releaseDetailsDeleted(event: ReleaseDetailsEvent) {
     telemetryClient.trackEvent(
-      "$TELEMETRY_PREFIX-$action-received",
+      "$TELEMETRY_PREFIX-deleted-received",
       telemetryOf("bookingId" to event.bookingId, "offenderNo" to event.offenderIdDisplay),
     )
   }
 }
 
-private fun ReleaseDetailsResponse.toDpsRequest(): SyncReleaseRequest {
+private fun ReleaseDetailsResponse.toDpsRequest(dpsId: UUID? = null): SyncReleaseRequest {
   val (occurredAt, username) = audit.modifyDatetime
     ?.let { audit.modifyDatetime to audit.modifyUserId!! }
     ?: (audit.createDatetime to audit.createUsername)
@@ -113,7 +132,7 @@ private fun ReleaseDetailsResponse.toDpsRequest(): SyncReleaseRequest {
       verified = verified,
       legacyBookingId = bookingId,
       legacySequenceNumber = null,
-      dpsId = null,
+      dpsId = dpsId,
       releaseDate = releaseDate,
       reasonCode = reasonCode,
       statusCode = statusCode,
