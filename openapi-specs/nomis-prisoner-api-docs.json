@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-03.2449.00a01cc"
+    "version" : "2026-12-03.2451.10b2387"
   },
   "servers" : [ {
     "url" : "https://nomis-prisoner-api-dev.prison.service.justice.gov.uk",
@@ -31517,6 +31517,10 @@
           },
           "forcePreventClone" : {
             "type" : [ "boolean", "null" ]
+          },
+          "nextEventRequestFlag" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Sets the next event request flag. If not supplied, defaults to false on create and is left unchanged on update"
           }
         },
         "required" : [ "courtEventChargesWithOutcomes", "courtEventType", "courtId", "eventDateTime" ]
@@ -37234,6 +37238,10 @@
           },
           "comment" : {
             "type" : [ "string", "null" ]
+          },
+          "nextEventRequestFlag" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Sets the next event request flag. If not supplied, defaults to false on create and is left unchanged on update"
           }
         },
         "required" : [ "courtEventCharges", "courtEventType", "courtId", "eventDateTime" ]
@@ -48728,13 +48736,6 @@
       "PrisonerHoldProjection" : {
         "type" : "object",
         "properties" : {
-          "clientUniqueRef" : {
-            "type" : [ "string", "null" ]
-          },
-          "holdNumber" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int64"
-          },
           "txnEntrySeq" : {
             "type" : "integer",
             "format" : "int32"
@@ -48742,6 +48743,17 @@
           "txnEntryDate" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "clientUniqueRef" : {
+            "type" : [ "string", "null" ]
+          },
+          "holdNumber" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "txnId" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "txnEntryDesc" : {
             "type" : [ "string", "null" ]
@@ -48751,10 +48763,6 @@
           },
           "txnEntryAmount" : {
             "type" : "number"
-          },
-          "txnId" : {
-            "type" : "integer",
-            "format" : "int64"
           }
         },
         "required" : [ "txnEntryAmount", "txnEntryDate", "txnEntrySeq", "txnId" ]
