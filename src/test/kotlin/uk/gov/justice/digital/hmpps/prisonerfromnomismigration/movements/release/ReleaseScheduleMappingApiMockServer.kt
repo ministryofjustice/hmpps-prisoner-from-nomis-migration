@@ -5,6 +5,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.put
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder
+import com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
@@ -65,6 +66,27 @@ class ReleaseScheduleMappingApiMockServer(private val jsonMapper: JsonMapper) {
           .withStatus(409)
           .withBody(jsonMapper.writeValueAsString(error)),
       ),
+    )
+  }
+
+  fun stubUpsertReleaseDetailsMappingFailureFollowedByConflict(error: Any) {
+    mappingApi.stubFor(
+      put("/mapping/release-schedule")
+        .inScenario("Failure then conflict")
+        .whenScenarioStateIs(STARTED)
+        .willReturn(aResponse().withStatus(500).withHeader("Content-Type", "application/json"))
+        .willSetStateTo("Conflict"),
+    )
+    mappingApi.stubFor(
+      put("/mapping/release-schedule")
+        .inScenario("Failure then conflict")
+        .whenScenarioStateIs("Conflict")
+        .willReturn(
+          aResponse()
+            .withHeader("Content-Type", "application/json")
+            .withStatus(409)
+            .withBody(jsonMapper.writeValueAsString(error)),
+        ),
     )
   }
 
