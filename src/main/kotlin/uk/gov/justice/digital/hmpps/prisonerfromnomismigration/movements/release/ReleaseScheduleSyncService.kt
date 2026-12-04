@@ -48,9 +48,7 @@ class ReleaseScheduleSyncService(
       return
     }
     track("$TELEMETRY_PREFIX-inserted", telemetry) {
-      val nomisReleaseDetails = nomisApiService.getReleaseDetails(event.bookingId)
-      val dpsId = dpsApiService.syncRelease(event.offenderIdDisplay, nomisReleaseDetails.toDpsRequest()).dpsId
-        .also { telemetry["dpsReleaseId"] = it }
+      val dpsId = syncRelease(event).also { telemetry["dpsReleaseId"] = it }
       tryToCreateMapping(ReleaseDetailsMappingDto(event.bookingId, dpsId, NOMIS_CREATED), telemetry)
     }
   }
@@ -108,10 +106,12 @@ class ReleaseScheduleSyncService(
             "hopefully messages are being processed out of order and this event will succeed on a retry once the " +
             "insert event is processed. Otherwise we need to understand why the original insert event was never processed.",
         )
-      val nomisReleaseDetails = nomisApiService.getReleaseDetails(event.bookingId)
-      dpsApiService.syncRelease(event.offenderIdDisplay, nomisReleaseDetails.toDpsRequest(dpsId))
+      syncRelease(event, dpsId)
     }
   }
+
+  private suspend fun syncRelease(event: ReleaseDetailsEvent, existingDpsId: UUID? = null): UUID = nomisApiService.getReleaseDetails(event.bookingId)
+    .let { dpsApiService.syncRelease(event.offenderIdDisplay, it.toDpsRequest(existingDpsId)).dpsId }
 
   suspend fun releaseDetailsDeleted(event: ReleaseDetailsEvent) {
     telemetryClient.trackEvent(
@@ -121,7 +121,7 @@ class ReleaseScheduleSyncService(
   }
 }
 
-private fun ReleaseDetailsResponse.toDpsRequest(dpsId: UUID? = null): SyncReleaseRequest {
+private fun ReleaseDetailsResponse.toDpsRequest(dpsId: UUID?): SyncReleaseRequest {
   val (occurredAt, username) = audit.modifyDatetime
     ?.let { audit.modifyDatetime to audit.modifyUserId!! }
     ?: (audit.createDatetime to audit.createUsername)
