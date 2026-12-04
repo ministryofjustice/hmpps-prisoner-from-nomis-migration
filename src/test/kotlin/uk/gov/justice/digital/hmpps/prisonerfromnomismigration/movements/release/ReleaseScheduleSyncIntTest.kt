@@ -12,17 +12,21 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.kotlin.any
 import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus.NOT_FOUND
 import software.amazon.awssdk.services.sqs.SqsAsyncClient
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.MovementsIntegrationTestBase
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseScheduleDpsApiExtension.Companion.dpsReleaseSchedulerServer
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseScheduleDpsApiMockServer.Companion.referenceId
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateErrorContentObject
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateMappingErrorResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncReleaseRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.RELEASE_SCHEDULES_SYNC_QUEUE_ID
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
@@ -213,6 +217,183 @@ class ReleaseScheduleSyncIntTest(
       @Test
       fun `should create DPS release`() {
         dpsApi.verify(1, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
+      }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WhenCreatedInDps {
+      @ParameterizedTest
+      @ValueSource(strings = ["DPS_SYNCHRONISATION", "DPS_SYNCHRONISATION_RELEASE"])
+      fun `should ignore event originating in DPS`(auditModule: String) {
+        setUpTestClass()
+
+        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED", auditModule))
+          .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-ignored") }
+
+        NomisApiExtension.nomisApi.verify(0, getRequestedFor(urlPathEqualTo("/movements/12345/release-details")))
+        dpsApi.verify(0, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
+        verify(telemetryClient).trackEvent(
+          eq("releaseschedule-sync-inserted-ignored"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo("A1234BC")
+            assertThat(it["bookingId"]).isEqualTo("12345")
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WhenNomisFails {
+      @BeforeEach
+      fun setUp() {
+        setUpTestClass()
+
+        nomisApi.stubGetReleaseDetails(bookingId = 12345L, status = NOT_FOUND)
+
+        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+          .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-error", times = 2) }
+      }
+
+      @Test
+      fun `should not create DPS release`() {
+        dpsApi.verify(0, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
+      }
+
+      @Test
+      fun `should send event to DLQ`() {
+        assertThat(dlqClient.countAllMessagesOnQueue(dlqUrl).get()).isEqualTo(1)
+      }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WhenMappingFails {
+      @BeforeEach
+      fun setUp() {
+        setUpTestClass()
+
+        nomisApi.stubGetReleaseDetails(bookingId = 12345L)
+        dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
+        mappingApi.stubUpsertReleaseDetailsMappingFailureFollowedBySuccess()
+
+        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+          .also { waitForAnyProcessingToComplete("releaseschedule-sync-mapping-retry-created") }
+      }
+
+      @Test
+      fun `should create DPS release once`() {
+        dpsApi.verify(1, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
+      }
+
+      @Test
+      fun `should create mapping on the retry`() {
+        mappingApi.verify(
+          2,
+          putRequestedFor(urlPathEqualTo("/mapping/release-schedule"))
+            .withRequestBodyJsonPath("nomisBookingId", 12345)
+            .withRequestBodyJsonPath("dpsId", dpsId),
+        )
+      }
+
+      @Test
+      fun `should raise success telemetry`() {
+        verify(telemetryClient).trackEvent(eq("releaseschedule-sync-inserted-success"), any(), isNull())
+      }
+
+      @Test
+      fun `should raise mapping retry telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("releaseschedule-sync-mapping-retry-created"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo("A1234BC")
+            assertThat(it["bookingId"]).isEqualTo("12345")
+            assertThat(it["dpsReleaseId"]).isEqualTo("$dpsId")
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WhenMappingDuplicate {
+      private val existingDpsId = UUID.randomUUID()
+
+      @BeforeEach
+      fun setUp() {
+        setUpTestClass()
+
+        nomisApi.stubGetReleaseDetails(bookingId = 12345L)
+        dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
+        mappingApi.stubUpsertReleaseDetailsMappingConflict(
+          DuplicateMappingErrorResponse(
+            moreInfo = DuplicateErrorContentObject(
+              existing = releaseDetailsMapping(nomisBookingId = 999L, dpsId = existingDpsId),
+              duplicate = releaseDetailsMapping(nomisBookingId = 12345L, dpsId = dpsId),
+            ),
+            status = DuplicateMappingErrorResponse.Status._409_CONFLICT,
+            errorCode = 1409,
+            userMessage = "Duplicate mapping",
+          ),
+        )
+
+        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+          .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-duplicate") }
+      }
+
+      @Test
+      fun `should not retry the mapping`() {
+        mappingApi.verify(1, putRequestedFor(urlPathEqualTo("/mapping/release-schedule")))
+      }
+
+      @Test
+      fun `should raise duplicate telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("releaseschedule-sync-inserted-duplicate"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo("A1234BC")
+            assertThat(it["bookingId"]).isEqualTo("12345")
+            assertThat(it["existingBookingId"]).isEqualTo("999")
+            assertThat(it["existingDpsId"]).isEqualTo("$existingDpsId")
+            assertThat(it["duplicateBookingId"]).isEqualTo("12345")
+            assertThat(it["duplicateDpsId"]).isEqualTo("$dpsId")
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WhenMappingAlreadyExists {
+      @BeforeEach
+      fun setUp() {
+        setUpTestClass()
+
+        nomisApi.stubGetReleaseDetails(bookingId = 12345L)
+        dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
+        mappingApi.stubUpsertReleaseDetailsMapping()
+
+        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+          .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-success") }
+      }
+
+      @Test
+      fun `should still create DPS release`() {
+        dpsApi.verify(1, putRequestedFor(urlPathEqualTo("/sync/releases/A1234BC")))
+      }
+
+      @Test
+      fun `should replace the mapping`() {
+        mappingApi.verify(
+          1,
+          putRequestedFor(urlPathEqualTo("/mapping/release-schedule"))
+            .withRequestBodyJsonPath("nomisBookingId", 12345)
+            .withRequestBodyJsonPath("dpsId", dpsId),
+        )
       }
     }
   }

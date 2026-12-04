@@ -1,5 +1,6 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release
 
+import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.put
@@ -54,6 +55,8 @@ class ReleaseScheduleMappingApiMockServer(private val jsonMapper: JsonMapper) {
     )
   }
 
+  fun stubUpsertReleaseDetailsMappingFailureFollowedBySuccess() = mappingApi.stubMappingCreateFailureFollowedBySuccess("/mapping/release-schedule", WireMock::put)
+
   fun stubUpsertReleaseDetailsMappingConflict(error: Any) {
     mappingApi.stubFor(
       put("/mapping/release-schedule").willReturn(
@@ -66,6 +69,8 @@ class ReleaseScheduleMappingApiMockServer(private val jsonMapper: JsonMapper) {
   }
 
   fun verify(pattern: RequestPatternBuilder) = mappingApi.verify(pattern)
+
+  fun verify(count: Int, pattern: RequestPatternBuilder) = mappingApi.verify(count, pattern)
 }
 
 fun releaseDetailsMapping(
