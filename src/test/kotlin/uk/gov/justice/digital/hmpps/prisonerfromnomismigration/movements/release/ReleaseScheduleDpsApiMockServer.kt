@@ -4,6 +4,7 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.put
+import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder
 import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.BeforeAllCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
@@ -17,6 +18,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.m
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncRelease
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncReleaseRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncUser
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.getRequestBody
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.*
@@ -75,6 +77,8 @@ class ReleaseScheduleDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
         comments = "some release comment",
       ),
     )
+
+    inline fun <reified T> getRequestBody(pattern: RequestPatternBuilder): T = dpsReleaseSchedulerServer.getRequestBody(pattern, jsonMapper)
 
     fun referenceId(id: UUID = UUID.randomUUID()) = ReferenceId(id)
   }
