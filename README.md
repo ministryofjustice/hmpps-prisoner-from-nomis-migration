@@ -103,7 +103,8 @@ Anything the rules in `build-logic` don't recognise, or that is shared by all do
 In CI the mode comes from the `TEST_SELECTION` repository variable (`off`, `shadow` or `on`, default `shadow`), and the
 shadow summary is added to the workflow run summary. In `shadow` mode the matrix still runs every test suite.
 Every test suite always runs on `main`, in the nightly run, when the pipeline is run manually, and when the head commit message
-contains `[run-all]`. An unrecognised `TEST_SELECTION` value fails the test matrix job.
+contains `[run-all]`. If working out the selection fails, or `TEST_SELECTION` is not recognised, every test suite runs and
+the workflow run summary says why. Setting `TEST_SELECTION` to `off` is the kill switch: no pull request needed.
 
 How the selection works in code, and a glossary of its terms, are in [build-logic/README.md](build-logic/README.md).
 

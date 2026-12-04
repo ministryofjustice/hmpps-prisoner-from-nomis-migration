@@ -105,18 +105,31 @@ abstract class SelectTestsTask : TestSelectionTask() {
   fun print() {
     when (mode.get()) {
       OFF -> printMatrix(projectModels().allTestSuites)
-      SHADOW -> planChanges(changedFiles(), runAll.get()).also {
-        writeSummary(it)
-        printMatrix(it.allTestSuites)
-      }
-      ON -> printMatrix(planChanges(changedFiles(), runAll.get()).selectedTestSuites)
+      SHADOW, ON -> runCatching(::printSelection).onFailure(::printEveryTestSuiteAfterFailure)
     }
+  }
+
+  private fun printSelection() {
+    val plan = planChanges(changedFiles(), runAll.get())
+    if (mode.get() == SHADOW) {
+      writeSummary(plan.toMarkdown())
+      printMatrix(plan.allTestSuites)
+    } else {
+      printMatrix(plan.selectedTestSuites)
+    }
+  }
+
+  // an unexpected failure must not stop the build: running everything is always safe
+  private fun printEveryTestSuiteAfterFailure(failure: Throwable) {
+    logger.warn("Test selection failed, running every test suite", failure)
+    writeSummary("## Test selection failed, running every test suite\n\n${failure.message ?: failure}\n")
+    printMatrix(projectModels().allTestSuites)
   }
 
   private fun changedFiles() = changedFilesList.orNull?.let(::readChangedFiles).orEmpty()
 
-  private fun writeSummary(plan: SelectionPlan) {
-    summaryFile.orNull?.let { projectFile(it).writeText(plan.toMarkdown()) }
+  private fun writeSummary(markdown: String) {
+    summaryFile.orNull?.let { projectFile(it).writeText(markdown) }
   }
 
   private fun printMatrix(testSuites: List<TestSuite>) = println(testSuites.toGithubMatrix())
