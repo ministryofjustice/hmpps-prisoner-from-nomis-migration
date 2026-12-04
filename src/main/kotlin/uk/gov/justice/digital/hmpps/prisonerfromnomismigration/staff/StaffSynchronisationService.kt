@@ -6,13 +6,13 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.Telemetry
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.trackEvent
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.AdminCaseloadResponse
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.CaseloadResponse
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.MemberCaseloadResponse
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.RoleResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.AdminCaseload
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.MemberCaseload
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.Role
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffAccount
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffDetails
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffAccountCaseload
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffEmail
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.PrisonUserSyncRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserAccount
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserCaseload
@@ -103,7 +103,7 @@ class StaffSynchronisationService(
   }
 }
 
-fun StaffDetails.toSyncStaffRequest() = PrisonUserSyncRequest(
+fun StaffResponse.toSyncStaffRequest() = PrisonUserSyncRequest(
   firstName = firstName,
   lastName = lastName,
   status = PrisonUserSyncRequest.Status.valueOf(status),
@@ -152,26 +152,26 @@ private fun String.toDpsAccountStatus() = when (this) {
   else -> throw IllegalArgumentException("Unknown Staff user account status  code: $this")
 }
 
-private fun RoleResponse.toSyncPrisonUserRole() = SyncPrisonUserRole(
+private fun Role.toSyncPrisonUserRole() = SyncPrisonUserRole(
   roleCode = code,
   createdTimestamp = audit.createDatetime,
   createdBy = audit.createUsername,
 )
 
-private fun CaseloadResponse.toSyncPrisonUserAccessibleCaseload() = SyncPrisonUserCaseload(
+private fun StaffAccountCaseload.toSyncPrisonUserAccessibleCaseload() = SyncPrisonUserCaseload(
   caseloadId = caseloadId,
   createdTimestamp = audit.createDatetime,
   createdBy = audit.createUsername,
 )
 
-private fun AdminCaseloadResponse.toSyncUserCaseloadAdministrator() = SyncUserCaseloadAdministrator(
+private fun AdminCaseload.toSyncUserCaseloadAdministrator() = SyncUserCaseloadAdministrator(
   caseloadId = caseloadId,
   active = active,
   expiryDate = expiryDate,
   createdTimestamp = audit.createDatetime,
   createdBy = audit.createUsername,
 )
-private fun MemberCaseloadResponse.toSyncUserCaseloadMember() = SyncUserCaseloadMember(
+private fun MemberCaseload.toSyncUserCaseloadMember() = SyncUserCaseloadMember(
   caseloadId = caseloadId,
   active = active,
   startDate = startDate,
