@@ -77,8 +77,8 @@ test suites import the changed code:
 | --- | --- |
 | `--changed-files=<file>` | file of newline-separated changed paths (missing or empty means run everything) |
 | `--run-all` | run every test suite whatever the changed files |
-| `--mode=off\|shadow\|on` | `off` (default locally) prints every test suite; `shadow` also writes what it *would* run; `on` prints only the selected test suites |
-| `--summary-file=<file>` | where `shadow` writes the markdown summary |
+| `--mode=off\|shadow\|on` | `off` (default locally) prints every test suite; `shadow` also writes what it *would* run; `on` prints only the selected test suites and writes what it runs |
+| `--summary-file=<file>` | where `shadow` and `on` write the markdown summary |
 | `--base=<branch>` | where the branch left (default `origin/main`): the old version of a changed shared spec comes from here |
 
 To see what your current branch would need, run `./gradlew -q explainSelectTests` (optionally `--base=<branch>`, default
@@ -101,10 +101,10 @@ a change to a shared spec's `openapi-generator-ignore-` file.
 
 Anything the rules in `build-logic` don't recognise, or that is shared by all domains, selects every test suite.
 In CI the mode comes from the `TEST_SELECTION` repository variable (`off`, `shadow` or `on`, default `shadow`), and the
-shadow summary is added to the workflow run summary. In `shadow` mode the matrix still runs every test suite.
+selection summary (written in `shadow` and `on` mode) is added to the workflow run summary. In `shadow` mode the matrix still runs every test suite.
 Every test suite always runs on `main`, in the nightly run, when the pipeline is run manually, and when the head commit message
 contains `[run-all]`. If working out the selection fails, or `TEST_SELECTION` is not recognised, every test suite runs and
-the workflow run summary says why. Setting `TEST_SELECTION` to `off` is the kill switch: no pull request needed.
+the workflow run summary says why. Setting `TEST_SELECTION` to `off` will force every test suite to run and no selection takes place.
 
 How the selection works in code, and a glossary of its terms, are in [build-logic/README.md](build-logic/README.md).
 
