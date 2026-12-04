@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release
 
 import com.microsoft.applicationinsights.TelemetryClient
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.EventAudited
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
@@ -8,6 +9,8 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.originate
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.trackEvent
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.valuesAsStrings
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseDetailsRetryMappingMessageTypes.RETRY_MAPPING_RELEASE_DETAILS
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.toDpsUser
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingDto.MappingType.NOMIS_CREATED
@@ -15,6 +18,9 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.mod
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncRelease
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncReleaseRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncUser
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.InternalMessage
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationQueueService
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationType
 
 private const val TELEMETRY_PREFIX = "releaseschedule-sync"
 
@@ -23,8 +29,12 @@ class ReleaseScheduleSyncService(
   private val nomisApiService: ReleaseScheduleNomisApiService,
   private val dpsApiService: ReleaseScheduleDpsApiService,
   private val mappingApiService: ReleaseScheduleMappingApiService,
+  private val queueService: SynchronisationQueueService,
   override val telemetryClient: TelemetryClient,
 ) : TelemetryEnabled {
+  private companion object {
+    val log = LoggerFactory.getLogger(this::class.java)
+  }
 
   /**
    * Always creates the release in DPS: when a prisoner returns to the same booking NOMIS deletes and recreates the
@@ -40,9 +50,43 @@ class ReleaseScheduleSyncService(
       val nomisReleaseDetails = nomisApiService.getReleaseDetails(event.bookingId)
       val dpsId = dpsApiService.syncRelease(event.offenderIdDisplay, nomisReleaseDetails.toDpsRequest()).dpsId
         .also { telemetry["dpsReleaseId"] = it }
-      mappingApiService.upsertReleaseDetailsMapping(
-        ReleaseDetailsMappingDto(event.bookingId, dpsId, NOMIS_CREATED),
+      tryToCreateMapping(ReleaseDetailsMappingDto(event.bookingId, dpsId, NOMIS_CREATED), telemetry)
+    }
+  }
+
+  suspend fun retryCreateMapping(retryMessage: InternalMessage<ReleaseDetailsMappingDto>) {
+    createMapping(retryMessage.body, retryMessage.telemetryAttributes)
+    telemetryClient.trackEvent("$TELEMETRY_PREFIX-mapping-retry-created", retryMessage.telemetryAttributes)
+  }
+
+  private suspend fun tryToCreateMapping(mapping: ReleaseDetailsMappingDto, telemetry: MutableMap<String, Any>) {
+    try {
+      createMapping(mapping, telemetry)
+    } catch (e: Exception) {
+      log.error("Failed to create mapping for release details with NOMIS booking id ${mapping.nomisBookingId}", e)
+      queueService.sendMessage(
+        messageType = RETRY_MAPPING_RELEASE_DETAILS.name,
+        synchronisationType = SynchronisationType.RELEASE_SCHEDULES,
+        message = mapping,
+        telemetryAttributes = telemetry.valuesAsStrings(),
       )
+    }
+  }
+
+  private suspend fun createMapping(mapping: ReleaseDetailsMappingDto, telemetry: Map<String, Any>) {
+    val response = mappingApiService.upsertReleaseDetailsMapping(mapping)
+    if (response.isError) {
+      with(response.errorResponse!!.moreInfo) {
+        telemetryClient.trackEvent(
+          "$TELEMETRY_PREFIX-inserted-duplicate",
+          telemetry + mapOf(
+            "existingBookingId" to existing!!.nomisBookingId,
+            "existingDpsId" to existing.dpsId,
+            "duplicateBookingId" to duplicate.nomisBookingId,
+            "duplicateDpsId" to duplicate.dpsId,
+          ),
+        )
+      }
     }
   }
 
