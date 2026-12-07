@@ -146,6 +146,10 @@ generic-service:
       HMPPS_SQS_QUEUES_MIGRATIONCALCULATERELEASEDATES_QUEUE_NAME: "sqs_name"
     sqs-migration-calculatereleasedates-dlq:
       HMPPS_SQS_QUEUES_MIGRATIONCALCULATERELEASEDATES_DLQ_NAME: "sqs_name"
+    sqs-migration-legalstatus-queue:
+      HMPPS_SQS_QUEUES_MIGRATIONLEGALSTATUS_QUEUE_NAME: "sqs_name"
+    sqs-migration-legalstatus-dlq:
+      HMPPS_SQS_QUEUES_MIGRATIONLEGALSTATUS_DLQ_NAME: "sqs_name"
     sqs-migration-finance-queue:
       HMPPS_SQS_QUEUES_MIGRATIONFINANCE_QUEUE_NAME: "sqs_name"
     sqs-migration-finance-dlq:

@@ -44,6 +44,7 @@ class GeneralMappingService(
     MigrationType.ALLOCATIONS -> allocationsMappingService.getMigrationCount(migrationId)
     MigrationType.APPOINTMENTS -> appointmentsMappingService.getMigrationCount(migrationId)
     MigrationType.CALCULATE_RELEASE_DATES -> 0 // No implementation necessary
+    MigrationType.LEGAL_STATUS -> 0 // Not yet implemented
     MigrationType.BED_ASSIGNMENT -> bedAssignmentMappingApiService.getMigrationCount(migrationId)
     MigrationType.CORE_PERSON_ADDRESS_CONTACT -> corePersonAddressContactMappingService.getMigrationCount(migrationId)
     MigrationType.CORE_PERSON_ALIAS_IDENTIFIER -> corePersonAliasIdentifierMappingService.getMigrationCount(migrationId)

@@ -29,6 +29,7 @@ const val COURT_SCHEDULER_QUEUE_ID = "migrationcourtmovements"
 const val COURT_SENTENCING_QUEUE_ID = "migrationcourtsentencing"
 const val EXTERNAL_MOVEMENTS_QUEUE_ID = "migrationexternalmovements"
 const val FINANCE_QUEUE_ID = "migrationfinance"
+const val LEGAL_STATUS_QUEUE_ID = "migrationlegalstatus"
 const val PERSON_LOCATIONS_QUEUE_ID = "migrationpersonlocations"
 const val PRISON_BALANCE_QUEUE_ID = "migrationprisonbalance"
 const val PRISONER_BALANCE_QUEUE_ID = "migrationprisonerbalance"
@@ -80,6 +81,7 @@ enum class MigrationType(val queueId: String, val telemetryName: String) {
   COURT_SENTENCING(COURT_SENTENCING_QUEUE_ID, "court-sentencing"),
   EXTERNAL_MOVEMENTS(EXTERNAL_MOVEMENTS_QUEUE_ID, "temporary-absences"),
   FINANCE_SCHEDULED_PAYMENTS(FINANCE_QUEUE_ID, "scheduled-payments"),
+  LEGAL_STATUS(LEGAL_STATUS_QUEUE_ID, "legalstatus"),
   PERSON_LOCATIONS(PERSON_LOCATIONS_QUEUE_ID, "person-location"),
   PRISON_BALANCE(PRISON_BALANCE_QUEUE_ID, "prisonbalance"),
   PRISONER_BALANCE(PRISONER_BALANCE_QUEUE_ID, "prisonerbalance"),

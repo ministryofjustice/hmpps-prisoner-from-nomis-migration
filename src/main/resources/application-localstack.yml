@@ -28,6 +28,9 @@ hmpps.sqs:
     migrationcalculatereleasedates:
       queueName: ${random.uuid}
       dlqName: ${random.uuid}
+    migrationlegalstatus:
+      queueName: ${random.uuid}
+      dlqName: ${random.uuid}
     migrationbedassignment:
       queueName: ${random.uuid}
       dlqName: ${random.uuid}
