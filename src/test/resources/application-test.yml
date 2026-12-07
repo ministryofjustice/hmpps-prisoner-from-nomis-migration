@@ -35,6 +35,7 @@ api.base.url:
   agencyregisters: http://localhost:8109
   person-location: http://localhost:8111
   release-scheduler: http://localhost:8114
+  legal-status: http://localhost:8115
 
 #feature.event.bedassignment:
 #  BED_ASSIGNMENT_HISTORY-INSERTED: true
