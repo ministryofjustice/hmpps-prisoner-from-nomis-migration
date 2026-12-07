@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-03.1331.6fb639c"
+    "version" : "2026-12-04.1338.3ab56eb"
   },
   "servers" : [ {
     "url" : "https://prisoner-finance-sync-api-dev.hmpps.service.justice.gov.uk/",
@@ -2363,9 +2363,13 @@
             "type" : "number",
             "description" : "The amount written off",
             "example" : 10.1
+          },
+          "isReversal" : {
+            "type" : "boolean",
+            "description" : "True if the write-off is a reversal of an advance write-off [in NOMIS if transaction type is WRT and account 4104 has a CR posting]"
           }
         },
-        "required" : [ "writeOffDateTime", "writtenOffAmount", "writtenOffBy" ]
+        "required" : [ "isReversal", "writeOffDateTime", "writtenOffAmount", "writtenOffBy" ]
       },
       "SyncAdvanceWriteOffResponse" : {
         "type" : "object",
@@ -2507,14 +2511,12 @@
             "example" : "LEI",
             "pattern" : "^[A-Za-z0-9]{3}$"
           },
-          "prisonerPostingType" : {
-            "type" : "string",
-            "description" : "The posting type of the prisoner repayment a credit or a debit",
-            "enum" : [ "DR", "CR" ],
-            "example" : "CR"
+          "isReversal" : {
+            "type" : "boolean",
+            "description" : "True if the payment is a reversal of an advance payment"
           }
         },
-        "required" : [ "amount", "caseloadId", "createdAt", "createdBy", "description", "entrySequence", "prisonerPostingType", "transactionId" ]
+        "required" : [ "amount", "caseloadId", "createdAt", "createdBy", "description", "entrySequence", "isReversal", "transactionId" ]
       },
       "SyncAdvanceRepayResponse" : {
         "type" : "object",
@@ -2878,13 +2880,6 @@
             "type" : "string",
             "format" : "date-time"
           },
-          "synchronizedTransactionId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "requestTypeIdentifier" : {
-            "type" : [ "string", "null" ]
-          },
           "requestId" : {
             "type" : "string",
             "format" : "uuid"
@@ -2902,6 +2897,13 @@
           "legacyTransactionId" : {
             "type" : [ "integer", "null" ],
             "format" : "int64"
+          },
+          "synchronizedTransactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "requestTypeIdentifier" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "id", "requestId", "synchronizedTransactionId", "timestamp" ]
