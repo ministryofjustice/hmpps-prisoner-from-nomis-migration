@@ -7,12 +7,14 @@ import com.github.tomakehurst.wiremock.client.WireMock.jsonResponse
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.put
 import com.github.tomakehurst.wiremock.client.WireMock.status
+import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder
 import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.BeforeAllCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import tools.jackson.databind.json.JsonMapper
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.getRequestBody
 import java.util.UUID
 
 class BedAssignmentDpsApiExtension :
@@ -23,6 +25,8 @@ class BedAssignmentDpsApiExtension :
     @JvmField
     val bedAssignmentApi = BedAssignmentDpsApiMockServer()
     lateinit var jsonMapper: JsonMapper
+
+    inline fun <reified T> getRequestBody(pattern: RequestPatternBuilder): T = bedAssignmentApi.getRequestBody(pattern, jsonMapper)
   }
 
   override fun beforeAll(context: ExtensionContext) {

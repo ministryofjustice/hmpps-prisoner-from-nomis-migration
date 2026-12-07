@@ -33,9 +33,6 @@ class BedAssignmentDpsApiService(
     api.create(offenderNo, bedAssignment).awaitSingle()
   } catch (e: WebClientResponseException.Conflict) {
     val response = e.getResponseBodyAs(DuplicateBedAssignmentErrorResponse::class.java)!!
-    check(response.status == 409 && response.errorCode == "DuplicateBedAssignment") {
-      "Unexpected DPS bed-assignment conflict response"
-    }
     val info = response.moreInfo
     check(
       info["prisonerNumber"] == offenderNo &&

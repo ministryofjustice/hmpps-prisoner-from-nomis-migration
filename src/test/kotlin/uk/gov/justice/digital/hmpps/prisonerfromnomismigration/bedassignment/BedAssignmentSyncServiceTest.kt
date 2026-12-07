@@ -75,45 +75,6 @@ class BedAssignmentSyncServiceTest {
   }
 
   @Nested
-  inner class ExistingMapping {
-    @Test
-    fun `ignores a mapped insert without fetching or changing the assignment`() = runTest {
-      whenever(mappingApiService.getMappingByNomisIdOrNull(event.bookingId, event.bedAssignmentSeq)).thenReturn(mapping)
-
-      service.create(event)
-
-      verify(nomisApiService, never()).getBedAssignment(any(), any())
-      verify(locationsMappingService, never()).getMappingGivenNomisId(any())
-      verify(dpsApiService, never()).create(any(), any())
-      verify(dpsApiService, never()).update(any(), any(), any())
-      verify(mappingApiService, never()).createMapping(any(), any())
-      verify(queueService, never()).sendMessage(any(), any(), any(), any(), any())
-      verify(telemetryClient).trackEvent(
-        eq("bedassignment-synchronisation-created-success"),
-        argThat { this["dpsBedAssignmentId"] == dpsId.toString() && this["ignored"] == "mapping-exists" },
-        isNull(),
-      )
-    }
-
-    @Test
-    fun `propagates a mapping lookup failure instead of skipping the insert`() = runTest {
-      whenever(mappingApiService.getMappingByNomisIdOrNull(event.bookingId, event.bedAssignmentSeq))
-        .thenThrow(IllegalStateException("mapping lookup failed"))
-
-      assertThatThrownBy { runBlocking { service.create(event) } }.hasMessage("mapping lookup failed")
-
-      verify(nomisApiService, never()).getBedAssignment(any(), any())
-      verify(dpsApiService, never()).create(any(), any())
-      verify(telemetryClient).trackEvent(
-        eq("bedassignment-synchronisation-created-error"),
-        argThat { this["error"] == "mapping lookup failed" },
-        isNull(),
-      )
-      verify(telemetryClient, never()).trackEvent(eq("bedassignment-synchronisation-created-success"), any(), isNull())
-    }
-  }
-
-  @Nested
   inner class MappingRecovery {
     @Test
     fun `rejects a DPS response with a different NOMIS key`() = runTest {

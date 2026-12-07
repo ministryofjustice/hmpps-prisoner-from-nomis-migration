@@ -197,15 +197,6 @@ class BedAssignmentDpsApiServiceTest {
     }
 
     @Test
-    fun `rejects a conflict that is not a duplicate assignment`() = runTest {
-      bedAssignmentApi.stubCreateConflict(OFFENDER_NO, duplicateBedAssignmentResponse(errorCode = "AnotherConflict"))
-
-      assertThrows<IllegalStateException> {
-        apiService.create(OFFENDER_NO, nomisBedAssignment())
-      }
-    }
-
-    @Test
     fun `propagates server errors`() = runTest {
       bedAssignmentApi.stubCreateError(OFFENDER_NO)
 

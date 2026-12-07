@@ -27,13 +27,16 @@ import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.bedassignment.BedAssignmentDpsApiExtension.Companion.bedAssignmentApi
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.bedassignment.model.NomisBedAssignment
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.countAllMessagesOnDLQQueue
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.BedAssignmentMappingDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension.Companion.mappingApi
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension.Companion.nomisApi
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.withRequestBodyJsonPath
 import uk.gov.justice.hmpps.sqs.HmppsQueue
 import uk.gov.justice.hmpps.sqs.countAllMessagesOnQueue
+import java.time.LocalDateTime
 import java.util.UUID
 
 private const val OFFENDER_NO = "A1234KT"
@@ -85,24 +88,24 @@ class BedAssignmentSyncIntTest(
 
         nomisApi.verify(getRequestedFor(urlEqualTo(nomisPath())))
         nomisApi.verify(0, getRequestedFor(urlEqualTo("/prisoners/$OFFENDER_NO/bed-assignments")))
-        bedAssignmentApi.verify(
-          postRequestedFor(urlEqualTo(createPath()))
-            .withRequestBodyJsonPath("bookingId", BOOKING_ID)
-            .withRequestBodyJsonPath("sequence", SEQUENCE)
-            .withRequestBodyJsonPath("livingUnitId", 987654)
-            .withRequestBodyJsonPath("livingUnitDescription", "A-1-001")
-            .withRequestBodyJsonPath("locationId", LOCATION_ID)
-            .withRequestBodyJsonPath("assignmentDateTime", "2024-01-02T03:04:05")
-            .withRequestBodyJsonPath("assignmentReasonCode", "TRANSFER")
-            .withRequestBodyJsonPath("createdBy", "NOMIS.USER"),
-        )
-        mappingApi.verify(
-          postRequestedFor(urlEqualTo("/mapping/bed-assignments"))
-            .withRequestBodyJsonPath("dpsBedAssignmentId", DPS_ID)
-            .withRequestBodyJsonPath("nomisBookingId", BOOKING_ID)
-            .withRequestBodyJsonPath("nomisSequence", SEQUENCE)
-            .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
-        )
+        val assignment = BedAssignmentDpsApiExtension.getRequestBody<NomisBedAssignment>(postRequestedFor(urlEqualTo(createPath())))
+        with(assignment) {
+          assertThat(bookingId).isEqualTo(BOOKING_ID)
+          assertThat(sequence).isEqualTo(SEQUENCE)
+          assertThat(livingUnitId).isEqualTo(987654)
+          assertThat(livingUnitDescription).isEqualTo("A-1-001")
+          assertThat(locationId).isEqualTo(UUID.fromString(LOCATION_ID))
+          assertThat(assignmentDateTime).isEqualTo(LocalDateTime.parse("2024-01-02T03:04:05"))
+          assertThat(assignmentReasonCode).isEqualTo("TRANSFER")
+          assertThat(createdBy).isEqualTo("NOMIS.USER")
+        }
+        val mapping = BedAssignmentDpsApiExtension.getRequestBody<BedAssignmentMappingDto>(postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
+        with(mapping) {
+          assertThat(dpsBedAssignmentId).isEqualTo(DPS_ID)
+          assertThat(nomisBookingId).isEqualTo(BOOKING_ID)
+          assertThat(nomisSequence).isEqualTo(SEQUENCE)
+          assertThat(mappingType).isEqualTo(BedAssignmentMappingDto.MappingType.NOMIS_CREATED)
+        }
         mappingApi.verify(1, getRequestedFor(urlEqualTo(mappingPath())))
       }
 
@@ -224,13 +227,13 @@ class BedAssignmentSyncIntTest(
 
           bedAssignmentApi.verify(1, postRequestedFor(urlEqualTo(createPath())))
           bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
-          mappingApi.verify(
-            postRequestedFor(urlEqualTo("/mapping/bed-assignments"))
-              .withRequestBodyJsonPath("dpsBedAssignmentId", OTHER_DPS_ID)
-              .withRequestBodyJsonPath("nomisBookingId", BOOKING_ID)
-              .withRequestBodyJsonPath("nomisSequence", SEQUENCE)
-              .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
-          )
+          val mapping = MappingApiExtension.getRequestBody<BedAssignmentMappingDto>(postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
+          with(mapping) {
+            assertThat(dpsBedAssignmentId).isEqualTo(OTHER_DPS_ID)
+            assertThat(nomisBookingId).isEqualTo(BOOKING_ID)
+            assertThat(nomisSequence).isEqualTo(SEQUENCE)
+            assertThat(mappingType).isEqualTo(BedAssignmentMappingDto.MappingType.NOMIS_CREATED)
+          }
         }
 
         @Test
@@ -244,11 +247,10 @@ class BedAssignmentSyncIntTest(
           waitForAnyProcessingToComplete("bedassignment-synchronisation-mapping-created-success")
 
           bedAssignmentApi.verify(1, postRequestedFor(urlEqualTo(createPath())))
-          mappingApi.verify(
-            2,
-            postRequestedFor(urlEqualTo("/mapping/bed-assignments"))
-              .withRequestBodyJsonPath("dpsBedAssignmentId", OTHER_DPS_ID),
+          val mappings = MappingApiExtension.getRequestBodies<BedAssignmentMappingDto>(
+            postRequestedFor(urlEqualTo("/mapping/bed-assignments")),
           )
+          assertThat(mappings).hasSize(2).allSatisfy { assertThat(it.dpsBedAssignmentId).isEqualTo(OTHER_DPS_ID) }
         }
 
         @Test
@@ -423,13 +425,13 @@ class BedAssignmentSyncIntTest(
         waitForAnyProcessingToComplete("bedassignment-synchronisation-updated-success")
 
         nomisApi.verify(getRequestedFor(urlEqualTo(nomisPath())))
-        bedAssignmentApi.verify(
-          putRequestedFor(urlEqualTo(updatePath()))
-            .withRequestBodyJsonPath("bookingId", BOOKING_ID)
-            .withRequestBodyJsonPath("sequence", SEQUENCE)
-            .withRequestBodyJsonPath("locationId", LOCATION_ID)
-            .withRequestBodyJsonPath("createdBy", "NOMIS.USER"),
-        )
+        val assignment = BedAssignmentDpsApiExtension.getRequestBody<NomisBedAssignment>(putRequestedFor(urlEqualTo(updatePath())))
+        with(assignment) {
+          assertThat(bookingId).isEqualTo(BOOKING_ID)
+          assertThat(sequence).isEqualTo(SEQUENCE)
+          assertThat(locationId).isEqualTo(UUID.fromString(LOCATION_ID))
+          assertThat(createdBy).isEqualTo("NOMIS.USER")
+        }
         mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
       }
     }
