@@ -77,6 +77,7 @@ class PrisonTransactionDataRepairResourceIntTest(
         val writeOffTransaction = nomisGLTransactions(transactionId = transactionId).first().copy(
           type = "WRT",
           offenderDeductionId = deductionId,
+          accountCode = 4104,
         )
 
         @BeforeEach
