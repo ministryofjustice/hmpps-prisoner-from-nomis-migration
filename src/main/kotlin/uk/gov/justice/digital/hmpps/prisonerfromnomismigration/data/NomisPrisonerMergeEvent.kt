@@ -48,3 +48,9 @@ data class NomisBookingReassignedEvent(
   val bookingEndDateTime: LocalDateTime? = null,
   val lastAdmissionDate: LocalDate? = null,
 )
+
+data class NomisBookingUpsertEvent(
+  val bookingId: Long,
+  val offenderIdDisplay: String,
+  val bookingSequence: Long,
+)

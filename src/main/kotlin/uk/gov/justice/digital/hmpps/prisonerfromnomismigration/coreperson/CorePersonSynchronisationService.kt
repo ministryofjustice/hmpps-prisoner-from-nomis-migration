@@ -5,10 +5,12 @@ import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonMerge
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.NomisBookingDeletedEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.NomisBookingReassignedEvent
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.NomisBookingUpsertEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.PrisonerMergeDomainEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.trackEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressContactMappingsDto.MappingType.NOMIS_CREATED
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAddressContactMappingsResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CorePersonAliasIdentifierMappingsDto
@@ -59,6 +61,21 @@ class CorePersonSynchronisationService(
     )
     track("coreperson-booking-deleted-synchronisation", telemetry) {
       syncPrimaryName(bookingDeletedEvent.offenderIdDisplay, telemetry)
+    }
+  }
+
+  suspend fun synchroniseBookingUpsert(bookingUpsertEvent: NomisBookingUpsertEvent) {
+    val telemetry = telemetryOf(
+      "offenderNo" to bookingUpsertEvent.offenderIdDisplay,
+      "bookingId" to bookingUpsertEvent.bookingId,
+      "bookingSequence" to bookingUpsertEvent.bookingSequence,
+    )
+    if (bookingUpsertEvent.bookingSequence != 1L) {
+      telemetryClient.trackEvent("coreperson-booking-upsert-synchronisation-skipped", telemetry)
+      return
+    }
+    track("coreperson-booking-upsert-synchronisation", telemetry) {
+      syncPrimaryName(bookingUpsertEvent.offenderIdDisplay, telemetry)
     }
   }
 

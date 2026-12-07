@@ -40,6 +40,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconPersonMergeResponseBody
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.bookingDeletedEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.bookingReassignedEvent
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.bookingUpsertEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.mergeDomainEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.countAllMessagesOnDLQQueue
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
@@ -846,6 +847,176 @@ class CorePersonSynchronisationIntTest(
     private fun aliasMapping() = OffenderAliasMappingDto(
       cprId = cprAliasId,
       nomisOffenderId = offenderId,
+      nomisPrisonNumber = offenderNo,
+      mappingType = OffenderAliasMappingDto.MappingType.MIGRATED,
+    )
+  }
+
+  @Nested
+  @DisplayName("BOOKING_STATUS-INSERTED and BOOKING_STATUS-UPDATED")
+  inner class BookingUpsert {
+    private val bookingId = 1234567L
+    private val offenderNo = "A1234KT"
+    private val workingNameOffenderId = 100001L
+    private val cprAliasId = "cpr-alias-id"
+    private val primaryNameUrl = "/syscon-sync/person/$offenderNo/primary-name/$cprAliasId"
+
+    @Nested
+    inner class HappyPath {
+      @BeforeEach
+      fun setUp() {
+        setupSynchronisationTest()
+        corePersonNomisApiMock.stubGetWorkingName(prisonNumber = offenderNo, offenderId = workingNameOffenderId)
+        aliasIdentifierMappingApiMock.stubGetByNomisAliasIdOrNull(nomisOffenderId = workingNameOffenderId, mapping = aliasMapping())
+        corePersonCprApiMockServer.stubSyncPrimaryName(prisonNumber = offenderNo, cprAliasId = cprAliasId)
+      }
+
+      @Test
+      fun `will synchronise the primary name on insert`() = assertSynchronised("BOOKING_STATUS-INSERTED")
+
+      @Test
+      fun `will synchronise the primary name on update`() = assertSynchronised("BOOKING_STATUS-UPDATED")
+
+      private fun assertSynchronised(eventType: String) {
+        sendBookingUpsertEvent(eventType)
+        waitForAnyProcessingToComplete("coreperson-booking-upsert-synchronisation-success")
+        nomisApi.verify(getRequestedFor(urlPathEqualTo("/core-person/$offenderNo/working-name")))
+        mappingApi.verify(getRequestedFor(urlPathEqualTo("/mapping/core-person/alias/nomis-offender-id/$workingNameOffenderId")))
+        corePersonCprApiMockServer.verify(postRequestedFor(urlPathEqualTo(primaryNameUrl)))
+        verify(telemetryClient).trackEvent(
+          eq("coreperson-booking-upsert-synchronisation-success"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["bookingSequence"]).isEqualTo("1")
+            assertThat(it["nomisOffenderId"]).isEqualTo(workingNameOffenderId.toString())
+            assertThat(it["cprAliasId"]).isEqualTo(cprAliasId)
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    inner class WhenBookingIsNotCurrent {
+      @BeforeEach
+      fun setUp() = setupSynchronisationTest()
+
+      @Test
+      fun `will skip an inserted non-current booking`() = assertSkipped("BOOKING_STATUS-INSERTED")
+
+      @Test
+      fun `will skip an updated non-current booking`() = assertSkipped("BOOKING_STATUS-UPDATED")
+
+      private fun assertSkipped(eventType: String) {
+        sendBookingUpsertEvent(eventType, bookingSequence = 2)
+        waitForAnyProcessingToComplete("coreperson-booking-upsert-synchronisation-skipped")
+        nomisApi.verify(0, getRequestedFor(urlPathEqualTo("/core-person/$offenderNo/working-name")))
+        mappingApi.verify(0, getRequestedFor(urlPathMatching("/mapping/core-person/alias/.*")))
+        corePersonCprApiMockServer.verify(0, postRequestedFor(urlPathMatching("/syscon-sync/person/.*/primary-name/.*")))
+        verify(telemetryClient).trackEvent(
+          eq("coreperson-booking-upsert-synchronisation-skipped"),
+          check {
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["bookingSequence"]).isEqualTo("2")
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    inner class WhenNomisFails {
+      @BeforeEach
+      fun setUp() {
+        setupSynchronisationTest()
+        corePersonNomisApiMock.stubGetWorkingName(prisonNumber = offenderNo, status = HttpStatus.INTERNAL_SERVER_ERROR)
+        sendBookingUpsertEvent("BOOKING_STATUS-INSERTED")
+        waitForAnyProcessingToComplete("coreperson-booking-upsert-synchronisation-error", times = 2)
+      }
+
+      @Test
+      fun `will retry and send the event to the DLQ without updating CPR`() {
+        mappingApi.verify(0, getRequestedFor(urlPathMatching("/mapping/core-person/alias/.*")))
+        corePersonCprApiMockServer.verify(0, postRequestedFor(urlPathEqualTo(primaryNameUrl)))
+        await untilAsserted {
+          assertThat(corePersonOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
+        }
+      }
+
+      @Test
+      fun `will track the error for each attempt`() = assertErrorTelemetry(hasNomisId = false, hasCprId = false)
+    }
+
+    @Nested
+    inner class WhenMappingDoesNotExist {
+      @BeforeEach
+      fun setUp() {
+        setupSynchronisationTest()
+        corePersonNomisApiMock.stubGetWorkingName(prisonNumber = offenderNo, offenderId = workingNameOffenderId)
+        aliasIdentifierMappingApiMock.stubGetByNomisAliasIdOrNull(nomisOffenderId = workingNameOffenderId, mapping = null)
+        sendBookingUpsertEvent("BOOKING_STATUS-UPDATED")
+        waitForAnyProcessingToComplete("coreperson-booking-upsert-synchronisation-error", times = 2)
+      }
+
+      @Test
+      fun `will retry and send the event to the DLQ without updating CPR`() {
+        corePersonCprApiMockServer.verify(0, postRequestedFor(urlPathEqualTo(primaryNameUrl)))
+        await untilAsserted {
+          assertThat(corePersonOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
+        }
+      }
+
+      @Test
+      fun `will track the error for each attempt`() = assertErrorTelemetry(hasNomisId = true, hasCprId = false)
+    }
+
+    @Nested
+    inner class WhenCprFails {
+      @BeforeEach
+      fun setUp() {
+        setupSynchronisationTest()
+        corePersonNomisApiMock.stubGetWorkingName(prisonNumber = offenderNo, offenderId = workingNameOffenderId)
+        aliasIdentifierMappingApiMock.stubGetByNomisAliasIdOrNull(nomisOffenderId = workingNameOffenderId, mapping = aliasMapping())
+        corePersonCprApiMockServer.stubSyncPrimaryName(prisonNumber = offenderNo, cprAliasId = cprAliasId, status = HttpStatus.INTERNAL_SERVER_ERROR)
+        sendBookingUpsertEvent("BOOKING_STATUS-INSERTED")
+        waitForAnyProcessingToComplete("coreperson-booking-upsert-synchronisation-error", times = 2)
+      }
+
+      @Test
+      fun `will retry and send the event to the DLQ`() {
+        corePersonCprApiMockServer.verify(2, postRequestedFor(urlPathEqualTo(primaryNameUrl)))
+        await untilAsserted {
+          assertThat(corePersonOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
+        }
+      }
+
+      @Test
+      fun `will track the error for each attempt`() = assertErrorTelemetry(hasNomisId = true, hasCprId = true)
+    }
+
+    private fun assertErrorTelemetry(hasNomisId: Boolean, hasCprId: Boolean) {
+      verify(telemetryClient, times(2)).trackEvent(
+        eq("coreperson-booking-upsert-synchronisation-error"),
+        check {
+          assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+          assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+          if (hasNomisId) assertThat(it["nomisOffenderId"]).isEqualTo(workingNameOffenderId.toString()) else assertThat(it).doesNotContainKey("nomisOffenderId")
+          if (hasCprId) assertThat(it["cprAliasId"]).isEqualTo(cprAliasId) else assertThat(it).doesNotContainKey("cprAliasId")
+          assertThat(it["error"]).isNotNull()
+        },
+        isNull(),
+      )
+    }
+
+    private fun sendBookingUpsertEvent(eventType: String, bookingSequence: Long = 1) = awsSqsCorePersonOffenderEventsClient.sendMessage(
+      corePersonQueueOffenderEventsUrl,
+      bookingUpsertEvent(eventType = eventType, bookingId = bookingId, offenderNo = offenderNo, bookingSequence = bookingSequence),
+    )
+
+    private fun aliasMapping() = OffenderAliasMappingDto(
+      cprId = cprAliasId,
+      nomisOffenderId = workingNameOffenderId,
       nomisPrisonNumber = offenderNo,
       mappingType = OffenderAliasMappingDto.MappingType.MIGRATED,
     )
