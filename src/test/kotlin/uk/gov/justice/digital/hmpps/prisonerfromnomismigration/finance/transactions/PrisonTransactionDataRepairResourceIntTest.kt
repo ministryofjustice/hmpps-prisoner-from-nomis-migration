@@ -77,7 +77,7 @@ class PrisonTransactionDataRepairResourceIntTest(
         val writeOffTransaction = nomisGLTransactions(transactionId = transactionId).first().copy(
           type = "WRT",
           offenderDeductionId = deductionId,
-          accountCode = 4104,
+          accountCode = 1502,
         )
 
         @BeforeEach
@@ -125,7 +125,8 @@ class PrisonTransactionDataRepairResourceIntTest(
             postRequestedFor(urlPathEqualTo("/sync/advances/$dpsAdvanceId/write-off"))
               .withRequestBodyJsonPath("writeOffDateTime", writeOffTransaction.transactionTimestamp)
               .withRequestBodyJsonPath("writtenOffBy", writeOffTransaction.lastModifiedBy ?: writeOffTransaction.createdBy)
-              .withRequestBodyJsonPath("writtenOffAmount", writeOffTransaction.amount),
+              .withRequestBodyJsonPath("writtenOffAmount", writeOffTransaction.amount)
+              .withRequestBodyJsonPath("isReversal", false),
           )
         }
 

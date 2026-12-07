@@ -118,7 +118,7 @@ class AdvancesSynchronisationService(
     }
   }
 
-  suspend fun sendWriteOffAdvanceToDps(nomisTransaction: GeneralLedgerTransactionDto) {
+  suspend fun sendWriteOffAdvanceToDps(nomisTransaction: GeneralLedgerTransactionDto, isReversal: Boolean) {
     val telemetry = telemetryOf(
       "nomisTransactionId" to nomisTransaction.transactionId,
       "nomisTransactionEntrySequence" to nomisTransaction.transactionEntrySequence,
@@ -140,7 +140,7 @@ class AdvancesSynchronisationService(
           writeOffDateTime = nomisTransaction.transactionTimestamp,
           writtenOffBy = nomisTransaction.lastModifiedBy ?: nomisTransaction.createdBy,
           writtenOffAmount = nomisTransaction.amount,
-          isReversal = nomisTransaction.postingType == GeneralLedgerTransactionDto.PostingType.CR,
+          isReversal = isReversal,
         ),
       )
     }

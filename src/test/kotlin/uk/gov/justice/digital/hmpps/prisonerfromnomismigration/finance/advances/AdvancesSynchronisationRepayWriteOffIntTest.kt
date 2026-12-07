@@ -899,7 +899,7 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
       type = "WRT",
       offenderDeductionId = deductionId,
       postingType = GeneralLedgerTransactionDto.PostingType.DR,
-      accountCode = 4104,
+      accountCode = 1502,
     )
 
     @BeforeEach
@@ -912,12 +912,12 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
       financeNomisApiMockServer.stubGetPrisonTransaction(
         transactionId = NOMIS_TRANSACTION_ID,
         response = listOf(
+          writeOffTransaction,
           writeOffTransaction.copy(
             generalLedgerEntrySequence = 2,
             postingType = GeneralLedgerTransactionDto.PostingType.CR,
-            accountCode = 1502,
+            accountCode = 2102,
           ),
-          writeOffTransaction,
         ),
       )
       financeMappingApiMockServer.stubGetByNomisId(NOMIS_TRANSACTION_ID, mapping = null)
@@ -1113,11 +1113,11 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
     }
 
     @Nested
-    @DisplayName("When a WRT TxnType is a credit reversal")
+    @DisplayName("When a WRT transaction has a 4104 reversal entry")
     inner class CreditReversal {
       private val reversal = writeOffTransaction.copy(
         amount = BigDecimal("5.1"),
-        postingType = GeneralLedgerTransactionDto.PostingType.CR,
+        postingType = GeneralLedgerTransactionDto.PostingType.DR,
         accountCode = 4104,
         description = "REV TEST - ADJUST",
         createdBy = "TEST_USER",
@@ -1131,7 +1131,7 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
           response = listOf(
             reversal.copy(
               generalLedgerEntrySequence = 2,
-              postingType = GeneralLedgerTransactionDto.PostingType.DR,
+              postingType = GeneralLedgerTransactionDto.PostingType.CR,
               accountCode = 1502,
             ),
             reversal,
@@ -1142,7 +1142,7 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
       @Nested
       inner class HappyPath {
         @Test
-        fun `will synchronise the credit reversal and send a write-off reversal`() {
+        fun `will synchronise the debit entry as a write-off reversal`() {
           sendWriteOffEvent()
           waitForAnyProcessingToComplete("finance-advances-synchronisation-updated-success")
 

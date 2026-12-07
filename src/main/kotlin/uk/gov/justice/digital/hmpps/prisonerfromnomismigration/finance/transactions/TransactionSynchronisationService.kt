@@ -182,10 +182,11 @@ class TransactionSynchronisationService(
 
   suspend fun glTransactionOnlyProcessing(event: TransactionEvent, eventType: String) {
     if (processAdvanceTransaction && event.isWrittenOffTransaction()) {
-      val nomisGLTransactionDto =
-        nomisApiService.getPrisonTransactions(event.transactionId).firstOrNull { it.isWriteOffAccountEntry() }
-          ?: throw NotFoundException("No GL transaction found in nomis for transactionId=${event.transactionId}")
-      advancesSynchronisationService.sendWriteOffAdvanceToDps(nomisGLTransactionDto)
+      val writeOffEntries = nomisApiService.getPrisonTransactions(event.transactionId)
+        .filter { it.type == "WRT" }
+        .ifEmpty { throw NotFoundException("No WRT GL transaction found in nomis for transactionId=${event.transactionId}") }
+      val entry = writeOffEntries.firstOrNull { it.isWriteOffReversalAccountEntry() } ?: writeOffEntries.first()
+      advancesSynchronisationService.sendWriteOffAdvanceToDps(entry, isReversal = entry.isWriteOffReversalAccountEntry())
     } else {
       telemetryClient.trackEvent(
         "transactions-synchronisation-gl-$eventType-ignored",
@@ -367,6 +368,6 @@ fun OffenderTransactionDto.isAddHoldTransaction() = type == "HOA" || type == "WH
 fun OffenderTransactionDto.isReleaseHoldTransaction() = type == "HOR" || type == "WFR"
 fun OffenderTransactionDto.isRepaymentTransaction() = type == "DED" && amount.compareTo(BigDecimal.ZERO) != 0
 fun TransactionEvent.isWrittenOffTransaction() = transactionType == "WRT"
-private fun GeneralLedgerTransactionDto.isWriteOffAccountEntry() = accountCode == 4104
+private fun GeneralLedgerTransactionDto.isWriteOffReversalAccountEntry() = accountCode == 4104 && postingType == GeneralLedgerTransactionDto.PostingType.DR
 
 data class EncapsulatedTransaction(val transactionEvent: TransactionEvent, val requestId: UUID, val eventType: String)
