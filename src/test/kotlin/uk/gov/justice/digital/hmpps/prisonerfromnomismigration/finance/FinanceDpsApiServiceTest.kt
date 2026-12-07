@@ -424,7 +424,7 @@ class FinanceDpsApiServiceTest {
             .withRequestBodyJsonPath("transactionId", 3456)
             .withRequestBodyJsonPath("entrySequence", 2)
             .withRequestBodyJsonPath("amount", "2")
-            .withRequestBodyJsonPath("prisonerPostingType", "DR")
+            .withRequestBodyJsonPath("isReversal", "false")
             .withRequestBodyJsonPath("caseloadId", "LEI")
             .withRequestBodyJsonPath("description", "Repayment of advance")
             .withRequestBodyJsonPath("createdBy", "KE12345")
