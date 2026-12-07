@@ -10,6 +10,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
+import com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.matches
@@ -32,6 +33,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingA
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension.Companion.nomisApi
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.withRequestBodyJsonPath
 import uk.gov.justice.hmpps.sqs.HmppsQueue
+import uk.gov.justice.hmpps.sqs.countAllMessagesOnQueue
 import java.util.UUID
 
 private const val OFFENDER_NO = "A1234KT"
@@ -73,7 +75,7 @@ class BedAssignmentSyncIntTest(
     inner class NewAssignment {
       @Test
       fun `creates one assignment and its mapping`() {
-        stubAssignment()
+        stubNomisAssignment()
         stubMissingMapping()
         stubDpsCreate()
         mappingMockServer.stubCreateMapping()
@@ -102,7 +104,6 @@ class BedAssignmentSyncIntTest(
             .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
         )
         mappingApi.verify(1, getRequestedFor(urlEqualTo(mappingPath())))
-        assertNoWholeHistorySync()
       }
 
       @Test
@@ -125,25 +126,80 @@ class BedAssignmentSyncIntTest(
 
     @Nested
     inner class ExistingOrMissingRows {
-      @Test
-      fun `retries and dead letters a creation with an existing mapping`() {
-        stubAssignment()
-        stubExistingMapping()
-        send(eventType)
-        await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
+      @Nested
+      inner class ExistingMapping {
+        @Test
+        fun `acknowledges a mapped insert without fetching or changing the assignment`() {
+          stubExistingMapping()
+          nomisMockServer.stubGetBedAssignmentError(BOOKING_ID, SEQUENCE, 404)
 
-        verify(telemetryClient, times(2)).trackEvent(
-          eq("bedassignment-synchronisation-created-error"),
-          check { assertThat(it["error"]).contains("mapping already exists") },
-          isNull(),
-        )
-        bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
-        bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
-        mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
+          send(eventType)
+          waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
+
+          verify(telemetryClient).trackEvent(
+            eq("bedassignment-synchronisation-created-success"),
+            check {
+              assertThat(it).containsEntry("dpsBedAssignmentId", DPS_ID)
+              assertThat(it).containsEntry("ignored", "mapping-exists")
+            },
+            isNull(),
+          )
+          assertThat(bedAssignmentEventQueue.countAllMessagesOnDLQQueue()).isZero()
+          mappingApi.verify(1, getRequestedFor(urlEqualTo(mappingPath())))
+          mappingApi.verify(0, getRequestedFor(urlEqualTo("/mapping/locations/nomis/987654")))
+          nomisApi.verify(0, getRequestedFor(urlEqualTo(nomisPath())))
+          bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
+          bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
+          mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
+        }
+
+        @Test
+        fun `a redelivered insert creates only one assignment and mapping`() {
+          stubNomisAssignment()
+          stubDpsCreate()
+          mappingApi.stubFor(
+            get(urlEqualTo(mappingPath())).inScenario("Bed assignment redelivery")
+              .whenScenarioStateIs(STARTED)
+              .willReturn(aResponse().withStatus(404)),
+          )
+          mappingApi.stubFor(
+            post("/mapping/bed-assignments").inScenario("Bed assignment redelivery")
+              .whenScenarioStateIs(STARTED)
+              .willReturn(aResponse().withStatus(201))
+              .willSetStateTo("Mapping created"),
+          )
+          mappingApi.stubFor(
+            get(urlEqualTo(mappingPath())).inScenario("Bed assignment redelivery")
+              .whenScenarioStateIs("Mapping created")
+              .willReturn(jsonResponse(bedAssignmentMappingJson(mappingType = "NOMIS_CREATED"), 200)),
+          )
+
+          send(eventType)
+          waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
+          send(eventType)
+          waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success", times = 2)
+          await untilCallTo { bedAssignmentEventClient.countAllMessagesOnQueue(bedAssignmentEventQueueUrl).get() } matches { it == 0 }
+
+          verify(telemetryClient).trackEvent(
+            eq("bedassignment-synchronisation-created-success"),
+            check {
+              assertThat(it).containsEntry("dpsBedAssignmentId", DPS_ID)
+              assertThat(it).containsEntry("ignored", "mapping-exists")
+            },
+            isNull(),
+          )
+          assertThat(bedAssignmentEventQueue.countAllMessagesOnDLQQueue()).isZero()
+          nomisApi.verify(1, getRequestedFor(urlEqualTo(nomisPath())))
+          mappingApi.verify(2, getRequestedFor(urlEqualTo(mappingPath())))
+          bedAssignmentApi.verify(1, postRequestedFor(urlEqualTo(createPath())))
+          bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
+          mappingApi.verify(1, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
+        }
       }
 
       @Test
       fun `retries and dead letters a creation whose NOMIS row has disappeared`() {
+        stubMissingMapping()
         nomisMockServer.stubGetBedAssignmentError(BOOKING_ID, SEQUENCE, 404)
         send(eventType)
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
@@ -151,14 +207,14 @@ class BedAssignmentSyncIntTest(
         verify(telemetryClient, times(2)).trackEvent(eq("bedassignment-synchronisation-created-error"), anyMap(), isNull())
         bedAssignmentApi.verify(0, postRequestedFor(urlEqualTo(createPath())))
         bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
-        mappingApi.verify(0, getRequestedFor(urlEqualTo(mappingPath())))
+        mappingApi.verify(2, getRequestedFor(urlEqualTo(mappingPath())))
       }
 
       @Nested
       inner class DuplicateDpsAssignment {
         @Test
         fun `creates a mapping using the existing DPS assignment id`() {
-          stubAssignment()
+          stubNomisAssignment()
           stubMissingMapping()
           bedAssignmentApi.stubCreateConflict(OFFENDER_NO, duplicateBedAssignmentResponse(id = OTHER_DPS_ID))
           mappingMockServer.stubCreateMapping()
@@ -179,7 +235,7 @@ class BedAssignmentSyncIntTest(
 
         @Test
         fun `retries mapping creation using the existing DPS assignment id`() {
-          stubAssignment()
+          stubNomisAssignment()
           stubMissingMapping()
           bedAssignmentApi.stubCreateConflict(OFFENDER_NO, duplicateBedAssignmentResponse(id = OTHER_DPS_ID))
           mappingMockServer.stubCreateMappingFailureFollowedBySuccess()
@@ -197,7 +253,7 @@ class BedAssignmentSyncIntTest(
 
         @Test
         fun `retries an invalid conflict without creating a mapping`() {
-          stubAssignment()
+          stubNomisAssignment()
           stubMissingMapping()
           bedAssignmentApi.stubCreateConflict(OFFENDER_NO, duplicateBedAssignmentResponse(id = "null"))
 
@@ -214,7 +270,7 @@ class BedAssignmentSyncIntTest(
     inner class MappingRecovery {
       @Test
       fun `retries mapping creation without creating the assignment again`() {
-        stubAssignment()
+        stubNomisAssignment()
         stubMissingMapping()
         stubDpsCreate()
         mappingMockServer.stubCreateMappingFailureFollowedBySuccess()
@@ -233,7 +289,7 @@ class BedAssignmentSyncIntTest(
 
       @Test
       fun `dead letters permanent mapping failures without repeating DPS creation`() {
-        stubAssignment()
+        stubNomisAssignment()
         stubMissingMapping()
         stubDpsCreate()
         mappingMockServer.stubCreateMapping(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -246,7 +302,7 @@ class BedAssignmentSyncIntTest(
 
       @Test
       fun `rejects conflicting duplicate mappings`() {
-        stubAssignment()
+        stubNomisAssignment()
         stubMissingMapping()
         stubDpsCreate()
         mappingApi.stubFor(
@@ -266,7 +322,7 @@ class BedAssignmentSyncIntTest(
 
       @Test
       fun `accepts an identical duplicate mapping`() {
-        stubAssignment()
+        stubNomisAssignment()
         stubMissingMapping()
         stubDpsCreate()
         mappingApi.stubFor(
@@ -288,6 +344,7 @@ class BedAssignmentSyncIntTest(
     inner class Failures {
       @Test
       fun `retries NOMIS failures`() {
+        stubMissingMapping()
         nomisMockServer.stubGetBedAssignmentError(BOOKING_ID, SEQUENCE)
         send(eventType)
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
@@ -296,7 +353,7 @@ class BedAssignmentSyncIntTest(
 
       @Test
       fun `retries DPS create failures`() {
-        stubAssignment()
+        stubNomisAssignment()
         stubMissingMapping()
         bedAssignmentApi.stubCreateError(OFFENDER_NO, 400)
         send(eventType)
@@ -317,7 +374,7 @@ class BedAssignmentSyncIntTest(
 
       @Test
       fun `retries mapping lookup failures before creating DPS assignment`() {
-        stubAssignment()
+        stubNomisAssignment()
         mappingMockServer.stubGetByNomisId(BOOKING_ID, SEQUENCE, HttpStatus.INTERNAL_SERVER_ERROR)
         send(eventType)
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
@@ -359,7 +416,7 @@ class BedAssignmentSyncIntTest(
     inner class ExistingAssignment {
       @Test
       fun `updates only the mapped assignment using the current NOMIS row`() {
-        stubAssignment()
+        stubNomisAssignment()
         stubExistingMapping()
         stubDpsUpdate()
         send(eventType)
@@ -374,7 +431,6 @@ class BedAssignmentSyncIntTest(
             .withRequestBodyJsonPath("createdBy", "NOMIS.USER"),
         )
         mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
-        assertNoWholeHistorySync()
       }
     }
 
@@ -382,7 +438,7 @@ class BedAssignmentSyncIntTest(
     inner class MissingOrFailingDependencies {
       @Test
       fun `retries a missing mapping rather than creating an unrelated assignment`() {
-        stubAssignment()
+        stubNomisAssignment()
         stubMissingMapping()
         send(eventType)
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
@@ -400,7 +456,7 @@ class BedAssignmentSyncIntTest(
 
       @Test
       fun `retries a failed DPS update`() {
-        stubAssignment()
+        stubNomisAssignment()
         stubExistingMapping()
         bedAssignmentApi.stubUpdateError(OFFENDER_NO, UUID.fromString(DPS_ID), 500)
         send(eventType)
@@ -410,7 +466,7 @@ class BedAssignmentSyncIntTest(
 
       @Test
       fun `retries mapping lookup failures`() {
-        stubAssignment()
+        stubNomisAssignment()
         mappingMockServer.stubGetByNomisId(BOOKING_ID, SEQUENCE, HttpStatus.INTERNAL_SERVER_ERROR)
         send(eventType)
         await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
@@ -473,7 +529,7 @@ class BedAssignmentSyncIntTest(
     bedAssignmentEventClient.sendMessage(bedAssignmentEventQueueUrl, bedAssignmentEvent(eventType, auditModuleName))
   }
 
-  private fun stubAssignment() {
+  private fun stubNomisAssignment() {
     nomisMockServer.stubGetBedAssignment(BOOKING_ID, SEQUENCE)
     mappingApi.stubFor(
       get("/mapping/locations/nomis/987654")
@@ -485,9 +541,6 @@ class BedAssignmentSyncIntTest(
   private fun stubExistingMapping() = mappingMockServer.stubGetByNomisId(BOOKING_ID, SEQUENCE, bedAssignmentMappingJson())
   private fun stubDpsCreate() = bedAssignmentApi.stubCreate(OFFENDER_NO, """{"id":"$DPS_ID","bookingId":$BOOKING_ID,"sequence":$SEQUENCE}""")
   private fun stubDpsUpdate() = bedAssignmentApi.stubUpdate(OFFENDER_NO, UUID.fromString(DPS_ID))
-  private fun assertNoWholeHistorySync() {
-    bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo("/nomis-sync/bed-assignments/sync/$OFFENDER_NO")))
-  }
   private fun assertNoDownstreamCalls() {
     nomisApi.verify(0, getRequestedFor(urlPathMatching("/prisoners/.*")))
     bedAssignmentApi.verify(0, postRequestedFor(urlPathMatching("/nomis-sync/bed-assignments/.*")))

@@ -39,10 +39,14 @@ class BedAssignmentSyncService(
   }
 
   suspend fun create(event: BedAssignmentEvent) = synchronise(event, "created") { telemetry ->
-    val assignment = bedAssignmentNomisApiService.getBedAssignment(event.bookingId, event.bedAssignmentSeq)
-    check(mappingApiService.getMappingByNomisIdOrNull(event.bookingId, event.bedAssignmentSeq) == null) {
-      "Bed-assignment mapping already exists for booking ${event.bookingId}, sequence ${event.bedAssignmentSeq}"
+    val existingMapping = mappingApiService.getMappingByNomisIdOrNull(event.bookingId, event.bedAssignmentSeq)
+    if (existingMapping != null) {
+      telemetry["dpsBedAssignmentId"] = existingMapping.dpsBedAssignmentId
+      telemetry["ignored"] = "mapping-exists"
+      return@synchronise
     }
+
+    val assignment = bedAssignmentNomisApiService.getBedAssignment(event.bookingId, event.bedAssignmentSeq)
     val dpsAssignment = toDps(assignment, toDpsLocation(assignment.livingUnitId))
     val result = dpsApiService.create(event.offenderIdDisplay, dpsAssignment)
     check(result.bookingId == event.bookingId && result.sequence == event.bedAssignmentSeq) {

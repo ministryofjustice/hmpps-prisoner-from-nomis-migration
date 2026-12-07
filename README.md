@@ -336,13 +336,15 @@ per distinct living-unit ID; missing mappings become null, while lookup failures
 and invalid UUIDs fail the operation. Historical negative IDs, nullable fields,
 raw reason codes and the NOMIS creation username are preserved.
 
-`BED_ASSIGNMENT_HISTORY-INSERTED` and `BED_ASSIGNMENT_HISTORY-UPDATED` re-read
-the individual NOMIS assignment. An insert creates the DPS assignment and mapping;
-it fails if the NOMIS row is missing or a mapping already exists. Updates require
-an existing mapping. If DPS reports the assignment already exists, the insert
-creates a mapping using the reported DPS ID. Mapping-only retries preserve that ID without
-repeating the create call. Events originating in DPS or without audit information
-are skipped.
+`BED_ASSIGNMENT_HISTORY-INSERTED` first checks for an existing mapping and skips
+already-mapped assignments as an idempotent success, without re-reading NOMIS or
+changing DPS. Otherwise it re-reads the individual NOMIS assignment and creates the
+DPS assignment and mapping; it fails if the NOMIS row is missing.
+
+`BED_ASSIGNMENT_HISTORY-UPDATED` re-reads the NOMIS assignment and requires an
+existing mapping.
+
+Events originating in DPS or without audit information are skipped.
 
 Configure `API_BASE_URL_BEDASSIGNMENT`, `BEDASSIGNMENT_CLIENT_ID` and
 `BEDASSIGNMENT_CLIENT_SECRET`; the client needs `CELL_MOVEMENTS__SYNC__RW`.
