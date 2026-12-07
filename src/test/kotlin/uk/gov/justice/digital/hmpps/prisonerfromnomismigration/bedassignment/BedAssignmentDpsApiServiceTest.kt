@@ -143,10 +143,73 @@ class BedAssignmentDpsApiServiceTest {
     }
 
     @Test
-    fun `propagates duplicate assignment conflicts`() = runTest {
-      bedAssignmentApi.stubCreateError(OFFENDER_NO, 409)
+    fun `returns the existing id for a duplicate assignment`() = runTest {
+      bedAssignmentApi.stubCreateConflict(OFFENDER_NO, duplicateBedAssignmentResponse())
 
-      assertThrows<WebClientResponseException.Conflict> {
+      val response = apiService.create(OFFENDER_NO, nomisBedAssignment())
+
+      assertThat(response.id.toString()).isEqualTo(DPS_ID)
+      assertThat(response.bookingId).isEqualTo(123456L)
+      assertThat(response.sequence).isEqualTo(1)
+    }
+
+    @Test
+    fun `rejects a conflict for a different NOMIS key`() = runTest {
+      for (body in listOf(
+        duplicateBedAssignmentResponse(offenderNo = "B2345CD"),
+        duplicateBedAssignmentResponse(bookingId = "456"),
+        duplicateBedAssignmentResponse(sequence = "2"),
+      )) {
+        bedAssignmentApi.resetAll()
+        bedAssignmentApi.stubCreateConflict(OFFENDER_NO, body)
+
+        assertThrows<IllegalStateException> {
+          apiService.create(OFFENDER_NO, nomisBedAssignment())
+        }
+      }
+    }
+
+    @Test
+    fun `rejects a conflict with an invalid existing id`() = runTest {
+      for (id in listOf("null", "not-a-uuid")) {
+        bedAssignmentApi.resetAll()
+        bedAssignmentApi.stubCreateConflict(OFFENDER_NO, duplicateBedAssignmentResponse(id = id))
+
+        assertThrows<IllegalArgumentException> {
+          apiService.create(OFFENDER_NO, nomisBedAssignment())
+        }
+      }
+    }
+
+    @Test
+    fun `rejects a conflict without an existing id`() = runTest {
+      for (body in listOf(
+        duplicateBedAssignmentResponse(id = ""),
+        """{"status":409,"errorCode":"DuplicateBedAssignment","moreInfo":{"prisonerNumber":"$OFFENDER_NO","bookingId":"123456","sequence":"1"}}""",
+      )) {
+        bedAssignmentApi.resetAll()
+        bedAssignmentApi.stubCreateConflict(OFFENDER_NO, body)
+
+        assertThrows<IllegalStateException> {
+          apiService.create(OFFENDER_NO, nomisBedAssignment())
+        }
+      }
+    }
+
+    @Test
+    fun `rejects a conflict that is not a duplicate assignment`() = runTest {
+      bedAssignmentApi.stubCreateConflict(OFFENDER_NO, duplicateBedAssignmentResponse(errorCode = "AnotherConflict"))
+
+      assertThrows<IllegalStateException> {
+        apiService.create(OFFENDER_NO, nomisBedAssignment())
+      }
+    }
+
+    @Test
+    fun `rejects a malformed duplicate response`() = runTest {
+      bedAssignmentApi.stubCreateConflict(OFFENDER_NO, "not json")
+
+      assertThrows<tools.jackson.core.JacksonException> {
         apiService.create(OFFENDER_NO, nomisBedAssignment())
       }
     }
@@ -216,3 +279,18 @@ class BedAssignmentDpsApiServiceTest {
     createdBy = "NOMIS.USER",
   )
 }
+
+fun duplicateBedAssignmentResponse(
+  offenderNo: String = OFFENDER_NO,
+  bookingId: String = "123456",
+  sequence: String = "1",
+  id: String = DPS_ID,
+  errorCode: String = "DuplicateBedAssignment",
+) = """
+  {
+    "status":409,
+    "errorCode":"$errorCode",
+    "userMessage":"Conflict: duplicate assignment",
+    "moreInfo":{"prisonerNumber":"$offenderNo","bookingId":"$bookingId","sequence":"$sequence","existingId":"$id"}
+  }
+""".trimIndent()

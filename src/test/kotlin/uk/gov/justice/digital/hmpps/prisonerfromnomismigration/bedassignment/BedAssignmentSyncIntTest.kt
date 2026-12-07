@@ -153,6 +153,61 @@ class BedAssignmentSyncIntTest(
         bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
         mappingApi.verify(0, getRequestedFor(urlEqualTo(mappingPath())))
       }
+
+      @Nested
+      inner class DuplicateDpsAssignment {
+        @Test
+        fun `creates a mapping using the existing DPS assignment id`() {
+          stubAssignment()
+          stubMissingMapping()
+          bedAssignmentApi.stubCreateConflict(OFFENDER_NO, duplicateBedAssignmentResponse(id = OTHER_DPS_ID))
+          mappingMockServer.stubCreateMapping()
+
+          send(eventType)
+          waitForAnyProcessingToComplete("bedassignment-synchronisation-created-success")
+
+          bedAssignmentApi.verify(1, postRequestedFor(urlEqualTo(createPath())))
+          bedAssignmentApi.verify(0, putRequestedFor(urlEqualTo(updatePath())))
+          mappingApi.verify(
+            postRequestedFor(urlEqualTo("/mapping/bed-assignments"))
+              .withRequestBodyJsonPath("dpsBedAssignmentId", OTHER_DPS_ID)
+              .withRequestBodyJsonPath("nomisBookingId", BOOKING_ID)
+              .withRequestBodyJsonPath("nomisSequence", SEQUENCE)
+              .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
+          )
+        }
+
+        @Test
+        fun `retries mapping creation using the existing DPS assignment id`() {
+          stubAssignment()
+          stubMissingMapping()
+          bedAssignmentApi.stubCreateConflict(OFFENDER_NO, duplicateBedAssignmentResponse(id = OTHER_DPS_ID))
+          mappingMockServer.stubCreateMappingFailureFollowedBySuccess()
+
+          send(eventType)
+          waitForAnyProcessingToComplete("bedassignment-synchronisation-mapping-created-success")
+
+          bedAssignmentApi.verify(1, postRequestedFor(urlEqualTo(createPath())))
+          mappingApi.verify(
+            2,
+            postRequestedFor(urlEqualTo("/mapping/bed-assignments"))
+              .withRequestBodyJsonPath("dpsBedAssignmentId", OTHER_DPS_ID),
+          )
+        }
+
+        @Test
+        fun `retries an invalid conflict without creating a mapping`() {
+          stubAssignment()
+          stubMissingMapping()
+          bedAssignmentApi.stubCreateConflict(OFFENDER_NO, duplicateBedAssignmentResponse(id = "null"))
+
+          send(eventType)
+          await untilCallTo { bedAssignmentEventQueue.countAllMessagesOnDLQQueue() } matches { it == 1 }
+
+          bedAssignmentApi.verify(2, postRequestedFor(urlEqualTo(createPath())))
+          mappingApi.verify(0, postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
+        }
+      }
     }
 
     @Nested

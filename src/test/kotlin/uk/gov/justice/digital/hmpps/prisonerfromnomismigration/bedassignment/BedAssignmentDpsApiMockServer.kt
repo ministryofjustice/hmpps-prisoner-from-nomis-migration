@@ -68,6 +68,10 @@ class BedAssignmentDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
     stubFor(post("/nomis-sync/bed-assignments/sync/$offenderNo/assignment").willReturn(status(status)))
   }
 
+  fun stubCreateConflict(offenderNo: String, response: String) {
+    stubFor(post("/nomis-sync/bed-assignments/sync/$offenderNo/assignment").willReturn(jsonResponse(response, 409)))
+  }
+
   fun stubUpdate(offenderNo: String, id: UUID) {
     stubFor(put("/nomis-sync/bed-assignments/sync/$offenderNo/assignment/$id").willReturn(status(200)))
   }

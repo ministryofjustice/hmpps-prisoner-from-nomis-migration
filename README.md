@@ -338,7 +338,8 @@ raw reason codes and the NOMIS creation username are preserved.
 `BED_ASSIGNMENT_HISTORY-INSERTED` and `BED_ASSIGNMENT_HISTORY-UPDATED` re-read
 the individual NOMIS assignment. An insert creates the DPS assignment and mapping;
 it fails if the NOMIS row is missing or a mapping already exists. Updates require
-an existing mapping. Mapping-only retries preserve the created DPS ID without
+an existing mapping. If DPS reports the assignment already exists, the insert
+creates a mapping using the reported DPS ID. Mapping-only retries preserve that ID without
 repeating the create call. Events originating in DPS or without audit information
 are skipped.
 
