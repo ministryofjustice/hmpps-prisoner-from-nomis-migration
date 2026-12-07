@@ -939,7 +939,9 @@ class CorePersonSynchronisationIntTest(
       fun `will retry and send the event to the DLQ without updating CPR`() {
         mappingApi.verify(0, getRequestedFor(urlPathMatching("/mapping/core-person/alias/.*")))
         corePersonCprApiMockServer.verify(0, postRequestedFor(urlPathEqualTo(primaryNameUrl)))
-        assertSentToDlq()
+        await untilAsserted {
+          assertThat(corePersonOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
+        }
       }
 
       @Test
@@ -960,7 +962,9 @@ class CorePersonSynchronisationIntTest(
       @Test
       fun `will retry and send the event to the DLQ without updating CPR`() {
         corePersonCprApiMockServer.verify(0, postRequestedFor(urlPathEqualTo(primaryNameUrl)))
-        assertSentToDlq()
+        await untilAsserted {
+          assertThat(corePersonOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
+        }
       }
 
       @Test
@@ -982,17 +986,13 @@ class CorePersonSynchronisationIntTest(
       @Test
       fun `will retry and send the event to the DLQ`() {
         corePersonCprApiMockServer.verify(2, postRequestedFor(urlPathEqualTo(primaryNameUrl)))
-        assertSentToDlq()
+        await untilAsserted {
+          assertThat(corePersonOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
+        }
       }
 
       @Test
       fun `will track the error for each attempt`() = assertErrorTelemetry(hasNomisId = true, hasCprId = true)
-    }
-
-    private fun assertSentToDlq() {
-      await untilAsserted {
-        assertThat(corePersonOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
-      }
     }
 
     private fun assertErrorTelemetry(hasNomisId: Boolean, hasCprId: Boolean) {

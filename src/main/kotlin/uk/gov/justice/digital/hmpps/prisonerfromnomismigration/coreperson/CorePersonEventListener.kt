@@ -72,7 +72,6 @@ class CorePersonEventListener(
               "OFFENDER_IDENTIFIER-UPDATED" -> aliasIdentifierService.offenderIdentifierUpdated(sqsMessage.Message.fromJson())
 
               "BOOKING_STATUS-UPDATED", "BOOKING_STATUS-INSERTED" -> service.synchroniseBookingUpsert(sqsMessage.Message.fromJson())
-
               "OFFENDER_BOOKING-REASSIGNED" -> service.synchroniseBookingReassigned(sqsMessage.Message.fromJson())
               "BOOKING-DELETED" -> service.synchroniseBookingDeleted(sqsMessage.Message.fromJson())
               "prison-offender-events.prisoner.merged" -> service.synchronisePrisonerMerge(sqsMessage.Message.fromJson())
