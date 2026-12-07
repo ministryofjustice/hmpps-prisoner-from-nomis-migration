@@ -243,6 +243,8 @@ hmpps.sqs:
       dlqMaxReceiveCount: 2
     eventreleaseschedules:
       dlqMaxReceiveCount: 2
+    eventlegalstatus:
+      dlqMaxReceiveCount: 2
     eventpersonlocations:
       dlqMaxReceiveCount: 2
     domaineventpersonalrelationships:

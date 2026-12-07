@@ -47,6 +47,9 @@ generic-service:
     FEATURE_EVENT_RELEASESCHEDULES_RELEASE_DETAILS-INSERTED: false
     FEATURE_EVENT_RELEASESCHEDULES_RELEASE_DETAILS-UPDATED: false
     FEATURE_EVENT_RELEASESCHEDULES_RELEASE_DETAILS-DELETED: false
+    FEATURE_EVENT_LEGALSTATUS_OFFENDER_IMPRISON-STATUSES_INSERTED: false
+    FEATURE_EVENT_LEGALSTATUS_OFFENDER_IMPRISON-STATUSES_UPDATED: false
+    FEATURE_EVENT_LEGALSTATUS_OFFENDER_IMPRISON-STATUSES_DELETED: false
     FEATURE_EVENT_STAFF_MEMBERS-INSERTED: false
     FEATURE_EVENT_STAFF_MEMBERS-UPDATED: false
     FEATURE_EVENT_STAFF_MEMBERS-DELETED: false
@@ -196,6 +199,9 @@ generic-prometheus-alerts:
     releaseschedules:
       - "syscon-devs-prod-prisoner_from_nomis_releaseschedules_queue"
       - "syscon-devs-prod-prisoner_from_nomis_releaseschedules_dl_queue"
+    legalstatus:
+      - "syscon-devs-prod-prisoner_from_nomis_legalstatus_queue"
+      - "syscon-devs-prod-prisoner_from_nomis_legalstatus_dl_queue"
     personlocations:
       - "syscon-devs-prod-prisoner_from_nomis_personlocations_queue"
       - "syscon-devs-prod-prisoner_from_nomis_personlocations_dl_queue"
