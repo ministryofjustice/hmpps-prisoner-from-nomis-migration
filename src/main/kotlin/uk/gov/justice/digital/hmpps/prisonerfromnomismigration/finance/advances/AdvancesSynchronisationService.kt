@@ -140,6 +140,7 @@ class AdvancesSynchronisationService(
           writeOffDateTime = nomisTransaction.transactionTimestamp,
           writtenOffBy = nomisTransaction.lastModifiedBy ?: nomisTransaction.createdBy,
           writtenOffAmount = nomisTransaction.amount,
+          isReversal = nomisTransaction.postingType == GeneralLedgerTransactionDto.PostingType.CR,
         ),
       )
     }
@@ -171,7 +172,7 @@ class AdvancesSynchronisationService(
             description = description,
             createdBy = createdBy,
             createdAt = transactionTimestamp,
-            prisonerPostingType = postingType.toDpsPostingType(),
+            isReversal = postingType == OffenderTransactionDto.PostingType.CR,
           ),
         )
       }
@@ -237,8 +238,3 @@ fun PrisonerAdvanceDto.toSyncAdvanceDto() = SyncCreateAdvanceRecordRequest(
   legacyInformationNumber = informationNumber,
   legacyTransactionId = advanceCreateTransactionId!!,
 )
-
-fun OffenderTransactionDto.PostingType.toDpsPostingType() = when (this) {
-  OffenderTransactionDto.PostingType.CR -> SyncCreateAdvanceRepayRequest.PrisonerPostingType.CR
-  OffenderTransactionDto.PostingType.DR -> SyncCreateAdvanceRepayRequest.PrisonerPostingType.DR
-}
