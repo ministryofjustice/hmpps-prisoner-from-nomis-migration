@@ -8,13 +8,19 @@ import uk.gov.justice.digital.hmpps.testselection.ReportFormat.TEXT
 import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Fallback
 import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Importing
 import uk.gov.justice.digital.hmpps.testselection.SelectedTestSuite.Own
+import uk.gov.justice.digital.hmpps.testselection.SelectionMode.ON
+import uk.gov.justice.digital.hmpps.testselection.SelectionMode.SHADOW
 
 /** The test suites as the GitHub matrix CI runs: `{"tests":["test","testAlerts"]}`. */
 internal fun List<TestSuite>.toGithubMatrix(): String = joinToString(",", """{"tests":[""", "]}") { "\"$it\"" }
 
-/** The plan as the markdown summary that shadow mode writes, with a row for each of the first [maxRows] files. */
-fun SelectionPlan.toMarkdown(maxRows: Int = 100): String = buildString {
-  appendLine("## Test selection (would run ${selectedTestSuites.size} of ${allTestSuites.size} test suites)")
+/**
+ * The plan as the markdown summary that shadow and on mode write, with a row for each of the first [maxRows] files.
+ * Shadow mode says what would run, on mode what runs.
+ */
+fun SelectionPlan.toMarkdown(mode: SelectionMode = SHADOW, maxRows: Int = 100): String = buildString {
+  val verb = if (mode == ON) "running" else "would run"
+  appendLine("## Test selection ($verb ${selectedTestSuites.size} of ${allTestSuites.size} test suites)")
   appendLine()
   val testSuites = selectedTestSuites.joinToString(", ") { "`$it`" }
   appendLine(testSuites.ifEmpty { "No test suites needed." })

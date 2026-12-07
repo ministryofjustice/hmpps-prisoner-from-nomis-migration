@@ -9,18 +9,18 @@ import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.AdminCaseloadResponse
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.CaseloadResponse
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.MemberCaseloadResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.AdminCaseload
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.MemberCaseload
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.NomisAudit
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.PageMetadata
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.PagedModelStaffIdResponse
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.RoleResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.Role
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffAccount
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffDetails
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffAccountCaseload
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffEmail
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffIdResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffIdsPage
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension.Companion.nomisApi
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -29,7 +29,7 @@ import java.time.LocalDateTime
 class StaffNomisApiMockServer(private val jsonMapper: JsonMapper) {
   fun stubGetStaffDetailsById(
     nomisStaffId: Long = 1234,
-    staff: StaffDetails? = staffDetails(nomisStaffId),
+    staff: StaffResponse? = staffDetails(nomisStaffId),
     dpsRolesOnly: Boolean = true,
   ) {
     staff?.apply {
@@ -58,7 +58,7 @@ class StaffNomisApiMockServer(private val jsonMapper: JsonMapper) {
   fun stubGetStaffDetailsByUsername(
     nomisStaffId: Long = 1234,
     username: String = "JOHNSMITH_ADM",
-    staff: StaffDetails? = staffDetails(staffId = nomisStaffId, username = username),
+    staff: StaffResponse? = staffDetails(staffId = nomisStaffId, username = username),
     dpsRolesOnly: Boolean = true,
   ) {
     staff?.apply {
@@ -140,7 +140,7 @@ class StaffNomisApiMockServer(private val jsonMapper: JsonMapper) {
     ),
   )
 
-  fun staffDetails(staffId: Long = 1234, username: String = "JOHNSMITH_ADM") = StaffDetails(
+  fun staffDetails(staffId: Long = 1234, username: String = "JOHNSMITH_ADM") = StaffResponse(
     id = staffId,
     firstName = "JOHN",
     lastName = "SMITH",
@@ -158,24 +158,31 @@ class StaffNomisApiMockServer(private val jsonMapper: JsonMapper) {
         activeCaseloadId = "MDI",
         lastLoggedIn = LocalDateTime.parse("2026-03-17T12:30:00"),
         caseloads = listOf(
-          CaseloadResponse(
+          StaffAccountCaseload(
             caseloadId = "LEI",
             roles = emptyList(),
             audit = audit(),
           ),
-          CaseloadResponse(caseloadId = "MDI", roles = emptyList(), audit = audit()),
-          CaseloadResponse(
+          StaffAccountCaseload(caseloadId = "MDI", roles = emptyList(), audit = audit()),
+          StaffAccountCaseload(
             caseloadId = "NWEB",
             roles = listOf(
-              RoleResponse(code = "DPS_CODE_1", name = "Dps Role 1", audit = audit()),
-              RoleResponse(code = "DPS_CODE_2", name = "Dps Role 2", audit = audit()),
+              Role(code = "DPS_CODE_1", name = "Dps Role 1", audit = audit()),
+              Role(code = "DPS_CODE_2", name = "Dps Role 2", audit = audit()),
             ),
             audit = audit(),
           ),
         ),
-        adminCaseloads = listOf(AdminCaseloadResponse(caseloadId = "LEI", active = true, expiryDate = LocalDate.parse("2029-08-01"), audit = audit())),
+        adminCaseloads = listOf(
+          AdminCaseload(
+            caseloadId = "LEI",
+            active = true,
+            expiryDate = LocalDate.parse("2029-08-01"),
+            audit = audit(),
+          ),
+        ),
         memberCaseloads = listOf(
-          MemberCaseloadResponse(
+          MemberCaseload(
             caseloadId = "MDI",
             active = true,
             startDate = LocalDate.parse("2022-06-02"),

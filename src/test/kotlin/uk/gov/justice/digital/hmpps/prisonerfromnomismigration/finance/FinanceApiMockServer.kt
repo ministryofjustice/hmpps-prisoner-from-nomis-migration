@@ -182,6 +182,7 @@ class FinanceApiMockServer : WireMockServer(WIREMOCK_PORT) {
       transactionId = 3456,
       caseloadId = "LEI",
       entrySequence = 2,
+      isReversal = false,
       description = "Repayment of advance",
       createdBy = "KE12345",
       createdAt = LocalDateTime.of(2024, Month.JUNE, 20, 11, 30),
@@ -190,6 +191,7 @@ class FinanceApiMockServer : WireMockServer(WIREMOCK_PORT) {
       writtenOffAmount = BigDecimal.TWO,
       writtenOffBy = "LF12345",
       writeOffDateTime = LocalDateTime.of(2024, Month.JUNE, 29, 9, 15),
+      isReversal = false,
     )
     fun advanceResponseDto(advanceUuid: UUID = UUID.randomUUID()) = AdvanceRecordResponse(
       id = advanceUuid,

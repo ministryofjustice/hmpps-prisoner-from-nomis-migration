@@ -116,6 +116,35 @@ class SelectiveTestsBehaviourTest {
     }
 
     @Test
+    fun `on writes a summary of what it runs`() {
+      changed("$main/agency/AgencyService.kt", "README.md")
+
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--summary-file=summary.md"))
+        .isEqualTo("""{"tests":["testAgencyRegisters","testVisitBalance"]}""")
+      assertThat(summary()).isEqualTo(
+        """
+        ## Test selection (running 2 of 3 test suites)
+
+        `testAgencyRegisters`, `testVisitBalance`
+
+        | File | Rule | Test suites |
+        | --- | --- | --- |
+        | $main/agency/AgencyService.kt | domain package agency | `testAgencyRegisters`, `testVisitBalance` (imports agency/AgencyService.kt) |
+        | README.md | documentation | none |
+        """.trimIndent(),
+      )
+    }
+
+    @Test
+    fun `on summary explains why everything runs`() {
+      changed("build.gradle.kts")
+
+      gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--summary-file=summary.md")
+
+      assertThat(summary()).contains("## Test selection (running 3 of 3 test suites)", "Everything runs: ")
+    }
+
+    @Test
     fun `on prints every test suite when a changed file affects them all`() {
       changed("$main/agency/AgencySibling.kt", "build.gradle.kts")
 
@@ -301,6 +330,47 @@ class SelectiveTestsBehaviourTest {
 
       assertThat(summary().replace(dir.canonicalPath, "<dir>"))
         .contains("Everything runs: the import graph could not be built: <dir>/$test/agency/AgencyIntTest.kt: Cannot read")
+    }
+  }
+
+  @Nested
+  inner class SelectionFailure {
+    private fun changedFilesThatCannotBeRead() = File(dir, "changed.txt").mkdirs()
+
+    @Test
+    fun `on prints every test suite and writes a warning when the selection fails`() {
+      changedFilesThatCannotBeRead()
+
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--summary-file=summary.md"))
+        .isEqualTo(everyTestSuite)
+
+      assertThat(summary()).startsWith("## Test selection failed, running every test suite")
+    }
+
+    @Test
+    fun `shadow prints every test suite and writes a warning when the selection fails`() {
+      changedFilesThatCannotBeRead()
+
+      assertThat(gradle("selectTests", "--mode=shadow", "--changed-files=changed.txt", "--summary-file=summary.md"))
+        .isEqualTo(everyTestSuite)
+
+      assertThat(summary()).startsWith("## Test selection failed, running every test suite")
+    }
+
+    @Test
+    fun `a failed selection without a summary file only prints`() {
+      changedFilesThatCannotBeRead()
+
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo(everyTestSuite)
+    }
+
+    @Test
+    fun `off ignores the changes list, so it cannot fail`() {
+      changedFilesThatCannotBeRead()
+
+      assertThat(gradle("selectTests", "--mode=off", "--changed-files=changed.txt", "--summary-file=summary.md"))
+        .isEqualTo(everyTestSuite)
+      assertThat(File(dir, "summary.md")).doesNotExist()
     }
   }
 

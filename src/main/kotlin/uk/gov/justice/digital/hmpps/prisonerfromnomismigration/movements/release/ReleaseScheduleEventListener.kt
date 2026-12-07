@@ -9,6 +9,7 @@ import tools.jackson.module.kotlin.readValue
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.EventFeatureSwitch
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.SQSMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.asCompletableFuture
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseDetailsRetryMappingMessageTypes.RETRY_MAPPING_RELEASE_DETAILS
 import java.util.concurrent.CompletableFuture
 
 @Service
@@ -41,10 +42,18 @@ class ReleaseScheduleEventListener(
             log.info("Feature switch is disabled for event {}", eventType)
           }
         }
-        else -> log.info("Received a message I wasn't expecting {}", sqsMessage.Type)
+        else -> retryMapping(sqsMessage.Type, sqsMessage.Message)
       }
     }
   }
 
+  private suspend fun retryMapping(type: String, message: String) = when (ReleaseDetailsRetryMappingMessageTypes.valueOf(type)) {
+    RETRY_MAPPING_RELEASE_DETAILS -> syncService.retryCreateMapping(message.fromJson())
+  }
+
   private inline fun <reified T> String.fromJson(): T = jsonMapper.readValue(this)
+}
+
+enum class ReleaseDetailsRetryMappingMessageTypes {
+  RETRY_MAPPING_RELEASE_DETAILS,
 }

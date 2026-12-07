@@ -6,7 +6,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-01.97.427ca01"
+    "version" : "2026-12-04.104.3a803ff"
   },
   "servers" : [ {
     "url" : "https://release-scheduler-api-dev.hmpps.service.justice.gov.uk",
@@ -524,6 +524,10 @@
           "legacyBookingId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "legacySequenceNumber" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           }
         },
         "required" : [ "dpsId", "legacyBookingId" ]

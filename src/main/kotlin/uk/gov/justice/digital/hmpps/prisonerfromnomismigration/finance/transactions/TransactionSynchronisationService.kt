@@ -182,8 +182,9 @@ class TransactionSynchronisationService(
 
   suspend fun glTransactionOnlyProcessing(event: TransactionEvent, eventType: String) {
     if (processAdvanceTransaction && event.isWrittenOffTransaction()) {
-      val nomisGLTransactionDto = nomisApiService.getPrisonTransactions(event.transactionId).firstOrNull()
-        ?: throw NotFoundException("No GL transaction found in nomis for transactionId=${event.transactionId}")
+      val nomisGLTransactionDto =
+        nomisApiService.getPrisonTransactions(event.transactionId).firstOrNull { it.isWriteOffAccountEntry() }
+          ?: throw NotFoundException("No GL transaction found in nomis for transactionId=${event.transactionId}")
       advancesSynchronisationService.sendWriteOffAdvanceToDps(nomisGLTransactionDto)
     } else {
       telemetryClient.trackEvent(
@@ -366,5 +367,6 @@ fun OffenderTransactionDto.isAddHoldTransaction() = type == "HOA" || type == "WH
 fun OffenderTransactionDto.isReleaseHoldTransaction() = type == "HOR" || type == "WFR"
 fun OffenderTransactionDto.isRepaymentTransaction() = type == "DED" && amount.compareTo(BigDecimal.ZERO) != 0
 fun TransactionEvent.isWrittenOffTransaction() = transactionType == "WRT"
+private fun GeneralLedgerTransactionDto.isWriteOffAccountEntry() = accountCode == 4104
 
 data class EncapsulatedTransaction(val transactionEvent: TransactionEvent, val requestId: UUID, val eventType: String)

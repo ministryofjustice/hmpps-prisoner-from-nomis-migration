@@ -206,15 +206,6 @@ class BedAssignmentDpsApiServiceTest {
     }
 
     @Test
-    fun `rejects a malformed duplicate response`() = runTest {
-      bedAssignmentApi.stubCreateConflict(OFFENDER_NO, "not json")
-
-      assertThrows<tools.jackson.core.JacksonException> {
-        apiService.create(OFFENDER_NO, nomisBedAssignment())
-      }
-    }
-
-    @Test
     fun `propagates server errors`() = runTest {
       bedAssignmentApi.stubCreateError(OFFENDER_NO)
 

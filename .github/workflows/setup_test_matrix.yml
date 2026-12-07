@@ -67,7 +67,15 @@ jobs:
             RUN_ALL=true
           fi
           [[ -f "$CHANGED_FILES" ]] || : > "$CHANGED_FILES"
-          ARGS=(--mode="${TEST_SELECTION:-shadow}" --changed-files="$CHANGED_FILES" --summary-file="$SUMMARY_FILE")
+          MODE="${TEST_SELECTION:-shadow}"
+          case "$MODE" in
+            off|shadow|on) ;;
+            *)
+              echo "## Unrecognised TEST_SELECTION '$MODE', running every test suite" >> "$GITHUB_STEP_SUMMARY"
+              MODE=off
+              ;;
+          esac
+          ARGS=(--mode="$MODE" --changed-files="$CHANGED_FILES" --summary-file="$SUMMARY_FILE")
           if [[ "$RUN_ALL" == "true" ]]; then ARGS+=(--run-all); fi
           MATRIX=$(./gradlew -q selectTests "${ARGS[@]}" | grep '^{"tests"')
           echo "taskoutput=$MATRIX" >> "$GITHUB_OUTPUT"

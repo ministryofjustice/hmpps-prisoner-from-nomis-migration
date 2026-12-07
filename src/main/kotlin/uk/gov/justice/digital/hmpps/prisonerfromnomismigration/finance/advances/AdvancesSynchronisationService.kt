@@ -140,6 +140,7 @@ class AdvancesSynchronisationService(
           writeOffDateTime = nomisTransaction.transactionTimestamp,
           writtenOffBy = nomisTransaction.lastModifiedBy ?: nomisTransaction.createdBy,
           writtenOffAmount = nomisTransaction.amount,
+          isReversal = nomisTransaction.postingType == GeneralLedgerTransactionDto.PostingType.CR,
         ),
       )
     }
@@ -160,18 +161,21 @@ class AdvancesSynchronisationService(
       val mapping = mappingService.getByNomisId(advance.id)
       telemetry["dpsAdvanceId"] = mapping.dpsId
 
-      dpsApiService.repayAdvance(
-        UUID.fromString(mapping.dpsId),
-        SyncCreateAdvanceRepayRequest(
-          transactionId = nomisTransaction.transactionId,
-          entrySequence = nomisTransaction.transactionEntrySequence,
-          amount = nomisTransaction.amount,
-          caseloadId = nomisTransaction.caseloadId,
-          description = nomisTransaction.description,
-          createdBy = nomisTransaction.createdBy,
-          createdAt = nomisTransaction.transactionTimestamp,
-        ),
-      )
+      with(nomisTransaction) {
+        dpsApiService.repayAdvance(
+          UUID.fromString(mapping.dpsId),
+          SyncCreateAdvanceRepayRequest(
+            transactionId = transactionId,
+            entrySequence = transactionEntrySequence,
+            amount = amount,
+            caseloadId = caseloadId,
+            description = description,
+            createdBy = createdBy,
+            createdAt = transactionTimestamp,
+            isReversal = postingType == OffenderTransactionDto.PostingType.CR,
+          ),
+        )
+      }
     }
   }
 
