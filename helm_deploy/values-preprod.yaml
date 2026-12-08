@@ -62,6 +62,9 @@ generic-service:
     FEATURE_EVENT_RELEASESCHEDULES_RELEASE_DETAILS-INSERTED: false
     FEATURE_EVENT_RELEASESCHEDULES_RELEASE_DETAILS-UPDATED: false
     FEATURE_EVENT_RELEASESCHEDULES_RELEASE_DETAILS-DELETED: false
+    FEATURE_EVENT_LEGALSTATUS_OFFENDER_IMPRISON-STATUSES_INSERTED: false
+    FEATURE_EVENT_LEGALSTATUS_OFFENDER_IMPRISON-STATUSES_UPDATED: false
+    FEATURE_EVENT_LEGALSTATUS_OFFENDER_IMPRISON-STATUSES_DELETED: false
 
   scheduledDowntime:
     # Temporarily set to false to enable prisoner transaction reconciliation testing in preprod
@@ -184,6 +187,9 @@ generic-prometheus-alerts:
     releaseschedules:
       - "syscon-devs-preprod-prisoner_from_nomis_releaseschedules_queue"
       - "syscon-devs-preprod-prisoner_from_nomis_releaseschedules_dl_queue"
+    legalstatus:
+      - "syscon-devs-preprod-prisoner_from_nomis_legalstatus_queue"
+      - "syscon-devs-preprod-prisoner_from_nomis_legalstatus_dl_queue"
     personlocations:
       - "syscon-devs-preprod-prisoner_from_nomis_personlocations_queue"
       - "syscon-devs-preprod-prisoner_from_nomis_personlocations_dl_queue"
