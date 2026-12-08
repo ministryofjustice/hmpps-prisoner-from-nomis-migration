@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-07.2473.e594892"
+    "version" : "2026-12-08.2477.f4b528f"
   },
   "servers" : [ {
     "url" : "https://nomis-prisoner-api-dev.prison.service.justice.gov.uk",
@@ -24122,6 +24122,68 @@
         }
       }
     },
+    "/movements/{offenderNo}/release" : {
+      "get" : {
+        "tags" : [ "release-details-resource" ],
+        "summary" : "Get release details and history for an offender",
+        "description" : "Get the current release details and history for each of an offender's bookings. This is used to migrate release schedules to DPS. Requires role NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        "operationId" : "getOffenderRelease",
+        "parameters" : [ {
+          "name" : "offenderNo",
+          "in" : "path",
+          "description" : "Offender number (NOMS ID)",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Offender number (NOMS ID)",
+            "example" : "A1234BC"
+          },
+          "example" : "A1234BC"
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Offender release details returned",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OffenderReleaseResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden, requires role NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Offender not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/movements/{offenderNo}/person-locations" : {
       "get" : {
         "tags" : [ "offender-person-locations-resource" ],
@@ -47258,6 +47320,141 @@
         },
         "required" : [ "activeBooking", "applicationDate", "applicationStatus", "applicationType", "audit", "bookingId", "eventSubType", "fromDate", "latestBooking", "prisonId", "releaseTime", "returnTime", "tapApplicationId", "toDate" ]
       },
+      "BookingReleaseResponse" : {
+        "type" : "object",
+        "description" : "Release details and history for a booking",
+        "properties" : {
+          "bookingId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Booking ID"
+          },
+          "activeBooking" : {
+            "type" : "boolean",
+            "description" : "Whether this is an active booking"
+          },
+          "latestBooking" : {
+            "type" : "boolean",
+            "description" : "Whether this is the latest booking"
+          },
+          "createDatetime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When the booking was created"
+          },
+          "releaseDetails" : {
+            "description" : "Current release details, without the user's active caseload. Null when only history exists, which is corrupt data in NOMIS",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ReleaseDetailsResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "history" : {
+            "type" : "array",
+            "description" : "Release details history, oldest first",
+            "items" : {
+              "$ref" : "#/components/schemas/ReleaseDetailsHistoryResponse"
+            }
+          }
+        },
+        "required" : [ "activeBooking", "bookingId", "createDatetime", "history", "latestBooking" ]
+      },
+      "OffenderReleaseResponse" : {
+        "type" : "object",
+        "description" : "Release details and history for an offender, by booking",
+        "properties" : {
+          "offenderNo" : {
+            "type" : "string",
+            "description" : "The prisoner number"
+          },
+          "bookings" : {
+            "type" : "array",
+            "description" : "Bookings that have release details or history",
+            "items" : {
+              "$ref" : "#/components/schemas/BookingReleaseResponse"
+            }
+          }
+        },
+        "required" : [ "bookings", "offenderNo" ]
+      },
+      "ReleaseDetailsHistoryResponse" : {
+        "type" : "object",
+        "description" : "A release details history record",
+        "properties" : {
+          "sequence" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Sequence of the history record within the booking"
+          },
+          "details" : {
+            "$ref" : "#/components/schemas/ReleaseDetailsResponse",
+            "description" : "The release details as they were, without the user's active caseload"
+          }
+        },
+        "required" : [ "details", "sequence" ]
+      },
+      "ReleaseDetailsResponse" : {
+        "type" : "object",
+        "description" : "Release details for a booking",
+        "properties" : {
+          "bookingId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Booking ID"
+          },
+          "releaseDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Release date"
+          },
+          "reasonCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Release movement reason code"
+          },
+          "statusCode" : {
+            "type" : "string",
+            "description" : "Event status code"
+          },
+          "comments" : {
+            "type" : [ "string", "null" ],
+            "description" : "Comments"
+          },
+          "verified" : {
+            "type" : "boolean",
+            "description" : "Whether the release details have been verified"
+          },
+          "approvedReleaseDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Approved release date"
+          },
+          "autoReleaseDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Automatic release date"
+          },
+          "dtoApprovedDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "DTO approved date"
+          },
+          "dtoMidTermDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "DTO mid term date"
+          },
+          "audit" : {
+            "$ref" : "#/components/schemas/NomisAudit",
+            "description" : "Audit data"
+          },
+          "userActiveCaseloadId" : {
+            "type" : [ "string", "null" ],
+            "description" : "Audit user's active caseload ID (modified user else create user)"
+          }
+        },
+        "required" : [ "audit", "bookingId", "statusCode", "verified" ]
+      },
       "BookingPersonLocations" : {
         "type" : "object",
         "description" : "Booking person locations",
@@ -47807,67 +48004,6 @@
           }
         },
         "required" : [ "audit", "bookingId", "movementDate", "movementReason", "movementTime", "sequence", "toPrison" ]
-      },
-      "ReleaseDetailsResponse" : {
-        "type" : "object",
-        "description" : "Release details for a booking",
-        "properties" : {
-          "bookingId" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "Booking ID"
-          },
-          "releaseDate" : {
-            "type" : [ "string", "null" ],
-            "format" : "date",
-            "description" : "Release date"
-          },
-          "reasonCode" : {
-            "type" : [ "string", "null" ],
-            "description" : "Release movement reason code"
-          },
-          "statusCode" : {
-            "type" : "string",
-            "description" : "Event status code"
-          },
-          "comments" : {
-            "type" : [ "string", "null" ],
-            "description" : "Comments"
-          },
-          "verified" : {
-            "type" : "boolean",
-            "description" : "Whether the release details have been verified"
-          },
-          "approvedReleaseDate" : {
-            "type" : [ "string", "null" ],
-            "format" : "date",
-            "description" : "Approved release date"
-          },
-          "autoReleaseDate" : {
-            "type" : [ "string", "null" ],
-            "format" : "date",
-            "description" : "Automatic release date"
-          },
-          "dtoApprovedDate" : {
-            "type" : [ "string", "null" ],
-            "format" : "date",
-            "description" : "DTO approved date"
-          },
-          "dtoMidTermDate" : {
-            "type" : [ "string", "null" ],
-            "format" : "date",
-            "description" : "DTO mid term date"
-          },
-          "audit" : {
-            "$ref" : "#/components/schemas/NomisAudit",
-            "description" : "Audit data"
-          },
-          "userActiveCaseloadId" : {
-            "type" : [ "string", "null" ],
-            "description" : "Audit user's active caseload ID (modified user else create user)"
-          }
-        },
-        "required" : [ "audit", "bookingId", "statusCode", "verified" ]
       },
       "AmendmentResponse" : {
         "type" : "object",
@@ -49249,10 +49385,6 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "txnEntrySeq" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
           "txnEntryDate" : {
             "type" : "string",
             "format" : "date-time"
@@ -49265,6 +49397,10 @@
           },
           "txnEntryAmount" : {
             "type" : "number"
+          },
+          "txnEntrySeq" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
         "required" : [ "txnEntryAmount", "txnEntryDate", "txnEntrySeq", "txnId" ]

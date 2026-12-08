@@ -6,8 +6,11 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatus.OK
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.BookingReleaseResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ErrorResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.NomisAudit
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.OffenderReleaseResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ReleaseDetailsHistoryResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ReleaseDetailsResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension.Companion.nomisApi
 import java.time.LocalDate
@@ -40,7 +43,37 @@ class ReleaseScheduleNomisApiMockServer(private val jsonMapper: JsonMapper) {
       ),
     )
   }
+
+  fun stubGetOffenderReleaseDetails(
+    offenderNo: String = "A1234BC",
+    response: OffenderReleaseResponse = offenderReleaseResponse(offenderNo),
+    status: HttpStatus = OK,
+    error: ErrorResponse = ErrorResponse(status = status.value()),
+  ) {
+    nomisApi.stubFor(
+      get("/movements/$offenderNo/release").willReturn(
+        aResponse()
+          .withHeader("Content-Type", "application/json")
+          .withStatus(status.value())
+          .withBody(jsonMapper.writeValueAsString(if (status == OK) response else error)),
+      ),
+    )
+  }
 }
+
+fun offenderReleaseResponse(offenderNo: String = "A1234BC", bookingId: Long = 12345L) = OffenderReleaseResponse(
+  offenderNo = offenderNo,
+  bookings = listOf(
+    BookingReleaseResponse(
+      bookingId = bookingId,
+      activeBooking = true,
+      latestBooking = true,
+      createDatetime = LocalDateTime.parse("2026-10-01T09:00:00"),
+      releaseDetails = releaseDetailsResponse(bookingId),
+      history = listOf(ReleaseDetailsHistoryResponse(sequence = 1, details = releaseDetailsResponse(bookingId))),
+    ),
+  ),
+)
 
 fun releaseDetailsResponse(bookingId: Long = 12345L, audit: NomisAudit = releaseDetailsAudit()) = ReleaseDetailsResponse(
   bookingId = bookingId,

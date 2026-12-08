@@ -10,8 +10,10 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ErrorResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsBookingMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingDto.MappingType.NOMIS_CREATED
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension.Companion.mappingApi
 import java.util.*
 
@@ -90,6 +92,27 @@ class ReleaseScheduleMappingApiMockServer(private val jsonMapper: JsonMapper) {
     )
   }
 
+  fun stubCreateReleaseDetailsMigrationMappings() {
+    mappingApi.stubFor(
+      put("/mapping/release-schedule/migrate").willReturn(
+        aResponse()
+          .withHeader("Content-Type", "application/json")
+          .withStatus(201),
+      ),
+    )
+  }
+
+  fun stubCreateReleaseDetailsMigrationMappingsConflict(error: Any) {
+    mappingApi.stubFor(
+      put("/mapping/release-schedule/migrate").willReturn(
+        aResponse()
+          .withHeader("Content-Type", "application/json")
+          .withStatus(409)
+          .withBody(jsonMapper.writeValueAsString(error)),
+      ),
+    )
+  }
+
   fun verify(pattern: RequestPatternBuilder) = mappingApi.verify(pattern)
 
   fun verify(count: Int, pattern: RequestPatternBuilder) = mappingApi.verify(count, pattern)
@@ -102,4 +125,15 @@ fun releaseDetailsMapping(
   nomisBookingId = nomisBookingId,
   dpsId = dpsId,
   mappingType = NOMIS_CREATED,
+)
+
+fun releaseDetailsMappings(
+  offenderNo: String = "A1234BC",
+  nomisBookingId: Long = 12345L,
+  dpsId: UUID = UUID.randomUUID(),
+  migrationId: String = "2020-01-01T11:10:00",
+) = ReleaseDetailsMappingsDto(
+  offenderNo = offenderNo,
+  migrationId = migrationId,
+  bookings = listOf(ReleaseDetailsBookingMappingDto(bookingId = nomisBookingId, dpsId = dpsId)),
 )
