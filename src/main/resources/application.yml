@@ -237,6 +237,11 @@ calculatereleasedates:
     delay-seconds: 10
     count: 9
 
+legalstatus:
+  complete-check:
+    delay-seconds: 10
+    count: 9
+
 agencyregisters:
   complete-check:
     delay-seconds: 10
@@ -348,6 +353,9 @@ hmpps.sqs:
       errorVisibilityTimeout: 1, 1, 1, 10
       propagateTracing: false
     migrationcalculatereleasedates:
+      errorVisibilityTimeout: 1, 1, 1, 10
+      propagateTracing: false
+    migrationlegalstatus:
       errorVisibilityTimeout: 1, 1, 1, 10
       propagateTracing: false
     migrationbedassignment:

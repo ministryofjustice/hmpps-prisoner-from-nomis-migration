@@ -168,6 +168,11 @@ calculatereleasedates:
     delay-seconds: 0
     retry-seconds: 0
     count: 1
+legalstatus:
+  complete-check:
+    delay-seconds: 0
+    retry-seconds: 0
+    count: 1
 agencyregisters:
   complete-check:
     delay-seconds: 0
@@ -277,6 +282,9 @@ hmpps.sqs:
       errorVisibilityTimeout: 0
       dlqMaxReceiveCount: 2
     migrationcalculatereleasedates:
+      errorVisibilityTimeout: 0
+      dlqMaxReceiveCount: 2
+    migrationlegalstatus:
       errorVisibilityTimeout: 0
       dlqMaxReceiveCount: 2
     migrationbedassignment:

@@ -189,6 +189,8 @@ generic-prometheus-alerts:
       - "syscon-devs-dev-prisoner_from_nomis_releaseschedules_queue"
       - "syscon-devs-dev-prisoner_from_nomis_releaseschedules_dl_queue"
     legalstatus:
+      - "syscon-devs-dev-migration_legalstatus_queue"
+      - "syscon-devs-dev-migration_legalstatus_dlq"
       - "syscon-devs-dev-prisoner_from_nomis_legalstatus_queue"
       - "syscon-devs-dev-prisoner_from_nomis_legalstatus_dl_queue"
     personlocations:
