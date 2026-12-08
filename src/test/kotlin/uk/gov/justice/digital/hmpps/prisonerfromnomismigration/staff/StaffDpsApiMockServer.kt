@@ -17,14 +17,14 @@ import org.junit.jupiter.api.extension.ExtensionContext
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import tools.jackson.databind.json.JsonMapper
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.StaffDpsApiExtension.Companion.jsonMapper
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserAccount
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserCaseload
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserCaseloadAdministrator
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserCaseloadMember
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserEmail
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserRole
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.PrisonUserSyncRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.PrisonUserSyncResponse
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserAccount
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserCaseload
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserEmail
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserRole
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncUserCaseloadAdministrator
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncUserCaseloadMember
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.getRequestBodies
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.getRequestBody
 import java.time.LocalDate
@@ -76,7 +76,7 @@ class StaffDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
       lastName = "Smith",
       status = PrisonUserSyncRequest.Status.ACTIVE,
       emails = listOf(
-        SyncPrisonUserEmail(
+        NomisUserEmail(
           email = "john.smith@justice.gov.uk",
           createdTimestamp = LocalDateTime.parse("2020-12-04T10:42:43"),
           createdBy = "JIM_BEAM",
@@ -85,37 +85,37 @@ class StaffDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
         ),
       ),
       accounts = listOf(
-        SyncPrisonUserAccount(
+        NomisUserAccount(
           username = "JOHNSMITH_ADM",
-          accountType = SyncPrisonUserAccount.AccountType.ADMIN,
-          accountStatus = SyncPrisonUserAccount.AccountStatus.OPEN,
+          accountType = NomisUserAccount.AccountType.ADMIN,
+          accountStatus = NomisUserAccount.AccountStatus.OPEN,
           activeCaseloadId = "MDI",
           caseloads = listOf(
-            SyncPrisonUserCaseload(
+            NomisUserCaseload(
               caseloadId = "MDI",
               createdTimestamp = LocalDateTime.parse("2020-12-04T10:42:43"),
               createdBy = "JIM_BEAM4",
             ),
-            SyncPrisonUserCaseload(
+            NomisUserCaseload(
               caseloadId = "NWEB",
               createdTimestamp = LocalDateTime.parse("2020-12-04T10:42:43"),
               createdBy = "JIM_BEAM4",
             ),
           ),
           roles = listOf(
-            SyncPrisonUserRole(
+            NomisUserRole(
               roleCode = "DPS_CODE_1",
               createdTimestamp = LocalDateTime.parse("2020-12-04T10:42:43"),
               createdBy = "JIM_BEAM3",
             ),
-            SyncPrisonUserRole(
+            NomisUserRole(
               roleCode = "DPS_CODE_2",
               createdTimestamp = LocalDateTime.parse("2020-12-04T10:42:43"),
               createdBy = "JIM_BEAM3",
             ),
           ),
           administrationCaseloads = listOf(
-            SyncUserCaseloadAdministrator(
+            NomisUserCaseloadAdministrator(
               caseloadId = "MDI",
               active = true,
               expiryDate = LocalDate.parse("2028-12-04"),
@@ -126,7 +126,7 @@ class StaffDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
             ),
           ),
           memberCaseloads = listOf(
-            SyncUserCaseloadMember(
+            NomisUserCaseloadMember(
               caseloadId = "MDI",
               active = true,
               startDate = LocalDate.parse("2020-12-04"),
@@ -175,8 +175,8 @@ class StaffDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
         assertThat(accounts.size).isEqualTo(1)
         with(accounts[0]) {
           assertThat(username).isEqualTo("JOHNSMITH_ADM")
-          assertThat(accountType).isEqualTo(SyncPrisonUserAccount.AccountType.ADMIN)
-          assertThat(accountStatus).isEqualTo(SyncPrisonUserAccount.AccountStatus.OPEN)
+          assertThat(accountType).isEqualTo(NomisUserAccount.AccountType.ADMIN)
+          assertThat(accountStatus).isEqualTo(NomisUserAccount.AccountStatus.OPEN)
           assertThat(lastLoggedIn).isEqualTo(LocalDateTime.parse("2026-03-17T12:30:00"))
           assertThat(activeCaseloadId).isEqualTo("MDI")
           assertThat(createdTimestamp).isEqualTo(LocalDateTime.parse("2016-08-01T10:55:00"))

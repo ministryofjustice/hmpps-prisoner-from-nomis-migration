@@ -1,4 +1,4 @@
-   **/build.gradle
+**/build.gradle
 **/gradlew
 **/docs/
 **/gradle/
@@ -15,10 +15,9 @@
 !**/PrisonCaseload.kt
 !**/PrisonUserSyncRequest.kt
 !**/PrisonUserSyncResponse.kt
-!**/SyncPrisonUserAccount.kt
-!**/SyncPrisonUserCaseload.kt
-!**/SyncPrisonUserEmail.kt
-!**/SyncPrisonUserRole.kt
-!**/SyncPrisonUserRoleAssignment.kt
-!**/SyncUserCaseloadMember.kt
-!**/SyncUserCaseloadAdministrator.kt
+!**/NomisUserAccount.kt
+!**/NomisUserCaseload.kt
+!**/NomisUserEmail.kt
+!**/NomisUserRole.kt
+!**/NomisUserCaseloadMember.kt
+!**/NomisUserCaseloadAdministrator.kt
