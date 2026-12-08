@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus
 
 import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
+import com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
@@ -14,14 +15,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.springframework.http.HttpStatus.NOT_FOUND
 import software.amazon.awssdk.services.sqs.SqsAsyncClient
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
@@ -502,25 +502,216 @@ class LegalStatusSyncIntTest(
     }
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = ["deleted"])
-  fun `should publish telemetry for imprisonment status event`(action: String) {
-    legalStatusOffenderEventsQueue.sendMessage(
-      imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON-STATUSES_${action.uppercase()}"),
-    )
+  @Nested
+  @DisplayName("OFFENDER_IMPRISON-STATUSES_DELETED")
+  inner class ImprisonmentStatusDeleted {
 
-    await untilAsserted {
-      verify(telemetryClient).trackEvent(
-        eq("legalstatus-synchronisation-$action-received"),
-        check {
-          assertThat(it["bookingId"]).isEqualTo("12345")
-          assertThat(it["offenderNo"]).isEqualTo("A1234BC")
-          assertThat(it["nomisSequence"]).isEqualTo("3")
-        },
-        isNull(),
-      )
+    @Nested
+    inner class MappingDoesNotExist {
+      @BeforeEach
+      fun setUp() {
+        mappingApiMock.stubGetByNomisId(nomisBookingId = bookingId, nomisSequenceNumber = sequence.toInt(), status = NOT_FOUND)
+        legalStatusOffenderEventsQueue.sendMessage(
+          imprisonmentStatusEvent(
+            eventType = "OFFENDER_IMPRISON-STATUSES_DELETED",
+            bookingId = bookingId,
+            offenderNo = offenderNo,
+            imprisonmentStatusSeq = sequence,
+          ),
+        ).also { waitForAnyProcessingToComplete() }
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("legalstatus-synchronisation-deleted-ignored"),
+          check {
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will not delete from DPS or the mapping`() {
+        dpsApiMock.verify(0, deleteRequestedFor(anyUrl()))
+        mappingApiMock.verify(0, deleteRequestedFor(anyUrl()))
+      }
     }
-    assertThat(dlqClient.countAllMessagesOnQueue(dlqUrl).get()).isEqualTo(0)
+
+    @Nested
+    inner class MappingExists {
+      @BeforeEach
+      fun setUp() {
+        mappingApiMock.stubGetByNomisId(
+          nomisBookingId = bookingId,
+          nomisSequenceNumber = sequence.toInt(),
+          mapping = imprisonmentStatusMapping(
+            nomisBookingId = bookingId,
+            nomisSequenceNumber = sequence.toInt(),
+            dpsId = dpsImprisonmentStatusId,
+          ),
+        )
+        dpsApiMock.stubDeleteImprisonmentStatus(dpsImprisonmentStatusId)
+        mappingApiMock.stubDeleteByNomisId(nomisBookingId = bookingId, nomisSequenceNumber = sequence.toInt())
+
+        legalStatusOffenderEventsQueue.sendMessage(
+          imprisonmentStatusEvent(
+            eventType = "OFFENDER_IMPRISON-STATUSES_DELETED",
+            bookingId = bookingId,
+            offenderNo = offenderNo,
+            imprisonmentStatusSeq = sequence,
+          ),
+        ).also { waitForAnyProcessingToComplete() }
+      }
+
+      @Test
+      fun `will delete the imprisonment status in DPS`() {
+        dpsApiMock.verify(deleteRequestedFor(urlPathEqualTo("/sync/imprisonment-status/$dpsImprisonmentStatusId")))
+      }
+
+      @Test
+      fun `will attempt to delete the mapping`() {
+        mappingApiMock.verify(1, deleteRequestedFor(urlPathEqualTo("/mapping/legal-status/nomis-booking-id/$bookingId/nomis-sequence/$sequence")))
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("legalstatus-synchronisation-deleted-success"),
+          check {
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+            assertThat(it["dpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    inner class WhenDeletedInDps {
+      @BeforeEach
+      fun setUp() {
+        mappingApiMock.stubGetByNomisId(
+          nomisBookingId = bookingId,
+          nomisSequenceNumber = sequence.toInt(),
+          mapping = imprisonmentStatusMapping(
+            nomisBookingId = bookingId,
+            nomisSequenceNumber = sequence.toInt(),
+            dpsId = dpsImprisonmentStatusId,
+          ),
+        )
+        dpsApiMock.stubDeleteImprisonmentStatus(dpsImprisonmentStatusId)
+        mappingApiMock.stubDeleteByNomisId(nomisBookingId = bookingId, nomisSequenceNumber = sequence.toInt())
+
+        legalStatusOffenderEventsQueue.sendMessage(
+          imprisonmentStatusEvent(
+            eventType = "OFFENDER_IMPRISON-STATUSES_DELETED",
+            bookingId = bookingId,
+            offenderNo = offenderNo,
+            imprisonmentStatusSeq = sequence,
+            auditModuleName = "DPS_SYNCHRONISATION",
+          ),
+        ).also { waitForAnyProcessingToComplete() }
+      }
+
+      @Test
+      fun `will delete the imprisonment status in DPS`() {
+        dpsApiMock.verify(deleteRequestedFor(urlPathEqualTo("/sync/imprisonment-status/$dpsImprisonmentStatusId")))
+      }
+
+      @Test
+      fun `will attempt to delete the mapping`() {
+        mappingApiMock.verify(1, deleteRequestedFor(urlPathEqualTo("/mapping/legal-status/nomis-booking-id/$bookingId/nomis-sequence/$sequence")))
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("legalstatus-synchronisation-deleted-success"),
+          check {
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+            assertThat(it["dpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    inner class MappingDeleteFails {
+      @BeforeEach
+      fun setUp() {
+        mappingApiMock.stubGetByNomisId(
+          nomisBookingId = bookingId,
+          nomisSequenceNumber = sequence.toInt(),
+          mapping = imprisonmentStatusMapping(
+            nomisBookingId = bookingId,
+            nomisSequenceNumber = sequence.toInt(),
+            dpsId = dpsImprisonmentStatusId,
+          ),
+        )
+        dpsApiMock.stubDeleteImprisonmentStatus(dpsImprisonmentStatusId)
+        mappingApiMock.stubDeleteByNomisId(nomisBookingId = bookingId, nomisSequenceNumber = sequence.toInt(), status = INTERNAL_SERVER_ERROR)
+
+        legalStatusOffenderEventsQueue.sendMessage(
+          imprisonmentStatusEvent(
+            eventType = "OFFENDER_IMPRISON-STATUSES_DELETED",
+            bookingId = bookingId,
+            offenderNo = offenderNo,
+            imprisonmentStatusSeq = sequence,
+          ),
+        ).also { waitForAnyProcessingToComplete("legalstatus-synchronisation-deleted-success") }
+      }
+
+      @Test
+      fun `will delete the imprisonment status in DPS`() {
+        dpsApiMock.verify(deleteRequestedFor(urlPathEqualTo("/sync/imprisonment-status/$dpsImprisonmentStatusId")))
+      }
+
+      @Test
+      fun `will attempt to delete the mapping`() {
+        mappingApiMock.verify(1, deleteRequestedFor(urlPathEqualTo("/mapping/legal-status/nomis-booking-id/$bookingId/nomis-sequence/$sequence")))
+      }
+
+      @Test
+      fun `will track telemetry for the mapping delete failure`() {
+        verify(telemetryClient).trackEvent(
+          eq("legalstatus-synchronisation-mapping-deleted-failed"),
+          check {
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+            assertThat(it["dpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will not put the message on the dead letter queue`() {
+        assertThat(dlqClient.countAllMessagesOnQueue(dlqUrl).get()).isEqualTo(0)
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("legalstatus-synchronisation-deleted-success"),
+          check {
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+            assertThat(it["dpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+          },
+          isNull(),
+        )
+      }
+    }
   }
 }
 
