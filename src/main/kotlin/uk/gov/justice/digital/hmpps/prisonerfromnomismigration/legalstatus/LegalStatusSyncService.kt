@@ -1,35 +1,122 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus
 
 import com.microsoft.applicationinsights.TelemetryClient
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.EventAudited
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.trackEvent
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.valuesAsStrings
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.SynchronisationMessageType.RETRY_SYNCHRONISATION_MAPPING
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ImprisonmentStatusMappingDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.InternalMessage
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationQueueService
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationType
 
 private const val TELEMETRY_PREFIX = "legalstatus-synchronisation"
 
 @Service
-class LegalStatusSyncService(private val telemetryClient: TelemetryClient) {
+class LegalStatusSyncService(
+  override val telemetryClient: TelemetryClient,
+  private val nomisApiService: LegalStatusNomisApiService,
+  private val dpsApiService: LegalStatusDpsApiService,
+  private val mappingApiService: LegalStatusMappingApiService,
+  private val queueService: SynchronisationQueueService,
+) : TelemetryEnabled {
+  private companion object {
+    val log: Logger = LoggerFactory.getLogger(this::class.java)
+  }
 
-  suspend fun imprisonmentStatusInserted(event: ImprisonmentStatusEvent) = trackReceived("inserted", event)
+  suspend fun imprisonmentStatusInserted(event: ImprisonmentStatusEvent) {
+    val telemetryName = "$TELEMETRY_PREFIX-created"
+    val telemetry = event.asTelemetry()
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("$telemetryName-skipped", telemetry)
+      return
+    }
+    val mapping = mappingApiService.getByNomisIdOrNull(event.bookingId, event.imprisonmentStatusSeq.toInt())
+    if (mapping != null) {
+      telemetry["dpsImprisonmentStatusId"] = mapping.dpsId
+      telemetryClient.trackEvent("$telemetryName-ignored", telemetry)
+      return
+    }
+    track(telemetryName, telemetry) {
+      val nomisImprisonmentStatus = nomisApiService.getImprisonmentStatus(event.bookingId, event.imprisonmentStatusSeq)
+      val dpsImprisonmentStatus = dpsApiService.createImprisonmentStatus(nomisImprisonmentStatus.toSyncCreateRequest())
+      telemetry["dpsImprisonmentStatusId"] = dpsImprisonmentStatus.id
+      tryToCreateMapping(
+        ImprisonmentStatusMappingDto(
+          dpsId = dpsImprisonmentStatus.id,
+          nomisBookingId = event.bookingId,
+          nomisSequenceNumber = event.imprisonmentStatusSeq.toInt(),
+          mappingType = ImprisonmentStatusMappingDto.MappingType.NOMIS_CREATED,
+        ),
+        telemetry,
+      )
+    }
+  }
 
   suspend fun imprisonmentStatusUpdated(event: ImprisonmentStatusEvent) = trackReceived("updated", event)
 
   suspend fun imprisonmentStatusDeleted(event: ImprisonmentStatusEvent) = trackReceived("deleted", event)
 
+  suspend fun retryCreateMapping(retryMessage: InternalMessage<ImprisonmentStatusMappingDto>) {
+    createMapping(retryMessage.body)
+    telemetryClient.trackEvent("$TELEMETRY_PREFIX-mapping-created", retryMessage.telemetryAttributes)
+  }
+
+  private suspend fun tryToCreateMapping(mapping: ImprisonmentStatusMappingDto, telemetry: Map<String, Any>) {
+    try {
+      createMapping(mapping)
+    } catch (e: Exception) {
+      log.error("Failed to create mapping for imprisonment status booking ${mapping.nomisBookingId}, sequence ${mapping.nomisSequenceNumber}", e)
+      queueService.sendMessage(
+        messageType = RETRY_SYNCHRONISATION_MAPPING.name,
+        synchronisationType = SynchronisationType.LEGAL_STATUS,
+        message = mapping,
+        telemetryAttributes = telemetry.valuesAsStrings(),
+      )
+    }
+  }
+
+  private suspend fun createMapping(mapping: ImprisonmentStatusMappingDto) {
+    mappingApiService.createMapping(mapping).takeIf { it.isError }?.also {
+      with(it.errorResponse!!.moreInfo) {
+        telemetryClient.trackEvent(
+          "from-nomis-sync-legalstatus-duplicate",
+          telemetryOf(
+            "duplicateNomisBookingId" to duplicate.nomisBookingId,
+            "duplicateNomisSequenceNumber" to duplicate.nomisSequenceNumber,
+            "duplicateDpsImprisonmentStatusId" to duplicate.dpsId,
+          ).apply {
+            existing?.let {
+              put("existingNomisBookingId", it.nomisBookingId)
+              put("existingNomisSequenceNumber", it.nomisSequenceNumber)
+              put("existingDpsImprisonmentStatusId", it.dpsId)
+            }
+          },
+        )
+      }
+    }
+  }
+
   private fun trackReceived(action: String, event: ImprisonmentStatusEvent) {
-    telemetryClient.trackEvent(
-      "$TELEMETRY_PREFIX-$action-received",
-      telemetryOf("bookingId" to event.bookingId, "offenderNo" to event.offenderIdDisplay).apply {
-        event.imprisonmentStatusSeq?.let { put("nomisSequence", it) }
-      },
-    )
+    telemetryClient.trackEvent("$TELEMETRY_PREFIX-$action-received", event.asTelemetry())
   }
 }
 
 data class ImprisonmentStatusEvent(
   val bookingId: Long,
   val offenderIdDisplay: String,
-  val imprisonmentStatusSeq: Long?,
+  val imprisonmentStatusSeq: Long,
   override val auditModuleName: String?,
 ) : EventAudited
+
+private fun ImprisonmentStatusEvent.asTelemetry() = telemetryOf(
+  "bookingId" to bookingId,
+  "offenderNo" to offenderIdDisplay,
+  "nomisSequence" to imprisonmentStatusSeq,
+)
