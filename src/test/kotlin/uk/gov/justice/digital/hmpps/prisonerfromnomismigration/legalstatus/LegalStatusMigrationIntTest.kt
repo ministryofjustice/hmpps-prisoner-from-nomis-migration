@@ -35,6 +35,8 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.model
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateErrorContentObject
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateMappingErrorResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ImprisonmentStatusMappingDto.MappingType.MIGRATED
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.CodeDescription
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ImprisonmentStatusResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.persistence.repository.MigrationHistoryRepository
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension
@@ -119,7 +121,24 @@ class LegalStatusMigrationIntTest(
         nomisApiMock.stubGetImprisonmentStatuses(
           "A0000KT",
           listOf(
-            fullyPopulatedNomisImprisonmentStatus(),
+            // Every NOMIS field is given a distinct value so that any mix-up between fields is detected
+            ImprisonmentStatusResponse(
+              bookingId = 222,
+              sequence = 1,
+              offenderNo = "A0000KT",
+              prisonId = "BXI",
+              status = CodeDescription(code = "SENT03", description = "Adult Imprisonment Without Option"),
+              createdBy = "CREATE.USER",
+              createdAt = LocalDateTime.parse("2024-03-04T05:06:07"),
+              updatedBy = "MODIFY.USER",
+              updatedAt = LocalDateTime.parse("2024-03-05T05:06:08"),
+              comment = "A comment",
+              // The following have no DPS equivalent and are not migrated
+              active = false,
+              bookingSequence = 3,
+              effectiveDateTime = LocalDateTime.parse("2024-03-06T05:06:09"),
+              expiryDate = LocalDate.parse("2024-04-01"),
+            ),
             imprisonmentStatusResponse(bookingId = 222, sequence = 2, offenderNo = "A0000KT", statusCode = "REMAND"),
           ),
         )
@@ -289,25 +308,26 @@ class LegalStatusMigrationIntTest(
       fun setUp() {
         setupMigrationTest()
         nomisApiMock.stubGetImprisonmentStatuses("A1234BC", emptyList())
+        dpsApi.stubMigrateImprisonmentStatuses("A1234BC", SyncMigrationBulkCreateImprisonmentStatusesResponse(createdImprisonmentStatusIds = emptyList()))
+        mappingApiMock.stubCreateMappings()
 
         performMigration(prisonerNumber = "A1234BC")
       }
 
       @Test
-      fun `will not call DPS`() {
-        dpsApi.verify(0, postRequestedFor(urlPathEqualTo("/sync/migration/A1234BC")))
+      fun `will migrate an empty list to DPS`() {
+        val request: SyncMigrationCreateImprisonmentStatusesRequest = LegalStatusDpsApiMockServer.getRequestBody(postRequestedFor(urlPathEqualTo("/sync/migration/A1234BC")))
+        assertThat(request.imprisonmentStatuses).isEmpty()
       }
 
       @Test
-      fun `will not create any mappings`() {
-        mappingApiMock.verify(0, postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch")))
-      }
-
-      @Test
-      fun `will track ignored telemetry`() {
+      fun `will track telemetry with a zero count`() {
         verify(telemetryClient).trackEvent(
-          eq("legalstatus-migration-entity-ignored"),
-          check { assertThat(it["offenderNo"]).isEqualTo("A1234BC") },
+          eq("legalstatus-migration-entity-migrated"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo("A1234BC")
+            assertThat(it["count"]).isEqualTo("0")
+          },
           isNull(),
         )
       }
@@ -451,19 +471,4 @@ class LegalStatusMigrationIntTest(
         verify(telemetryClient).trackEvent(eq("legalstatus-migration-completed"), any(), isNull())
       }
     }
-
-  // Every NOMIS field is given a distinct value so that any mix-up between fields is detected
-  private fun fullyPopulatedNomisImprisonmentStatus() = imprisonmentStatusResponse(bookingId = 222, sequence = 1, offenderNo = "A0000KT", statusCode = "SENT03").copy(
-    prisonId = "BXI",
-    createdBy = "CREATE.USER",
-    createdAt = LocalDateTime.parse("2024-03-04T05:06:07"),
-    updatedBy = "MODIFY.USER",
-    updatedAt = LocalDateTime.parse("2024-03-05T05:06:08"),
-    comment = "A comment",
-    // The following have no DPS equivalent and are not migrated
-    active = false,
-    bookingSequence = 3,
-    effectiveDateTime = LocalDateTime.parse("2024-03-06T05:06:09"),
-    expiryDate = LocalDate.parse("2024-04-01"),
-  )
 }

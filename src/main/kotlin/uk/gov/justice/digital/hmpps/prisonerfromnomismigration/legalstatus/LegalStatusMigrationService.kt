@@ -83,10 +83,6 @@ class LegalStatusMigrationService(
 
     runCatching {
       val imprisonmentStatuses = legalStatusNomisApi.getImprisonmentStatuses(offenderNo)
-      if (imprisonmentStatuses.isEmpty()) {
-        publishTelemetry("ignored", telemetry.apply { this["reason"] = "The offender has no imprisonment statuses" })
-        return
-      }
       val response = dpsApi.migrateImprisonmentStatuses(offenderNo, imprisonmentStatuses.toMigrationRequest())
       val mapping = LegalStatusMigrationMapping(
         offenderNo = offenderNo,
