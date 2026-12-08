@@ -9,12 +9,18 @@ import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.BeforeAllCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
 import org.junit.jupiter.api.extension.ExtensionContext
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.test.context.junit.jupiter.SpringExtension.getApplicationContext
 import tools.jackson.databind.json.JsonMapper
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseScheduleDpsApiExtension.Companion.dpsReleaseSchedulerServer
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseScheduleDpsApiExtension.Companion.jsonMapper
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.AtAndBy
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ReferenceId
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ReleaseMapping
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ResyncRelease
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ResyncReleasesRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ResyncResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncRelease
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncReleaseRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.SyncUser
@@ -78,6 +84,19 @@ class ReleaseScheduleDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
       ),
     )
 
+    fun resyncReleasesRequest(nomisBookingId: Long = 12345L) = ResyncReleasesRequest(
+      releases = listOf(
+        ResyncRelease(
+          release = syncReleaseRequest(nomisBookingId = nomisBookingId).release,
+          created = AtAndBy(at = LocalDateTime.parse("2026-11-01T10:00:00"), by = "CREATE_USER"),
+        ),
+      ),
+    )
+
+    fun resyncResponse(nomisBookingId: Long = 12345L, dpsId: UUID = UUID.randomUUID()) = ResyncResponse(
+      releases = listOf(ReleaseMapping(dpsId = dpsId, legacyBookingId = nomisBookingId, legacySequenceNumber = 1)),
+    )
+
     inline fun <reified T> getRequestBody(pattern: RequestPatternBuilder): T = dpsReleaseSchedulerServer.getRequestBody(pattern, jsonMapper)
 
     fun referenceId(id: UUID = UUID.randomUUID()) = ReferenceId(id)
@@ -91,6 +110,22 @@ class ReleaseScheduleDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
             .withStatus(200)
             .withHeader("Content-Type", "application/json")
             .withBody(jsonMapper.writeValueAsString(response)),
+        ),
+    )
+  }
+
+  fun stubResyncReleases(
+    personIdentifier: String,
+    response: ResyncResponse = resyncResponse(),
+    status: HttpStatus = HttpStatus.OK,
+  ) {
+    dpsReleaseSchedulerServer.stubFor(
+      put("/resync/releases/$personIdentifier")
+        .willReturn(
+          aResponse()
+            .withStatus(status.value())
+            .withHeader("Content-Type", "application/json")
+            .withBody(jsonMapper.writeValueAsString(if (status == HttpStatus.OK) response else mapOf("status" to status.value()))),
         ),
     )
   }

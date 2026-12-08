@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-07.1036.734780b"
+    "version" : "2026-12-08.1040.acd0785"
   },
   "servers" : [ {
     "url" : "https://nomis-sync-prisoner-mapping.hmpps.service.justice.gov.uk",
@@ -577,6 +577,60 @@
           },
           "403" : {
             "description" : "Access forbidden for this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mapping/release-schedule/migrate" : {
+      "put" : {
+        "tags" : [ "release-details-migration-resource" ],
+        "summary" : "Replaces the release details mappings for a prisoner's bookings which are all migrated at the same time",
+        "description" : "Deletes any existing release details mappings for the requested bookings and creates the new ones in one transaction. Requires ROLE_NOMIS_MAPPING_API__SYNCHRONISATION__RW",
+        "operationId" : "createReleaseDetailsMigrationMappings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReleaseDetailsMappingsDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Mappings created",
+            "content" : { }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Access forbidden for this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "A DPS ID is already mapped to a booking that is not in the request.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -25821,6 +25875,49 @@
           }
         },
         "required" : [ "dpsAddressText", "dpsOccurrenceId", "eventTime", "nomisEventId" ]
+      },
+      "ReleaseDetailsBookingMappingDto" : {
+        "type" : "object",
+        "description" : "Mapping for the release details of a single booking",
+        "properties" : {
+          "bookingId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The NOMIS ID of the booking",
+            "example" : 12345
+          },
+          "dpsId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The DPS release details id",
+            "example" : "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          }
+        },
+        "required" : [ "bookingId", "dpsId" ]
+      },
+      "ReleaseDetailsMappingsDto" : {
+        "type" : "object",
+        "description" : "Release details mappings for all of a prisoner's bookings",
+        "properties" : {
+          "offenderNo" : {
+            "type" : "string",
+            "description" : "The NOMIS offender number",
+            "example" : "A1234BC"
+          },
+          "bookings" : {
+            "type" : "array",
+            "description" : "The mappings for each booking",
+            "items" : {
+              "$ref" : "#/components/schemas/ReleaseDetailsBookingMappingDto"
+            }
+          },
+          "migrationId" : {
+            "type" : "string",
+            "description" : "The migration unique identifier",
+            "example" : "2025-08-11T15:34:43"
+          }
+        },
+        "required" : [ "bookings", "migrationId", "offenderNo" ]
       },
       "ReleaseDetailsMappingDto" : {
         "type" : "object",

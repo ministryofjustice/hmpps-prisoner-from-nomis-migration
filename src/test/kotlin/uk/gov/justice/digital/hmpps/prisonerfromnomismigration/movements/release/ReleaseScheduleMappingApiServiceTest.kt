@@ -81,4 +81,48 @@ class ReleaseScheduleMappingApiServiceTest {
       assertThat(result.errorResponse.moreInfo.duplicate.nomisBookingId).isEqualTo(2L)
     }
   }
+
+  @Nested
+  inner class CreateReleaseDetailsMigrationMappings {
+    @Test
+    fun `should send the mappings and report success`() = runTest {
+      val dpsId = UUID.randomUUID()
+      mappingApi.stubCreateReleaseDetailsMigrationMappings()
+
+      val result = apiService.createReleaseDetailsMigrationMappings(
+        releaseDetailsMappings(offenderNo = "A1234BC", nomisBookingId = 12345L, dpsId = dpsId, migrationId = "2020-01-01T11:10:00"),
+      )
+
+      assertThat(result.isError).isFalse
+      mappingApi.verify(
+        putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate"))
+          .withRequestBody(matchingJsonPath("offenderNo", equalTo("A1234BC")))
+          .withRequestBody(matchingJsonPath("migrationId", equalTo("2020-01-01T11:10:00")))
+          .withRequestBody(matchingJsonPath("bookings[0].bookingId", equalTo("12345")))
+          .withRequestBody(matchingJsonPath("bookings[0].dpsId", equalTo(dpsId.toString()))),
+      )
+    }
+
+    @Test
+    fun `should return the duplicate for 409 conflict`() = runTest {
+      val dpsId = UUID.randomUUID()
+      mappingApi.stubCreateReleaseDetailsMigrationMappingsConflict(
+        error = DuplicateMappingErrorResponse(
+          moreInfo = DuplicateErrorContentObject(
+            existing = releaseDetailsMappings(nomisBookingId = 1L, dpsId = dpsId),
+            duplicate = releaseDetailsMappings(nomisBookingId = 2L, dpsId = dpsId),
+          ),
+          status = DuplicateMappingErrorResponse.Status._409_CONFLICT,
+          errorCode = 1409,
+          userMessage = "Duplicate mapping",
+        ),
+      )
+
+      val result = apiService.createReleaseDetailsMigrationMappings(releaseDetailsMappings(nomisBookingId = 2L, dpsId = dpsId))
+
+      assertThat(result.isError).isTrue
+      assertThat(result.errorResponse!!.moreInfo.existing!!.bookings.single().bookingId).isEqualTo(1L)
+      assertThat(result.errorResponse.moreInfo.duplicate.bookings.single().bookingId).isEqualTo(2L)
+    }
+  }
 }
