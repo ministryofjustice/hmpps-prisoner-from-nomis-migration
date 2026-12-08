@@ -188,6 +188,17 @@ class LegalStatusDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
     )
   }
 
+  fun stubMigrateImprisonmentStatuses(prisonNumber: String, status: Int) {
+    stubFor(
+      post(urlPathEqualTo("/sync/migration/$prisonNumber"))
+        .willReturn(
+          aResponse()
+            .withStatus(status)
+            .withHeader("Content-Type", "application/json"),
+        ),
+    )
+  }
+
   fun stubHealthPing(status: Int) {
     stubFor(
       get("/health/ping").willReturn(

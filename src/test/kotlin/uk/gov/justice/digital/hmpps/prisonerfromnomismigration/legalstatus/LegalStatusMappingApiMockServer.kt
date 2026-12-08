@@ -90,6 +90,10 @@ class LegalStatusMappingApiMockServer(private val jsonMapper: JsonMapper) {
     )
   }
 
+  fun stubCreateMappingsFailureFollowedBySuccess() {
+    mappingApi.stubMappingCreateFailureFollowedBySuccess(url = "/mapping/legal-status/batch")
+  }
+
   fun stubDeleteByNomisId(nomisBookingId: Long = 12345L, nomisSequenceNumber: Int = 1) {
     mappingApi.stubFor(
       delete(urlPathEqualTo("/mapping/legal-status/nomis-booking-id/$nomisBookingId/nomis-sequence/$nomisSequenceNumber")).willReturn(

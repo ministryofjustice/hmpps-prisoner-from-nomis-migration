@@ -7,11 +7,12 @@ import org.springframework.web.reactive.function.client.awaitBodilessEntity
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.SuccessOrDuplicate
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.awaitBodyOrNullWhenNotFound
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.awaitSuccessOrDuplicate
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.history.MigrationMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.api.LegalStatusMappingResourceApi
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ImprisonmentStatusMappingDto
 
 @Service
-class LegalStatusMappingApiService(@Qualifier("mappingApiWebClient") webClient: WebClient) {
+class LegalStatusMappingApiService(@Qualifier("mappingApiWebClient") webClient: WebClient) : MigrationMapping<LegalStatusMigrationMapping>(domainUrl = "/mapping/legal-status", webClient) {
 
   private val api = LegalStatusMappingResourceApi(webClient)
 
