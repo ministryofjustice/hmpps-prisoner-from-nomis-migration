@@ -12,10 +12,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
+import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.HttpStatus.NOT_FOUND
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.SpringAPIServiceTest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.history.DuplicateErrorResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateErrorContentObject
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateMappingErrorResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
 import java.util.*
 
@@ -23,6 +26,8 @@ import java.util.*
 @SpringAPIServiceTest
 @Import(ReleaseScheduleMappingApiService::class, ReleaseScheduleMappingApiMockServer::class, ReleaseScheduleConfiguration::class)
 class ReleaseScheduleMappingApiServiceTest {
+  private val errorType = object : ParameterizedTypeReference<DuplicateErrorResponse<ReleaseDetailsMappingsDto>>() {}
+
   @Autowired
   private lateinit var apiService: ReleaseScheduleMappingApiService
 
@@ -83,14 +88,15 @@ class ReleaseScheduleMappingApiServiceTest {
   }
 
   @Nested
-  inner class CreateReleaseDetailsMigrationMappings {
+  inner class CreateMapping {
     @Test
     fun `should send the mappings and report success`() = runTest {
       val dpsId = UUID.randomUUID()
       mappingApi.stubCreateReleaseDetailsMigrationMappings()
 
-      val result = apiService.createReleaseDetailsMigrationMappings(
+      val result = apiService.createMapping(
         releaseDetailsMappings(offenderNo = "A1234BC", nomisBookingId = 12345L, dpsId = dpsId, migrationId = "2020-01-01T11:10:00"),
+        errorType,
       )
 
       assertThat(result.isError).isFalse
@@ -118,7 +124,7 @@ class ReleaseScheduleMappingApiServiceTest {
         ),
       )
 
-      val result = apiService.createReleaseDetailsMigrationMappings(releaseDetailsMappings(nomisBookingId = 2L, dpsId = dpsId))
+      val result = apiService.createMapping(releaseDetailsMappings(nomisBookingId = 2L, dpsId = dpsId), errorType)
 
       assertThat(result.isError).isTrue
       assertThat(result.errorResponse!!.moreInfo.existing!!.bookings.single().bookingId).isEqualTo(1L)

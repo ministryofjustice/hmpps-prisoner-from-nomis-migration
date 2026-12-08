@@ -61,6 +61,9 @@ hmpps.sqs:
     migrationpersonlocations:
       queueName: ${random.uuid}
       dlqName: ${random.uuid}
+    migrationreleaseschedules:
+      queueName: ${random.uuid}
+      dlqName: ${random.uuid}
     audit:
       queueName: ${random.uuid}
       dlqName: ${random.uuid}

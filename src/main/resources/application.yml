@@ -284,6 +284,11 @@ personlocations:
     delay-seconds: 180
     count: 9
 
+releaseschedules:
+  complete-check:
+    delay-seconds: 180
+    count: 9
+
 officialvisits:
   complete-check:
     delay-seconds: 180
