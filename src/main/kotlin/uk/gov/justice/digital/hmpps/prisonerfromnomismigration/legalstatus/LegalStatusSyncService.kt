@@ -74,7 +74,27 @@ class LegalStatusSyncService(
     }
   }
 
-  suspend fun imprisonmentStatusDeleted(event: ImprisonmentStatusEvent) = trackReceived("deleted", event)
+  suspend fun imprisonmentStatusDeleted(event: ImprisonmentStatusEvent) {
+    val telemetryName = "$TELEMETRY_PREFIX-deleted"
+    val telemetry = event.asTelemetry()
+    val mapping = mappingApiService.getByNomisIdOrNull(event.bookingId, event.imprisonmentStatusSeq.toInt())
+    if (mapping == null) {
+      telemetryClient.trackEvent("$telemetryName-ignored", telemetry)
+      return
+    }
+    track(telemetryName, telemetry) {
+      telemetry["dpsImprisonmentStatusId"] = mapping.dpsId
+      dpsApiService.deleteImprisonmentStatus(mapping.dpsId)
+      tryToDeleteMapping(event, telemetry)
+    }
+  }
+
+  private suspend fun tryToDeleteMapping(event: ImprisonmentStatusEvent, telemetry: MutableMap<String, Any>) = runCatching {
+    mappingApiService.deleteByNomisId(event.bookingId, event.imprisonmentStatusSeq.toInt())
+  }.onFailure { e ->
+    telemetryClient.trackEvent("$TELEMETRY_PREFIX-mapping-deleted-failed", telemetry)
+    log.warn("Unable to delete mapping for imprisonment status booking ${event.bookingId}, sequence ${event.imprisonmentStatusSeq}. Please delete manually", e)
+  }
 
   suspend fun retryCreateMapping(retryMessage: InternalMessage<ImprisonmentStatusMappingDto>) {
     createMapping(retryMessage.body)
@@ -114,10 +134,6 @@ class LegalStatusSyncService(
         )
       }
     }
-  }
-
-  private fun trackReceived(action: String, event: ImprisonmentStatusEvent) {
-    telemetryClient.trackEvent("$TELEMETRY_PREFIX-$action-received", event.asTelemetry())
   }
 }
 

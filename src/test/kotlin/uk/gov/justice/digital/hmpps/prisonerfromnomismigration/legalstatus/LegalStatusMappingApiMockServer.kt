@@ -98,12 +98,12 @@ class LegalStatusMappingApiMockServer(private val jsonMapper: JsonMapper) {
     mappingApi.stubMappingCreateFailureFollowedBySuccess(url = "/mapping/legal-status/batch")
   }
 
-  fun stubDeleteByNomisId(nomisBookingId: Long = 12345L, nomisSequenceNumber: Int = 1) {
+  fun stubDeleteByNomisId(nomisBookingId: Long = 12345L, nomisSequenceNumber: Int = 1, status: HttpStatus = HttpStatus.NO_CONTENT) {
     mappingApi.stubFor(
       delete(urlPathEqualTo("/mapping/legal-status/nomis-booking-id/$nomisBookingId/nomis-sequence/$nomisSequenceNumber")).willReturn(
         aResponse()
           .withHeader("Content-Type", "application/json")
-          .withStatus(204),
+          .withStatus(status.value()),
       ),
     )
   }
