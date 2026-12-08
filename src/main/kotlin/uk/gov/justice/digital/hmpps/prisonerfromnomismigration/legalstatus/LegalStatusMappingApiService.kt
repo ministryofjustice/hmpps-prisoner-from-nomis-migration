@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
 import org.springframework.web.reactive.function.client.WebClient
 import org.springframework.web.reactive.function.client.awaitBodilessEntity
+import org.springframework.web.reactive.function.client.awaitBody
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.SuccessOrDuplicate
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.awaitBodyOrNullWhenNotFound
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.awaitSuccessOrDuplicate
@@ -19,6 +20,10 @@ class LegalStatusMappingApiService(@Qualifier("mappingApiWebClient") webClient: 
   suspend fun getByNomisIdOrNull(nomisBookingId: Long, nomisSequenceNumber: Int): ImprisonmentStatusMappingDto? = api.prepare(api.getLegalStatusMappingByNomisIdRequestConfig(nomisBookingId, nomisSequenceNumber))
     .retrieve()
     .awaitBodyOrNullWhenNotFound()
+
+  suspend fun getByNomisId(nomisBookingId: Long, nomisSequenceNumber: Int): ImprisonmentStatusMappingDto = api.prepare(api.getLegalStatusMappingByNomisIdRequestConfig(nomisBookingId, nomisSequenceNumber))
+    .retrieve()
+    .awaitBody()
 
   suspend fun createMapping(mapping: ImprisonmentStatusMappingDto): SuccessOrDuplicate<ImprisonmentStatusMappingDto> = api.prepare(api.createLegalStatusMappingRequestConfig(mapping))
     .retrieve()

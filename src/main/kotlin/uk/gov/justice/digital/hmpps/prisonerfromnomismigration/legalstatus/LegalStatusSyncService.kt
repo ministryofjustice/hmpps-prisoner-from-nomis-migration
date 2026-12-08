@@ -59,7 +59,20 @@ class LegalStatusSyncService(
     }
   }
 
-  suspend fun imprisonmentStatusUpdated(event: ImprisonmentStatusEvent) = trackReceived("updated", event)
+  suspend fun imprisonmentStatusUpdated(event: ImprisonmentStatusEvent) {
+    val telemetryName = "$TELEMETRY_PREFIX-updated"
+    val telemetry = event.asTelemetry()
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("$telemetryName-skipped", telemetry)
+      return
+    }
+    track(telemetryName, telemetry) {
+      val mapping = mappingApiService.getByNomisId(event.bookingId, event.imprisonmentStatusSeq.toInt())
+      telemetry["dpsImprisonmentStatusId"] = mapping.dpsId
+      val nomisImprisonmentStatus = nomisApiService.getImprisonmentStatus(event.bookingId, event.imprisonmentStatusSeq)
+      dpsApiService.updateImprisonmentStatus(mapping.dpsId, nomisImprisonmentStatus.toSyncUpdateRequest())
+    }
+  }
 
   suspend fun imprisonmentStatusDeleted(event: ImprisonmentStatusEvent) = trackReceived("deleted", event)
 
