@@ -67,8 +67,7 @@ class LegalStatusSyncService(
       return
     }
     track(telemetryName, telemetry) {
-      val mapping = mappingApiService.getByNomisIdOrNull(event.bookingId, event.imprisonmentStatusSeq.toInt())
-        ?: throw IllegalStateException("No mapping found for imprisonment status booking ${event.bookingId}, sequence ${event.imprisonmentStatusSeq}")
+      val mapping = mappingApiService.getByNomisId(event.bookingId, event.imprisonmentStatusSeq.toInt())
       telemetry["dpsImprisonmentStatusId"] = mapping.dpsId
       val nomisImprisonmentStatus = nomisApiService.getImprisonmentStatus(event.bookingId, event.imprisonmentStatusSeq)
       dpsApiService.updateImprisonmentStatus(mapping.dpsId, nomisImprisonmentStatus.toSyncUpdateRequest())

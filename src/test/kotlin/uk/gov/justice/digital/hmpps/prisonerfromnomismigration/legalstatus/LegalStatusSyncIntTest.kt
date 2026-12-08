@@ -416,7 +416,7 @@ class LegalStatusSyncIntTest(
               assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
               assertThat(it["offenderNo"]).isEqualTo(offenderNo)
               assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
-              assertThat(it["error"]).isEqualTo("No mapping found for imprisonment status booking $bookingId, sequence $sequence")
+              assertThat(it["error"]).startsWith("404 Not Found")
             },
             isNull(),
           )
