@@ -13,6 +13,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.courtsentencing.C
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.csra.CsraApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.SqsIntegrationTestBase
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.LegalStatusDpsApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.court.CourtSchedulerDpsApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.personlocation.PersonLocationDpsApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseScheduleDpsApiExtension
@@ -47,6 +48,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.VisitsAp
   CsraApiExtension::class,
   FinanceApiExtension::class,
   HmppsAuthApiExtension::class,
+  LegalStatusDpsApiExtension::class,
   LocationsApiExtension::class,
   MappingApiExtension::class,
   NomisApiExtension::class,
@@ -88,6 +90,7 @@ class HealthCheckTest : SqsIntegrationTestBase() {
       .jsonPath("components.csraApi.status").isEqualTo("UP")
       .jsonPath("components.financeApi.status").isEqualTo("UP")
       .jsonPath("components.hmppsAuthApiHealth.status").isEqualTo("UP")
+      .jsonPath("components.legalStatusApi.status").isEqualTo("UP")
       .jsonPath("components.locationsApi.status").isEqualTo("UP")
       .jsonPath("components.nomisApiHealth.status").isEqualTo("UP")
       .jsonPath("components.nomisMappingApi.status").isEqualTo("UP")
@@ -204,6 +207,7 @@ class HealthCheckTest : SqsIntegrationTestBase() {
     CourtSentencingDpsApiExtension.dpsCourtSentencingServer.stubHealthPing(status)
     CsraApiExtension.csraApi.stubHealthPing(status)
     FinanceApiExtension.financeApi.stubHealthPing(status)
+    LegalStatusDpsApiExtension.dpsLegalStatusServer.stubHealthPing(status)
     LocationsApiExtension.locationsApi.stubHealthPing(status)
     OrganisationsDpsApiExtension.dpsOrganisationsServer.stubHealthPing(status)
     PersonLocationDpsApiExtension.dpsPersonLocationServer.stubHealthPing(status)
