@@ -13,13 +13,13 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.mod
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffAccountCaseload
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffEmail
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserAccount
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserCaseload
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserCaseloadAdministrator
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserCaseloadMember
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserEmail
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserRole
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.PrisonUserSyncRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserAccount
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserCaseload
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserEmail
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserRole
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncUserCaseloadAdministrator
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncUserCaseloadMember
 
 @Service
 class StaffSynchronisationService(
@@ -115,7 +115,7 @@ fun StaffResponse.toSyncStaffRequest() = PrisonUserSyncRequest(
   modifiedBy = audit.modifyUserId,
 )
 
-private fun StaffEmail.toSyncUserEmail() = SyncPrisonUserEmail(
+private fun StaffEmail.toSyncUserEmail() = NomisUserEmail(
   email = email,
   createdTimestamp = audit.createDatetime,
   createdBy = audit.createUsername,
@@ -123,9 +123,9 @@ private fun StaffEmail.toSyncUserEmail() = SyncPrisonUserEmail(
   modifiedBy = audit.modifyUserId,
 )
 
-private fun StaffAccount.toSyncUserAccount() = SyncPrisonUserAccount(
+private fun StaffAccount.toSyncUserAccount() = NomisUserAccount(
   username = username,
-  accountType = SyncPrisonUserAccount.AccountType.valueOf(typeCode),
+  accountType = NomisUserAccount.AccountType.valueOf(typeCode),
   accountStatus = status.toDpsAccountStatus(),
   activeCaseloadId = activeCaseloadId,
   lastLoggedIn = lastLoggedIn,
@@ -140,38 +140,38 @@ private fun StaffAccount.toSyncUserAccount() = SyncPrisonUserAccount(
 )
 
 private fun String.toDpsAccountStatus() = when (this) {
-  "OPEN" -> SyncPrisonUserAccount.AccountStatus.OPEN
-  "EXPIRED" -> SyncPrisonUserAccount.AccountStatus.EXPIRED
-  "EXPIRED & LOCKED" -> SyncPrisonUserAccount.AccountStatus.EXPIRED_LOCKED
-  "EXPIRED & LOCKED(TIMED)" -> SyncPrisonUserAccount.AccountStatus.EXPIRED_LOCKED_TIMED
-  "EXPIRED(GRACE)" -> SyncPrisonUserAccount.AccountStatus.EXPIRED_GRACE
-  "EXPIRED(GRACE) & LOCKED" -> SyncPrisonUserAccount.AccountStatus.EXPIRED_GRACE_LOCKED
-  "EXPIRED(GRACE) & LOCKED(TIMED)" -> SyncPrisonUserAccount.AccountStatus.EXPIRED_GRACE_LOCKED_TIMED
-  "LOCKED" -> SyncPrisonUserAccount.AccountStatus.LOCKED
-  "LOCKED(TIMED)" -> SyncPrisonUserAccount.AccountStatus.LOCKED_TIMED
+  "OPEN" -> NomisUserAccount.AccountStatus.OPEN
+  "EXPIRED" -> NomisUserAccount.AccountStatus.EXPIRED
+  "EXPIRED & LOCKED" -> NomisUserAccount.AccountStatus.EXPIRED_LOCKED
+  "EXPIRED & LOCKED(TIMED)" -> NomisUserAccount.AccountStatus.EXPIRED_LOCKED_TIMED
+  "EXPIRED(GRACE)" -> NomisUserAccount.AccountStatus.EXPIRED_GRACE
+  "EXPIRED(GRACE) & LOCKED" -> NomisUserAccount.AccountStatus.EXPIRED_GRACE_LOCKED
+  "EXPIRED(GRACE) & LOCKED(TIMED)" -> NomisUserAccount.AccountStatus.EXPIRED_GRACE_LOCKED_TIMED
+  "LOCKED" -> NomisUserAccount.AccountStatus.LOCKED
+  "LOCKED(TIMED)" -> NomisUserAccount.AccountStatus.LOCKED_TIMED
   else -> throw IllegalArgumentException("Unknown Staff user account status  code: $this")
 }
 
-private fun Role.toSyncPrisonUserRole() = SyncPrisonUserRole(
+private fun Role.toSyncPrisonUserRole() = NomisUserRole(
   roleCode = code,
   createdTimestamp = audit.createDatetime,
   createdBy = audit.createUsername,
 )
 
-private fun StaffAccountCaseload.toSyncPrisonUserAccessibleCaseload() = SyncPrisonUserCaseload(
+private fun StaffAccountCaseload.toSyncPrisonUserAccessibleCaseload() = NomisUserCaseload(
   caseloadId = caseloadId,
   createdTimestamp = audit.createDatetime,
   createdBy = audit.createUsername,
 )
 
-private fun AdminCaseload.toSyncUserCaseloadAdministrator() = SyncUserCaseloadAdministrator(
+private fun AdminCaseload.toSyncUserCaseloadAdministrator() = NomisUserCaseloadAdministrator(
   caseloadId = caseloadId,
   active = active,
   expiryDate = expiryDate,
   createdTimestamp = audit.createDatetime,
   createdBy = audit.createUsername,
 )
-private fun MemberCaseload.toSyncUserCaseloadMember() = SyncUserCaseloadMember(
+private fun MemberCaseload.toSyncUserCaseloadMember() = NomisUserCaseloadMember(
   caseloadId = caseloadId,
   active = active,
   startDate = startDate,

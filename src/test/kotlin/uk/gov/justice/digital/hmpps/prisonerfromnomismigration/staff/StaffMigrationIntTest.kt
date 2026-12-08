@@ -38,8 +38,8 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.persistence.repos
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.MigrationStatus
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.MigrationType
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.StaffDpsApiMockServer.Companion.verifyUserSyncRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserAccount
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.PrisonUserSyncRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.SyncPrisonUserAccount
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.withRequestBodyJsonPath
@@ -289,8 +289,8 @@ class StaffMigrationIntTest(
           assertThat(accounts.size).isEqualTo(1)
           with(accounts[0]) {
             assertThat(username).isEqualTo("JOHNSMITH_ADM")
-            assertThat(accountType).isEqualTo(SyncPrisonUserAccount.AccountType.ADMIN)
-            assertThat(accountStatus).isEqualTo(SyncPrisonUserAccount.AccountStatus.OPEN)
+            assertThat(accountType).isEqualTo(NomisUserAccount.AccountType.ADMIN)
+            assertThat(accountStatus).isEqualTo(NomisUserAccount.AccountStatus.OPEN)
             assertThat(lastLoggedIn).isEqualTo(LocalDateTime.parse("2026-03-17T12:30:00"))
             assertThat(activeCaseloadId).isEqualTo("MDI")
             assertThat(createdTimestamp).isEqualTo(LocalDateTime.parse("2016-08-01T10:55:00"))
