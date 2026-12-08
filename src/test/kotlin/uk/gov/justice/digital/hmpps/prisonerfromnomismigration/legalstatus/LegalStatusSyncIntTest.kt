@@ -3,16 +3,20 @@ package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus
 import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.await
+import org.awaitility.kotlin.matches
 import org.awaitility.kotlin.untilAsserted
+import org.awaitility.kotlin.untilCallTo
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
@@ -24,6 +28,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendM
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.LegalStatusDpsApiExtension.Companion.dpsLegalStatusServer
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.LegalStatusDpsApiMockServer.Companion.getRequestBody
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.model.SyncCreateImprisonmentStatusRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.model.SyncUpdateImprisonmentStatusRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateErrorContentObject
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateMappingErrorResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.CodeDescription
@@ -345,8 +350,160 @@ class LegalStatusSyncIntTest(
     }
   }
 
+  @Nested
+  @DisplayName("OFFENDER_IMPRISON-STATUSES_UPDATED")
+  inner class ImprisonmentStatusUpdated {
+
+    @Nested
+    inner class WhenUpdatedInDps {
+      @BeforeEach
+      fun setUp() {
+        legalStatusOffenderEventsQueue.sendMessage(
+          imprisonmentStatusEvent(
+            eventType = "OFFENDER_IMPRISON-STATUSES_UPDATED",
+            bookingId = bookingId,
+            offenderNo = offenderNo,
+            imprisonmentStatusSeq = sequence,
+            auditModuleName = "DPS_SYNCHRONISATION",
+          ),
+        ).also { waitForAnyProcessingToComplete() }
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("legalstatus-synchronisation-updated-skipped"),
+          check {
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will not check the mapping or update DPS`() {
+        mappingApiMock.verify(0, getRequestedFor(anyUrl()))
+        dpsApiMock.verify(0, putRequestedFor(anyUrl()))
+      }
+    }
+
+    @Nested
+    inner class WhenUpdatedInNomis {
+
+      @Nested
+      inner class MappingDoesNotExist {
+        @BeforeEach
+        fun setUp() {
+          mappingApiMock.stubGetByNomisId(nomisBookingId = bookingId, nomisSequenceNumber = sequence.toInt(), status = NOT_FOUND)
+          legalStatusOffenderEventsQueue.sendMessage(
+            imprisonmentStatusEvent(
+              eventType = "OFFENDER_IMPRISON-STATUSES_UPDATED",
+              bookingId = bookingId,
+              offenderNo = offenderNo,
+              imprisonmentStatusSeq = sequence,
+            ),
+          )
+          await untilCallTo { dlqClient.countAllMessagesOnQueue(dlqUrl).get() } matches { it == 1 }
+        }
+
+        @Test
+        fun `will track telemetry for the failure`() {
+          verify(telemetryClient, atLeastOnce()).trackEvent(
+            eq("legalstatus-synchronisation-updated-error"),
+            check {
+              assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+              assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+              assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+              assertThat(it["error"]).isEqualTo("No mapping found for imprisonment status booking $bookingId, sequence $sequence")
+            },
+            isNull(),
+          )
+        }
+
+        @Test
+        fun `will not update DPS`() {
+          dpsApiMock.verify(0, putRequestedFor(anyUrl()))
+        }
+      }
+
+      @Nested
+      inner class HappyPath {
+        @BeforeEach
+        fun setUp() {
+          mappingApiMock.stubGetByNomisId(
+            nomisBookingId = bookingId,
+            nomisSequenceNumber = sequence.toInt(),
+            mapping = imprisonmentStatusMapping(
+              nomisBookingId = bookingId,
+              nomisSequenceNumber = sequence.toInt(),
+              dpsId = dpsImprisonmentStatusId,
+            ),
+          )
+          nomisApiMock.stubGetImprisonmentStatus(
+            bookingId = bookingId,
+            sequence = sequence,
+            response = imprisonmentStatusResponse(bookingId = bookingId, sequence = sequence, offenderNo = offenderNo).copy(
+              status = CodeDescription(code = "RECEP_REM", description = "On remand"),
+              createdBy = "USER1",
+              createdAt = LocalDateTime.parse("2026-01-01T10:00:00"),
+              updatedBy = "USER2",
+              updatedAt = LocalDateTime.parse("2026-01-02T10:00:00"),
+              comment = "updated comment",
+            ),
+          )
+          dpsApiMock.stubUpdateImprisonmentStatus(dpsImprisonmentStatusId)
+
+          legalStatusOffenderEventsQueue.sendMessage(
+            imprisonmentStatusEvent(
+              eventType = "OFFENDER_IMPRISON-STATUSES_UPDATED",
+              bookingId = bookingId,
+              offenderNo = offenderNo,
+              imprisonmentStatusSeq = sequence,
+            ),
+          ).also { waitForAnyProcessingToComplete() }
+        }
+
+        @Test
+        fun `will retrieve the NOMIS imprisonment status`() {
+          nomisApi.verify(getRequestedFor(urlPathEqualTo("/prisoners/booking-id/$bookingId/imprisonment-statuses/$sequence")))
+        }
+
+        @Test
+        fun `will update the imprisonment status in DPS`() {
+          val request: SyncUpdateImprisonmentStatusRequest = getRequestBody(putRequestedFor(urlPathEqualTo("/sync/imprisonment-status/$dpsImprisonmentStatusId")))
+          with(request) {
+            assertThat(prisonNumber).isEqualTo(offenderNo)
+            assertThat(prisonId).isEqualTo("MDI")
+            assertThat(status).isEqualTo("RECEP_REM")
+            assertThat(createdBy).isEqualTo("USER1")
+            assertThat(createdAt).isEqualTo(LocalDateTime.parse("2026-01-01T10:00:00"))
+            assertThat(updatedBy).isEqualTo("USER2")
+            assertThat(updatedAt).isEqualTo(LocalDateTime.parse("2026-01-02T10:00:00"))
+            assertThat(comment).isEqualTo("updated comment")
+          }
+        }
+
+        @Test
+        fun `will track telemetry`() {
+          verify(telemetryClient).trackEvent(
+            eq("legalstatus-synchronisation-updated-success"),
+            check {
+              assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+              assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+              assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+              assertThat(it["dpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+            },
+            isNull(),
+          )
+        }
+      }
+    }
+  }
+
   @ParameterizedTest
-  @ValueSource(strings = ["updated", "deleted"])
+  @ValueSource(strings = ["deleted"])
   fun `should publish telemetry for imprisonment status event`(action: String) {
     legalStatusOffenderEventsQueue.sendMessage(
       imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON-STATUSES_${action.uppercase()}"),
