@@ -159,6 +159,11 @@ spring:
             client-id: ${release.scheduler.client.id}
             client-secret: ${release.scheduler.client.secret}
             authorization-grant-type: client_credentials
+          legal-status-api:
+            provider: hmpps-auth
+            client-id: ${legal.status.client.id}
+            client-secret: ${legal.status.client.secret}
+            authorization-grant-type: client_credentials
         provider:
           hmpps-auth:
             token-uri: ${api.base.url.hmpps-auth}/oauth/token
