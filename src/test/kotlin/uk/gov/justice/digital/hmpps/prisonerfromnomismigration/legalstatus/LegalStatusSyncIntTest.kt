@@ -1,24 +1,352 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus
 
+import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
+import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.untilAsserted
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.verify
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus.NOT_FOUND
 import software.amazon.awssdk.services.sqs.SqsAsyncClient
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.LegalStatusDpsApiExtension.Companion.dpsLegalStatusServer
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.LegalStatusDpsApiMockServer.Companion.getRequestBody
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.model.SyncCreateImprisonmentStatusRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateErrorContentObject
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateMappingErrorResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.CodeDescription
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension.Companion.nomisApi
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.withRequestBodyJsonPath
 import uk.gov.justice.hmpps.sqs.countAllMessagesOnQueue
+import java.time.LocalDateTime
+import java.util.UUID
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.LegalStatusDpsApiMockServer.Companion.imprisonmentStatusResponse as dpsImprisonmentStatusResponse
 
-class LegalStatusSyncIntTest : LegalStatusIntegrationTestBase() {
+class LegalStatusSyncIntTest(
+  @Autowired private val nomisApiMock: LegalStatusNomisApiMockServer,
+  @Autowired private val mappingApiMock: LegalStatusMappingApiMockServer,
+) : LegalStatusIntegrationTestBase() {
+  private val dpsApiMock = dpsLegalStatusServer
   private val dlqClient by lazy { legalStatusOffenderEventsQueue.sqsDlqClient as SqsAsyncClient }
   private val dlqUrl by lazy { legalStatusOffenderEventsQueue.dlqUrl as String }
 
+  private val bookingId = 12345L
+  private val sequence = 3L
+  private val offenderNo = "A1234BC"
+  private val dpsImprisonmentStatusId: UUID = UUID.fromString("a04f7a8d-61aa-400c-9395-f4dc62f36ab0")
+
+  @Nested
+  @DisplayName("OFFENDER_IMPRISON-STATUSES_INSERTED")
+  inner class ImprisonmentStatusInserted {
+
+    @Nested
+    inner class WhenCreatedInDps {
+      @BeforeEach
+      fun setUp() {
+        legalStatusOffenderEventsQueue.sendMessage(
+          imprisonmentStatusEvent(
+            eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED",
+            bookingId = bookingId,
+            offenderNo = offenderNo,
+            imprisonmentStatusSeq = sequence,
+            auditModuleName = "DPS_SYNCHRONISATION",
+          ),
+        ).also { waitForAnyProcessingToComplete() }
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("legalstatus-synchronisation-created-skipped"),
+          check {
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will not check the mapping or create in DPS`() {
+        mappingApiMock.verify(0, getRequestedFor(anyUrl()))
+        dpsApiMock.verify(0, postRequestedFor(anyUrl()))
+      }
+    }
+
+    @Nested
+    inner class WhenCreatedInNomis {
+
+      @Nested
+      inner class MappingAlreadyExists {
+        @BeforeEach
+        fun setUp() {
+          mappingApiMock.stubGetByNomisId(
+            nomisBookingId = bookingId,
+            nomisSequenceNumber = sequence.toInt(),
+            mapping = imprisonmentStatusMapping(
+              nomisBookingId = bookingId,
+              nomisSequenceNumber = sequence.toInt(),
+              dpsId = dpsImprisonmentStatusId,
+            ),
+          )
+          legalStatusOffenderEventsQueue.sendMessage(
+            imprisonmentStatusEvent(
+              eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED",
+              bookingId = bookingId,
+              offenderNo = offenderNo,
+              imprisonmentStatusSeq = sequence,
+            ),
+          ).also { waitForAnyProcessingToComplete() }
+        }
+
+        @Test
+        fun `will track telemetry`() {
+          verify(telemetryClient).trackEvent(
+            eq("legalstatus-synchronisation-created-ignored"),
+            check {
+              assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+              assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+              assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+              assertThat(it["dpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+            },
+            isNull(),
+          )
+        }
+
+        @Test
+        fun `will not create in DPS`() {
+          dpsApiMock.verify(0, postRequestedFor(anyUrl()))
+        }
+      }
+
+      @Nested
+      inner class HappyPath {
+        @BeforeEach
+        fun setUp() {
+          mappingApiMock.stubGetByNomisId(nomisBookingId = bookingId, nomisSequenceNumber = sequence.toInt(), status = NOT_FOUND)
+          nomisApiMock.stubGetImprisonmentStatus(
+            bookingId = bookingId,
+            sequence = sequence,
+            response = imprisonmentStatusResponse(bookingId = bookingId, sequence = sequence, offenderNo = offenderNo).copy(
+              status = CodeDescription(code = "SENT", description = "Adult Imprisonment Without Option"),
+              createdBy = "USER1",
+              createdAt = LocalDateTime.parse("2026-01-01T10:00:00"),
+              updatedBy = "USER2",
+              updatedAt = LocalDateTime.parse("2026-01-02T10:00:00"),
+              comment = "some comment",
+            ),
+          )
+          dpsApiMock.stubCreateImprisonmentStatus(dpsImprisonmentStatusResponse(id = dpsImprisonmentStatusId))
+          mappingApiMock.stubCreateMapping()
+
+          legalStatusOffenderEventsQueue.sendMessage(
+            imprisonmentStatusEvent(
+              eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED",
+              bookingId = bookingId,
+              offenderNo = offenderNo,
+              imprisonmentStatusSeq = sequence,
+            ),
+          ).also { waitForAnyProcessingToComplete() }
+        }
+
+        @Test
+        fun `will check if the mapping already exists`() {
+          mappingApiMock.verify(getRequestedFor(urlPathEqualTo("/mapping/legal-status/nomis-booking-id/$bookingId/nomis-sequence/$sequence")))
+        }
+
+        @Test
+        fun `will retrieve the NOMIS imprisonment status`() {
+          nomisApi.verify(getRequestedFor(urlPathEqualTo("/prisoners/booking-id/$bookingId/imprisonment-statuses/$sequence")))
+        }
+
+        @Test
+        fun `will create the imprisonment status in DPS`() {
+          val request: SyncCreateImprisonmentStatusRequest = getRequestBody(postRequestedFor(urlPathEqualTo("/sync/imprisonment-status")))
+          with(request) {
+            assertThat(prisonNumber).isEqualTo(offenderNo)
+            assertThat(prisonId).isEqualTo("MDI")
+            assertThat(status).isEqualTo("SENT")
+            assertThat(createdBy).isEqualTo("USER1")
+            assertThat(createdAt).isEqualTo(LocalDateTime.parse("2026-01-01T10:00:00"))
+            assertThat(updatedBy).isEqualTo("USER2")
+            assertThat(updatedAt).isEqualTo(LocalDateTime.parse("2026-01-02T10:00:00"))
+            assertThat(comment).isEqualTo("some comment")
+          }
+        }
+
+        @Test
+        fun `will create the mapping`() {
+          mappingApiMock.verify(
+            postRequestedFor(urlPathEqualTo("/mapping/legal-status"))
+              .withRequestBodyJsonPath("dpsId", dpsImprisonmentStatusId.toString())
+              .withRequestBodyJsonPath("nomisBookingId", bookingId)
+              .withRequestBodyJsonPath("nomisSequenceNumber", sequence)
+              .withRequestBodyJsonPath("mappingType", "NOMIS_CREATED"),
+          )
+        }
+
+        @Test
+        fun `will track telemetry`() {
+          verify(telemetryClient).trackEvent(
+            eq("legalstatus-synchronisation-created-success"),
+            check {
+              assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+              assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+              assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+              assertThat(it["dpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+            },
+            isNull(),
+          )
+        }
+      }
+
+      @Nested
+      inner class MappingFailures {
+        @BeforeEach
+        fun setUp() {
+          mappingApiMock.stubGetByNomisId(nomisBookingId = bookingId, nomisSequenceNumber = sequence.toInt(), status = NOT_FOUND)
+          nomisApiMock.stubGetImprisonmentStatus(bookingId = bookingId, sequence = sequence)
+          dpsApiMock.stubCreateImprisonmentStatus(dpsImprisonmentStatusResponse(id = dpsImprisonmentStatusId))
+        }
+
+        @Nested
+        inner class FailureAndRecovery {
+          @BeforeEach
+          fun setUp() {
+            mappingApiMock.stubCreateMappingFailureFollowedBySuccess()
+
+            legalStatusOffenderEventsQueue.sendMessage(
+              imprisonmentStatusEvent(
+                eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED",
+                bookingId = bookingId,
+                offenderNo = offenderNo,
+                imprisonmentStatusSeq = sequence,
+              ),
+            ).also { waitForAnyProcessingToComplete("legalstatus-synchronisation-mapping-created") }
+          }
+
+          @Test
+          fun `will create the imprisonment status in DPS only once`() {
+            dpsApiMock.verify(1, postRequestedFor(urlPathEqualTo("/sync/imprisonment-status")))
+          }
+
+          @Test
+          fun `will eventually create the mapping after a retry`() {
+            mappingApiMock.verify(2, postRequestedFor(urlPathEqualTo("/mapping/legal-status")))
+          }
+
+          @Test
+          fun `will track telemetry`() {
+            verify(telemetryClient).trackEvent(
+              eq("legalstatus-synchronisation-created-success"),
+              check {
+                assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+                assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+                assertThat(it["dpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+              },
+              isNull(),
+            )
+
+            verify(telemetryClient).trackEvent(
+              eq("legalstatus-synchronisation-mapping-created"),
+              check {
+                assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+                assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+                assertThat(it["dpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+              },
+              isNull(),
+            )
+          }
+        }
+
+        @Nested
+        inner class DuplicateDetected {
+          @BeforeEach
+          fun setUp() {
+            mappingApiMock.stubCreateMappingConflict(
+              DuplicateMappingErrorResponse(
+                moreInfo = DuplicateErrorContentObject(
+                  duplicate = imprisonmentStatusMapping(
+                    nomisBookingId = bookingId,
+                    nomisSequenceNumber = sequence.toInt(),
+                    dpsId = dpsImprisonmentStatusId,
+                  ),
+                  existing = imprisonmentStatusMapping(
+                    nomisBookingId = bookingId,
+                    nomisSequenceNumber = sequence.toInt(),
+                    dpsId = UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                  ),
+                ),
+                errorCode = 1409,
+                status = DuplicateMappingErrorResponse.Status._409_CONFLICT,
+                userMessage = "Duplicate mapping",
+              ),
+            )
+
+            legalStatusOffenderEventsQueue.sendMessage(
+              imprisonmentStatusEvent(
+                eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED",
+                bookingId = bookingId,
+                offenderNo = offenderNo,
+                imprisonmentStatusSeq = sequence,
+              ),
+            ).also { waitForAnyProcessingToComplete("from-nomis-sync-legalstatus-duplicate") }
+          }
+
+          @Test
+          fun `will create the imprisonment status in DPS only once`() {
+            dpsApiMock.verify(1, postRequestedFor(urlPathEqualTo("/sync/imprisonment-status")))
+          }
+
+          @Test
+          fun `will not retry the mapping`() {
+            mappingApiMock.verify(1, postRequestedFor(urlPathEqualTo("/mapping/legal-status")))
+          }
+
+          @Test
+          fun `will track telemetry`() {
+            await untilAsserted {
+              verify(telemetryClient).trackEvent(
+                eq("legalstatus-synchronisation-created-success"),
+                check {
+                  assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+                  assertThat(it["nomisSequence"]).isEqualTo(sequence.toString())
+                },
+                isNull(),
+              )
+            }
+
+            verify(telemetryClient).trackEvent(
+              eq("from-nomis-sync-legalstatus-duplicate"),
+              check {
+                assertThat(it["duplicateNomisBookingId"]).isEqualTo(bookingId.toString())
+                assertThat(it["duplicateNomisSequenceNumber"]).isEqualTo(sequence.toString())
+                assertThat(it["duplicateDpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+                assertThat(it["existingDpsImprisonmentStatusId"]).isEqualTo("00000000-0000-0000-0000-000000000001")
+              },
+              isNull(),
+            )
+          }
+        }
+      }
+    }
+  }
+
   @ParameterizedTest
-  @ValueSource(strings = ["inserted", "updated", "deleted"])
+  @ValueSource(strings = ["updated", "deleted"])
   fun `should publish telemetry for imprisonment status event`(action: String) {
     legalStatusOffenderEventsQueue.sendMessage(
       imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON-STATUSES_${action.uppercase()}"),
