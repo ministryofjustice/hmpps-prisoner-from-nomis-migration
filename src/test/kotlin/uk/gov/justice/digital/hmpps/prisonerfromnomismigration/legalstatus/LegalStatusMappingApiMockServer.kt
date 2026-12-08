@@ -48,34 +48,6 @@ class LegalStatusMappingApiMockServer(private val jsonMapper: JsonMapper) {
     )
   }
 
-  fun stubGetByDpsId(
-    dpsId: UUID,
-    mapping: ImprisonmentStatusMappingDto = imprisonmentStatusMapping(dpsId = dpsId),
-  ) {
-    mappingApi.stubFor(
-      get(urlPathEqualTo("/mapping/legal-status/dps-id/$dpsId")).willReturn(
-        aResponse()
-          .withHeader("Content-Type", "application/json")
-          .withBody(jsonMapper.writeValueAsString(mapping)),
-      ),
-    )
-  }
-
-  fun stubGetByDpsId(
-    dpsId: UUID,
-    status: HttpStatus,
-    error: ErrorResponse = ErrorResponse(status = status.value()),
-  ) {
-    mappingApi.stubFor(
-      get(urlPathEqualTo("/mapping/legal-status/dps-id/$dpsId")).willReturn(
-        aResponse()
-          .withHeader("Content-Type", "application/json")
-          .withStatus(status.value())
-          .withBody(jsonMapper.writeValueAsString(error)),
-      ),
-    )
-  }
-
   fun stubCreateMapping() {
     mappingApi.stubFor(
       post(urlPathEqualTo("/mapping/legal-status")).willReturn(
@@ -121,16 +93,6 @@ class LegalStatusMappingApiMockServer(private val jsonMapper: JsonMapper) {
   fun stubDeleteByNomisId(nomisBookingId: Long = 12345L, nomisSequenceNumber: Int = 1) {
     mappingApi.stubFor(
       delete(urlPathEqualTo("/mapping/legal-status/nomis-booking-id/$nomisBookingId/nomis-sequence/$nomisSequenceNumber")).willReturn(
-        aResponse()
-          .withHeader("Content-Type", "application/json")
-          .withStatus(204),
-      ),
-    )
-  }
-
-  fun stubDeleteByDpsId(dpsId: UUID) {
-    mappingApi.stubFor(
-      delete(urlPathEqualTo("/mapping/legal-status/dps-id/$dpsId")).willReturn(
         aResponse()
           .withHeader("Content-Type", "application/json")
           .withStatus(204),

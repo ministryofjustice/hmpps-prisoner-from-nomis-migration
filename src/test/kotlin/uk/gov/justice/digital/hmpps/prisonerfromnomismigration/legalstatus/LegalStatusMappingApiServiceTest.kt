@@ -66,31 +66,6 @@ class LegalStatusMappingApiServiceTest {
   }
 
   @Nested
-  inner class GetByDpsId {
-    @Test
-    fun `should pass oauth token and return the mapping`() = runTest {
-      val dpsId = UUID.randomUUID()
-      mappingApi.stubGetByDpsId(dpsId, imprisonmentStatusMapping(nomisBookingId = 54321L, dpsId = dpsId))
-
-      val mapping = apiService.getByDpsIdOrNull(dpsId)
-
-      assertThat(mapping!!.nomisBookingId).isEqualTo(54321L)
-      mappingApi.verify(
-        getRequestedFor(urlPathEqualTo("/mapping/legal-status/dps-id/$dpsId"))
-          .withHeader("Authorization", equalTo("Bearer ABCDE")),
-      )
-    }
-
-    @Test
-    fun `should return null if not found`() = runTest {
-      val dpsId = UUID.randomUUID()
-      mappingApi.stubGetByDpsId(dpsId, status = NOT_FOUND)
-
-      assertThat(apiService.getByDpsIdOrNull(dpsId)).isNull()
-    }
-  }
-
-  @Nested
   inner class CreateMapping {
     @Test
     fun `should send the mapping and report success`() = runTest {
@@ -168,22 +143,6 @@ class LegalStatusMappingApiServiceTest {
 
       mappingApi.verify(
         deleteRequestedFor(urlPathEqualTo("/mapping/legal-status/nomis-booking-id/12345/nomis-sequence/2"))
-          .withHeader("Authorization", equalTo("Bearer ABCDE")),
-      )
-    }
-  }
-
-  @Nested
-  inner class DeleteByDpsId {
-    @Test
-    fun `should delete the mapping`() = runTest {
-      val dpsId = UUID.randomUUID()
-      mappingApi.stubDeleteByDpsId(dpsId)
-
-      apiService.deleteByDpsId(dpsId)
-
-      mappingApi.verify(
-        deleteRequestedFor(urlPathEqualTo("/mapping/legal-status/dps-id/$dpsId"))
           .withHeader("Authorization", equalTo("Bearer ABCDE")),
       )
     }

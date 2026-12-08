@@ -9,7 +9,6 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.awaitBody
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.awaitSuccessOrDuplicate
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.api.LegalStatusMappingResourceApi
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ImprisonmentStatusMappingDto
-import java.util.UUID
 
 @Service
 class LegalStatusMappingApiService(@Qualifier("mappingApiWebClient") webClient: WebClient) {
@@ -17,10 +16,6 @@ class LegalStatusMappingApiService(@Qualifier("mappingApiWebClient") webClient: 
   private val api = LegalStatusMappingResourceApi(webClient)
 
   suspend fun getByNomisIdOrNull(nomisBookingId: Long, nomisSequenceNumber: Int): ImprisonmentStatusMappingDto? = api.prepare(api.getLegalStatusMappingByNomisIdRequestConfig(nomisBookingId, nomisSequenceNumber))
-    .retrieve()
-    .awaitBodyOrNullWhenNotFound()
-
-  suspend fun getByDpsIdOrNull(dpsId: UUID): ImprisonmentStatusMappingDto? = api.prepare(api.getLegalStatusMappingByDpsIdRequestConfig(dpsId))
     .retrieve()
     .awaitBodyOrNullWhenNotFound()
 
@@ -34,12 +29,6 @@ class LegalStatusMappingApiService(@Qualifier("mappingApiWebClient") webClient: 
 
   suspend fun deleteByNomisId(nomisBookingId: Long, nomisSequenceNumber: Int) {
     api.prepare(api.deleteLegalStatusMappingByNomisIdRequestConfig(nomisBookingId, nomisSequenceNumber))
-      .retrieve()
-      .awaitBodilessEntity()
-  }
-
-  suspend fun deleteByDpsId(dpsId: UUID) {
-    api.prepare(api.deleteLegalStatusMappingByDpsIdRequestConfig(dpsId))
       .retrieve()
       .awaitBodilessEntity()
   }
