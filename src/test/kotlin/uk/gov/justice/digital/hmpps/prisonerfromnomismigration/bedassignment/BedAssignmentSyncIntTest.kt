@@ -99,7 +99,7 @@ class BedAssignmentSyncIntTest(
           assertThat(assignmentReasonCode).isEqualTo("TRANSFER")
           assertThat(createdBy).isEqualTo("NOMIS.USER")
         }
-        val mapping = BedAssignmentDpsApiExtension.getRequestBody<BedAssignmentMappingDto>(postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
+        val mapping = MappingApiExtension.getRequestBody<BedAssignmentMappingDto>(postRequestedFor(urlEqualTo("/mapping/bed-assignments")))
         with(mapping) {
           assertThat(dpsBedAssignmentId).isEqualTo(DPS_ID)
           assertThat(nomisBookingId).isEqualTo(BOOKING_ID)
