@@ -10,9 +10,12 @@
 **/src/test/
 **/api/*
 **/model/*
+!**/MigrateResourceApi.kt
 !**/SyncResourceApi.kt
 !**/ErrorResponse.kt
 !**/PrisonCaseload.kt
+!**/PrisonUserMigrationRequest.kt
+!**/PrisonUserMigrationResponse.kt
 !**/PrisonUserSyncRequest.kt
 !**/PrisonUserSyncResponse.kt
 !**/NomisUserAccount.kt

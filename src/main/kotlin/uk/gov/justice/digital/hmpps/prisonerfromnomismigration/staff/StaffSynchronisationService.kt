@@ -19,6 +19,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.Nomis
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserCaseloadMember
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserEmail
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserRole
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.PrisonUserMigrationRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.PrisonUserSyncRequest
 
 @Service
@@ -30,17 +31,21 @@ class StaffSynchronisationService(
 
   suspend fun resynchroniseStaff(staffId: Long) {
     val nomisStaff = nomisApiService.getStaffDetailsById(staffId)
-    dpsApiService.syncStaff(staffId, nomisStaff.toSyncStaffRequest())
+    dpsApiService.syncUpdateStaff(staffId, nomisStaff.toUpdateStaffRequest())
   }
 
   suspend fun resynchroniseStaff(username: String) {
     val nomisStaff = nomisApiService.getStaffDetailsByUsername(username)
-    dpsApiService.syncStaff(nomisStaff.id, nomisStaff.toSyncStaffRequest())
+    dpsApiService.syncUpdateStaff(nomisStaff.id, nomisStaff.toUpdateStaffRequest())
+  }
+  suspend fun staffInserted(event: StaffEvent) {
+    val telemetry = telemetryOf("nomisStaffId" to event.staffId)
+    synchroniseStaffCreated(event, "staff-synchronisation-created", telemetry)
   }
 
-  suspend fun staffUpserted(eventType: String, event: StaffEvent) {
+  suspend fun staffUpdated(eventType: String, event: StaffEvent) {
     val telemetry = telemetryOf("nomisStaffId" to event.staffId)
-    synchroniseStaff(event, "staff-synchronisation-$eventType", telemetry)
+    synchroniseStaffUpdated(event, "staff-synchronisation-$eventType", telemetry)
   }
   suspend fun staffDeleted(event: StaffEvent) {
     val nomisStaffId = event.staffId
@@ -58,35 +63,35 @@ class StaffSynchronisationService(
 
   suspend fun staffAccountUpserted(eventType: String, event: StaffUserAccountEvent) {
     val telemetry = telemetryOf("nomisStaffId" to event.staffId, "username" to event.username)
-    synchroniseStaff(event, "staffuseraccount-synchronisation-$eventType", telemetry)
+    synchroniseStaffUpdated(event, "staffuseraccount-synchronisation-$eventType", telemetry)
   }
 
   suspend fun staffInternetAddressUpserted(eventType: String, event: StaffInternetAddressEvent) {
     val telemetry = telemetryOf("nomisStaffId" to event.staffId, "internetAddressId" to event.internetAddressId)
-    synchroniseStaff(event, "staffinternetaddress-synchronisation-$eventType", telemetry)
+    synchroniseStaffUpdated(event, "staffinternetaddress-synchronisation-$eventType", telemetry)
   }
 
   suspend fun userAccessibleCaseloadUpserted(eventType: String, event: UserAccessibleCaseloadEvent) {
     val telemetry = telemetryOf("nomisStaffId" to event.staffId, "username" to event.username, "caseloadId" to event.caseloadId)
-    synchroniseStaff(event, "useraccessiblecaseload-synchronisation-$eventType", telemetry)
+    synchroniseStaffUpdated(event, "useraccessiblecaseload-synchronisation-$eventType", telemetry)
   }
 
   suspend fun userCaseloadRoleUpserted(eventType: String, event: UserCaseloadRoleEvent) {
     val telemetry = telemetryOf("nomisStaffId" to event.staffId, "username" to event.username, "caseloadId" to event.caseloadId, "roleId" to event.roleId)
-    synchroniseStaff(event, "usercaseloadrole-synchronisation-$eventType", telemetry)
+    synchroniseStaffUpdated(event, "usercaseloadrole-synchronisation-$eventType", telemetry)
   }
 
   suspend fun laaAdministratorUpserted(eventType: String, event: LaaAdministratorEvent) {
     val telemetry = telemetryOf("nomisStaffId" to event.staffId, "username" to event.username, "caseloadId" to event.caseloadId)
-    synchroniseStaff(event, "laaadministrator-synchronisation-$eventType", telemetry)
+    synchroniseStaffUpdated(event, "laaadministrator-synchronisation-$eventType", telemetry)
   }
 
   suspend fun laaGeneralUserUpserted(eventType: String, event: LaaGeneralUserEvent) {
     val telemetry = telemetryOf("nomisStaffId" to event.staffId, "username" to event.username, "caseloadId" to event.caseloadId)
-    synchroniseStaff(event, "laageneraluser-synchronisation-$eventType", telemetry)
+    synchroniseStaffUpdated(event, "laageneraluser-synchronisation-$eventType", telemetry)
   }
 
-  private suspend fun synchroniseStaff(
+  private suspend fun synchroniseStaffCreated(
     event: StaffAuditedEvent,
     telemetryName: String,
     telemetry: MutableMap<String, Any>,
@@ -96,14 +101,43 @@ class StaffSynchronisationService(
     } else {
       nomisApiService.getStaffDetailsById(event.staffId).also {
         track(telemetryName, telemetry) {
-          dpsApiService.syncStaff(event.staffId, it.toSyncStaffRequest())
+          dpsApiService.syncCreateStaff(it.toCreateStaffRequest())
+        }
+      }
+    }
+  }
+
+  private suspend fun synchroniseStaffUpdated(
+    event: StaffAuditedEvent,
+    telemetryName: String,
+    telemetry: MutableMap<String, Any>,
+  ) {
+    if (event.originatesInDpsOrHasMissingAudit) {
+      telemetryClient.trackEvent("$telemetryName-skipped", telemetry)
+    } else {
+      nomisApiService.getStaffDetailsById(event.staffId).also {
+        track(telemetryName, telemetry) {
+          dpsApiService.syncUpdateStaff(event.staffId, it.toUpdateStaffRequest())
         }
       }
     }
   }
 }
 
-fun StaffResponse.toSyncStaffRequest() = PrisonUserSyncRequest(
+fun StaffResponse.toCreateStaffRequest() = PrisonUserMigrationRequest(
+  legacyStaffId = id,
+  firstName = firstName,
+  lastName = lastName,
+  status = PrisonUserMigrationRequest.Status.valueOf(status),
+  emails = emailAddresses.map { it.toSyncUserEmail() },
+  accounts = accounts.map { it.toSyncUserAccount() },
+  createdTimestamp = audit.createDatetime,
+  createdBy = audit.createUsername,
+  modifiedTimestamp = audit.modifyDatetime,
+  modifiedBy = audit.modifyUserId,
+)
+
+fun StaffResponse.toUpdateStaffRequest() = PrisonUserSyncRequest(
   firstName = firstName,
   lastName = lastName,
   status = PrisonUserSyncRequest.Status.valueOf(status),

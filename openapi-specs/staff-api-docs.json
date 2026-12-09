@@ -6,7 +6,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-07.418.c39db38"
+    "version" : "2026-12-08.421.f0ac232"
   },
   "servers" : [ {
     "url" : "https://prison-users-api-dev.prison.service.justice.gov.uk",
@@ -365,8 +365,8 @@
     "/sync/user/{legacyStaffId}" : {
       "put" : {
         "tags" : [ "sync-resource" ],
-        "summary" : "Sync user creation/updates from NOMIS to Prison Users API",
-        "description" : "Creates or updates a Prison User by the legacy staffId. Requires role ROLE_PRISON_USERS_API__SYNC__RW",
+        "summary" : "Sync user updates from NOMIS to Prison Users API",
+        "description" : "Updates an existing Prison User by the legacy staffId. The user must already exist (e.g. via migration); otherwise 404 is returned. Requires role ROLE_PRISON_USERS_API__SYNC__RW",
         "operationId" : "putPrisonUserForSync",
         "parameters" : [ {
           "name" : "legacyStaffId",
@@ -423,7 +423,7 @@
             }
           },
           "404" : {
-            "description" : "Caseload not found",
+            "description" : "User or caseload not found",
             "content" : {
               "application/json" : {
                 "schema" : {

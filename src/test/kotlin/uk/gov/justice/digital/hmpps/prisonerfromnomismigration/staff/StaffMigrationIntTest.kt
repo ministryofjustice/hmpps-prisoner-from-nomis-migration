@@ -3,7 +3,6 @@ package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
-import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
@@ -37,7 +36,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.persistence.repos
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.persistence.repository.MigrationHistoryRepository
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.MigrationStatus
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.MigrationType
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.StaffDpsApiMockServer.Companion.verifyUserSyncRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.StaffDpsApiMockServer.Companion.verifyUserMigrateRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserAccount
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.PrisonUserSyncRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
@@ -119,7 +118,7 @@ class StaffMigrationIntTest(
 
         mappingApiMock.stubGetStaffByNomisIdOrNull(mapping = null)
         nomisApiMock.stubGetStaffDetailsById()
-        dpsApiMock.stubSyncStaff(dpsStaffId = dpsStaffId)
+        dpsApiMock.stubCreateStaff(dpsStaffId = dpsStaffId)
 
         mappingApiMock.stubCreateMapping()
         mappingApiMock.stubGetPagedModelMigrationCount(migrationId = ".*", count = 1)
@@ -154,7 +153,7 @@ class StaffMigrationIntTest(
 
       @Test
       fun `will transform and migrate staff into DPS`() {
-        verifyUserSyncRequest()
+        verifyUserMigrateRequest()
       }
 
       @Test
@@ -262,8 +261,8 @@ class StaffMigrationIntTest(
         nomisApiMock.stubGetStaffDetailsById()
         nomisApiMock.stubGetStaffDetailsById(nomisStaffId = 2345)
 
-        dpsApiMock.stubSyncStaff(dpsStaffId = dpsStaffId)
-        dpsApiMock.stubSyncStaff(nomisStaffId = 2345, dpsStaffId = dpsStaffId)
+        dpsApiMock.stubCreateStaff(dpsStaffId = dpsStaffId)
+        dpsApiMock.stubCreateStaff(nomisStaffId = 2345, dpsStaffId = dpsStaffId)
 
         mappingApiMock.stubCreateMapping()
         mappingApiMock.stubGetPagedModelMigrationCount(migrationId = ".*", count = 2)
@@ -273,7 +272,7 @@ class StaffMigrationIntTest(
       @Test
       fun `will map and transform staff ids`() {
         val migrationRequests: List<PrisonUserSyncRequest> = StaffDpsApiExtension.getRequestBodies(
-          putRequestedFor(urlPathEqualTo("/sync/user/1234")),
+          postRequestedFor(urlPathEqualTo("/migrate/user")),
         )
 
         with(migrationRequests.first()) {
@@ -369,7 +368,7 @@ class StaffMigrationIntTest(
 
         mappingApiMock.stubGetStaffByNomisIdOrNull(mapping = null)
         nomisApiMock.stubGetStaffDetailsById()
-        dpsApiMock.stubSyncStaff(dpsStaffId = dpsStaffId)
+        dpsApiMock.stubCreateStaff(dpsStaffId = dpsStaffId)
 
         mappingApiMock.stubCreateMappingFailureFollowedBySuccess()
         mappingApiMock.stubGetPagedModelMigrationCount(migrationId = ".*", count = 1)
@@ -435,7 +434,7 @@ class StaffMigrationIntTest(
         mappingApiMock.stubGetStaffByNomisIdOrNull(mapping = null)
         nomisApiMock.stubGetStaffDetailsById()
 
-        dpsApiMock.stubSyncStaff(dpsStaffId = dpsStaffId)
+        dpsApiMock.stubCreateStaff(dpsStaffId = dpsStaffId)
         mappingApiMock.stubCreateMapping(
           error = DuplicateMappingErrorResponse(
             moreInfo = DuplicateErrorContentObject(

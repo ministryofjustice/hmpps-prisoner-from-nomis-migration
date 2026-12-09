@@ -2,6 +2,7 @@ package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff
 
 import com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import org.assertj.core.api.Assertions.assertThat
@@ -18,6 +19,7 @@ import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.StaffDpsApiExtension.Companion.dpsStaffServer
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.StaffDpsApiMockServer.Companion.verifyUserMigrateRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.StaffDpsApiMockServer.Companion.verifyUserSyncRequest
 
 class StaffSynchronisationIntTest(
@@ -67,7 +69,7 @@ class StaffSynchronisationIntTest(
           @BeforeEach
           fun setUp() {
             nomisApiMock.stubGetStaffDetailsById()
-            dpsApiMock.stubSyncStaff()
+            dpsApiMock.stubCreateStaff()
 
             staffOffenderEventsQueue.sendMessage(
               staffEvent(
@@ -84,8 +86,8 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will create the staff in DPS`() {
-            dpsApiMock.verify(putRequestedFor(urlPathEqualTo("/sync/user/$nomisStaffId")))
-            verifyUserSyncRequest(nomisStaffId)
+            dpsApiMock.verify(postRequestedFor(urlPathEqualTo("/migrate/user")))
+            verifyUserMigrateRequest(nomisStaffId)
           }
 
           @Test
@@ -138,7 +140,7 @@ class StaffSynchronisationIntTest(
           @BeforeEach
           fun setUp() {
             nomisApiMock.stubGetStaffDetailsById()
-            dpsApiMock.stubSyncStaff()
+            dpsApiMock.stubUpdateStaff()
 
             staffOffenderEventsQueue.sendMessage(
               staffEvent(
@@ -286,7 +288,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             staffUserAccountEvent(
               eventType = "STAFF_USER_ACCOUNTS-INSERTED",
@@ -361,7 +363,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             staffUserAccountEvent(
               eventType = "STAFF_USER_ACCOUNTS-UPDATED",
@@ -436,7 +438,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             staffUserAccountEvent(
               eventType = "STAFF_USER_ACCOUNTS-DELETED",
@@ -510,7 +512,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             staffUserAccountEvent(
               eventType = "STAFF_USER_ACCOUNTS-LOCKED",
@@ -584,7 +586,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             staffUserAccountEvent(
               eventType = "STAFF_USER_ACCOUNTS-UNLOCKED",
@@ -666,7 +668,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             internetAddressesStaffEvent(
               eventType = "INTERNET_ADDRESSES_STAFF-INSERTED",
@@ -741,7 +743,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             internetAddressesStaffEvent(
               eventType = "INTERNET_ADDRESSES_STAFF-UPDATED",
@@ -816,7 +818,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             internetAddressesStaffEvent(
               eventType = "INTERNET_ADDRESSES_STAFF-DELETED",
@@ -889,7 +891,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             userAccessibleCaseloadEvent(
               eventType = "USER_ACCESSIBLE_CASELOADS-INSERTED",
@@ -968,7 +970,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             userAccessibleCaseloadEvent(
               eventType = "USER_ACCESSIBLE_CASELOADS-DELETED",
@@ -1057,7 +1059,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             userCaseloadRoleEvent(
               eventType = "USER_CASELOAD_ROLES-INSERTED",
@@ -1140,7 +1142,7 @@ class StaffSynchronisationIntTest(
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetStaffDetailsById()
-          dpsApiMock.stubSyncStaff()
+          dpsApiMock.stubUpdateStaff()
           staffOffenderEventsQueue.sendMessage(
             userCaseloadRoleEvent(
               eventType = "USER_CASELOAD_ROLES-DELETED",
@@ -1229,7 +1231,7 @@ class StaffSynchronisationIntTest(
           @BeforeEach
           fun setUp() {
             nomisApiMock.stubGetStaffDetailsById()
-            dpsApiMock.stubSyncStaff()
+            dpsApiMock.stubUpdateStaff()
 
             staffOffenderEventsQueue.sendMessage(
               laaAdministratorEvent(
@@ -1304,7 +1306,7 @@ class StaffSynchronisationIntTest(
           @BeforeEach
           fun setUp() {
             nomisApiMock.stubGetStaffDetailsById()
-            dpsApiMock.stubSyncStaff()
+            dpsApiMock.stubUpdateStaff()
 
             staffOffenderEventsQueue.sendMessage(
               laaAdministratorEvent(
@@ -1387,7 +1389,7 @@ class StaffSynchronisationIntTest(
           @BeforeEach
           fun setUp() {
             nomisApiMock.stubGetStaffDetailsById()
-            dpsApiMock.stubSyncStaff()
+            dpsApiMock.stubUpdateStaff()
 
             staffOffenderEventsQueue.sendMessage(
               laaGeneralUserEvent(
@@ -1462,7 +1464,7 @@ class StaffSynchronisationIntTest(
           @BeforeEach
           fun setUp() {
             nomisApiMock.stubGetStaffDetailsById()
-            dpsApiMock.stubSyncStaff()
+            dpsApiMock.stubUpdateStaff()
 
             staffOffenderEventsQueue.sendMessage(
               laaGeneralUserEvent(
@@ -1537,7 +1539,7 @@ class StaffSynchronisationIntTest(
           @BeforeEach
           fun setUp() {
             nomisApiMock.stubGetStaffDetailsById()
-            dpsApiMock.stubSyncStaff()
+            dpsApiMock.stubUpdateStaff()
 
             staffOffenderEventsQueue.sendMessage(
               laaGeneralUserEvent(
