@@ -22,6 +22,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.web.reactive.server.returnResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.MigrationContext
@@ -212,12 +213,17 @@ class ReleaseScheduleMigrationIntTest(
   @TestInstance(TestInstance.Lifecycle.PER_CLASS)
   inner class MappingErrorRecovery {
     private val prisonerNumber = "A0000KT"
+    private val dpsReleaseId = UUID.randomUUID()
 
     @BeforeAll
     fun setUp() {
       setupMigrationTest()
 
       stubMigrationDependencies(entities = 1, pageSize = 1)
+      dpsApi.stubResyncReleases(
+        prisonerNumber,
+        ResyncResponse(releases = listOf(ReleaseMapping(dpsId = dpsReleaseId, legacyBookingId = 12345L))),
+      )
       // The call to create mappings fails then succeeds on a retry
       mappingApi.stubCreateReleaseDetailsMigrationMappingsFailureFollowedBySuccess()
       migrationId = performMigration()
@@ -233,8 +239,56 @@ class ReleaseScheduleMigrationIntTest(
     }
 
     @Test
-    fun `should attempt to create mappings twice`() {
-      mappingApi.verify(2, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+    fun `should attempt to create the same mappings twice`() {
+      ReleaseScheduleMappingApiMockServer.getRequestBodies<ReleaseDetailsMappingsDto>(
+        putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")),
+      ).also { attempts ->
+        assertThat(attempts).hasSize(2)
+        assertThat(attempts).allSatisfy {
+          assertThat(it.offenderNo).isEqualTo(prisonerNumber)
+          assertThat(it.migrationId).isEqualTo(migrationId)
+          assertThat(it.bookings).containsExactly(ReleaseDetailsBookingMappingDto(bookingId = 12345L, dpsId = dpsReleaseId))
+        }
+      }
+    }
+  }
+
+  @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class MigrationFailure {
+    private val prisonerNumber = "A0000KT"
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      // The call to DPS fails
+      dpsApi.stubResyncReleases(prisonerNumber, status = HttpStatus.BAD_REQUEST)
+      migrationId = performMigration()
+    }
+
+    @Test
+    fun `should call DPS resync API`() {
+      dpsApi.verify(putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")))
+    }
+
+    @Test
+    fun `should NOT create mappings`() {
+      mappingApi.verify(0, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+    }
+
+    @Test
+    fun `should publish failed telemetry`() {
+      verify(telemetryClient).trackEvent(
+        eq("release-schedule-migration-entity-failed"),
+        check {
+          assertThat(it["offenderNo"]).isEqualTo(prisonerNumber)
+          assertThat(it["migrationId"]).isEqualTo(migrationId)
+          assertThat(it["reason"]).isNotBlank()
+        },
+        isNull(),
+      )
     }
   }
 

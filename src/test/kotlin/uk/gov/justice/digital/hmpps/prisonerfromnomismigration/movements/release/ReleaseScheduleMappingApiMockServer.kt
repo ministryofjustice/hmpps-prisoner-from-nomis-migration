@@ -16,6 +16,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.mod
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension.Companion.mappingApi
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.getRequestBodies
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.getRequestBody
 import java.util.*
 
@@ -23,6 +24,8 @@ import java.util.*
 class ReleaseScheduleMappingApiMockServer(private val jsonMapper: JsonMapper) {
   companion object {
     inline fun <reified T> getRequestBody(pattern: RequestPatternBuilder): T = mappingApi.getRequestBody(pattern, jsonMapper = MappingApiExtension.jsonMapper)
+
+    inline fun <reified T> getRequestBodies(pattern: RequestPatternBuilder): List<T> = mappingApi.getRequestBodies(pattern, jsonMapper = MappingApiExtension.jsonMapper)
   }
 
   fun stubGetReleaseDetailsMapping(
