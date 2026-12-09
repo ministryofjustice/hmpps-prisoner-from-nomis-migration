@@ -1,12 +1,24 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release
 
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.core.ParameterizedTypeReference
 import org.springframework.stereotype.Service
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.config.trackEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.MigrationContext
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.history.DuplicateErrorResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.MigrationMessageType
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.toDpsUser
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsBookingMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingsDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.BookingReleaseResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.PrisonNumberAndRootOffenderId
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ReleaseDetailsResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.AtAndBy
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ResyncRelease
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ResyncReleasesRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ResyncResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.ByIdRangeMigrationService
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.ByLastId
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.MigrationMessage
@@ -16,7 +28,9 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.NomisApiS
 
 @Service
 class ReleaseScheduleMigrationService(
-  mappingApi: ReleaseScheduleMappingApiService,
+  private val mappingApi: ReleaseScheduleMappingApiService,
+  private val releaseNomisApi: ReleaseScheduleNomisApiService,
+  private val dpsApi: ReleaseScheduleDpsApiService,
   private val nomisApi: NomisApiService,
   jsonMapper: JsonMapper,
   @Value($$"${releaseschedules.page.size:1000}") pageSize: Long,
@@ -63,12 +77,61 @@ class ReleaseScheduleMigrationService(
     listOf(PrisonNumberAndRootOffenderId(0, migrationFilter.prisonerNumber))
   }
 
+  /**
+   * Resyncs all the release details of a prisoner to DPS, then creates a mapping for each booking's current release.
+   * If creating the mappings fails, the creation is retried from the queue.
+   */
   override suspend fun migrateNomisEntity(context: MigrationContext<PrisonNumberAndRootOffenderId>) {
-    // TODO SDIT-4537 - implement the release schedule migration for a single prisoner
+    val offenderNo = context.body.prisonNumber
+    val telemetry = mapOf("offenderNo" to offenderNo, "migrationId" to context.migrationId)
+
+    runCatching {
+      val nomisReleases = releaseNomisApi.getOffenderReleaseDetailsOrNull(offenderNo)
+        ?: error("No release details found in NOMIS for $offenderNo")
+      val dpsRequest = ResyncReleasesRequest(nomisReleases.bookings.flatMap { it.toResyncReleases() })
+      val dpsResponse = dpsApi.resyncReleases(offenderNo, dpsRequest)
+        ?: error("DPS has no person $offenderNo to resync releases for")
+      val mappings = dpsResponse.toMappings(offenderNo, context.migrationId)
+
+      createMappingOrOnFailureDo(mappings) { requeueCreateMapping(mappings, context) }
+    }.onFailure {
+      publishTelemetry("failed", telemetry + ("reason" to (it.message ?: "Unknown error")))
+      throw it
+    }
+  }
+
+  private suspend fun createMappingOrOnFailureDo(
+    mappings: ReleaseDetailsMappingsDto,
+    failureHandler: suspend (error: Throwable) -> Unit,
+  ) {
+    runCatching {
+      mappingApi.createMapping(
+        mappings,
+        object : ParameterizedTypeReference<DuplicateErrorResponse<ReleaseDetailsMappingsDto>>() {},
+      )
+    }.onSuccess {
+      publishTelemetry(
+        if (it.isError) "duplicate" else "migrated",
+        mapOf("offenderNo" to mappings.offenderNo, "migrationId" to mappings.migrationId),
+      )
+    }.onFailure {
+      failureHandler(it)
+    }
+  }
+
+  private suspend fun requeueCreateMapping(mappings: ReleaseDetailsMappingsDto, context: MigrationContext<*>) {
+    queueService.sendMessage(
+      MigrationMessageType.RETRY_MIGRATION_MAPPING,
+      MigrationContext(context = context, body = mappings),
+    )
+  }
+
+  private fun publishTelemetry(type: String, telemetry: Map<String, String>) {
+    telemetryClient.trackEvent("release-schedule-migration-entity-$type", telemetry)
   }
 
   override suspend fun retryCreateMapping(context: MigrationContext<ReleaseDetailsMappingsDto>) {
-    // TODO SDIT-4537 - implement retrying the release schedule mappings
+    createMappingOrOnFailureDo(context.body) { throw it }
   }
 
   override fun parseContextFilter(json: String): MigrationMessage<*, ReleaseScheduleMigrationFilter> = jsonMapper.readValue(json)
@@ -76,3 +139,22 @@ class ReleaseScheduleMigrationService(
   override fun parseContextNomisId(json: String): MigrationMessage<*, PrisonNumberAndRootOffenderId> = jsonMapper.readValue(json)
   override fun parseContextMapping(json: String): MigrationMessage<*, ReleaseDetailsMappingsDto> = jsonMapper.readValue(json)
 }
+
+// Only the current release of each booking is mapped; history rows have a sequence number.
+private fun ResyncResponse.toMappings(offenderNo: String, migrationId: String) = ReleaseDetailsMappingsDto(
+  offenderNo = offenderNo,
+  migrationId = migrationId,
+  bookings = releases
+    .filter { it.legacySequenceNumber == null }
+    .map { ReleaseDetailsBookingMappingDto(bookingId = it.legacyBookingId, dpsId = it.dpsId) },
+)
+
+/** The history rows (oldest first) followed by the current release details, if any. */
+private fun BookingReleaseResponse.toResyncReleases(): List<ResyncRelease> = history.map { it.details.toResyncRelease(legacySequenceNumber = it.sequence) } +
+  listOfNotNull(releaseDetails?.toResyncRelease())
+
+private fun ReleaseDetailsResponse.toResyncRelease(legacySequenceNumber: Int? = null) = ResyncRelease(
+  release = toSyncRelease(legacySequenceNumber = legacySequenceNumber),
+  created = AtAndBy(audit.createDatetime, audit.createUsername.toDpsUser()),
+  modified = audit.modifyDatetime?.let { AtAndBy(it, audit.modifyUserId!!.toDpsUser()) },
+)

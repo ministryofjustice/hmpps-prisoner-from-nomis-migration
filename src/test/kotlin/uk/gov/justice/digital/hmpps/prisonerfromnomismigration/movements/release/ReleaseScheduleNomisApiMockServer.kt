@@ -75,11 +75,11 @@ fun offenderReleaseResponse(offenderNo: String = "A1234BC", bookingId: Long = 12
   ),
 )
 
-fun releaseDetailsResponse(bookingId: Long = 12345L, audit: NomisAudit = releaseDetailsAudit()) = ReleaseDetailsResponse(
+fun releaseDetailsResponse(bookingId: Long = 12345L, audit: NomisAudit = releaseDetailsAudit(), statusCode: String = "SCH") = ReleaseDetailsResponse(
   bookingId = bookingId,
   releaseDate = LocalDate.parse("2026-12-25"),
   reasonCode = "CR",
-  statusCode = "SCH",
+  statusCode = statusCode,
   comments = "some release comment",
   verified = true,
   approvedReleaseDate = LocalDate.parse("2026-12-24"),

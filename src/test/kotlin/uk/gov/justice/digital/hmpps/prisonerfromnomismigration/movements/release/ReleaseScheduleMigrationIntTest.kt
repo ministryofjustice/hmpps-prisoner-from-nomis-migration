@@ -1,5 +1,7 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release
 
+import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.atMost
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.reset
@@ -19,22 +22,40 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.web.reactive.server.returnResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.MigrationContext
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.MigrationResult
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseScheduleDpsApiExtension.Companion.dpsReleaseSchedulerServer
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsBookingMappingDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingsDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.BookingReleaseResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.OffenderReleaseResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.PrisonNumberAndRootOffenderId
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ReleaseDetailsHistoryResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ReleaseDetailsResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.persistence.repository.MigrationHistoryRepository
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.AtAndBy
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ReleaseMapping
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ResyncReleasesRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ResyncResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension
 import java.time.Duration
+import java.time.LocalDateTime
+import java.util.UUID
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ReleaseScheduleMigrationIntTest(
   @Autowired private val migrationHistoryRepository: MigrationHistoryRepository,
+  @Autowired private val releaseNomisApi: ReleaseScheduleNomisApiMockServer,
+  @Autowired private val mappingApi: ReleaseScheduleMappingApiMockServer,
 ) : ReleaseScheduleIntegrationTestBase() {
 
   private val nomisApi = NomisApiExtension.nomisApi
+  private val dpsApi = dpsReleaseSchedulerServer
+  private lateinit var migrationId: String
 
   override fun resetTelemetryClient() {}
 
@@ -55,6 +76,11 @@ class ReleaseScheduleMigrationIntTest(
   private fun stubMigrationDependencies(entities: Int, pageSize: Long) {
     nomisApi.stubGetPrisonerIds(entities.toLong(), 1, "A0000KT")
     nomisApi.stubGetAllPrisonersIdRangesAndInRange(pageSize = pageSize, totalElements = entities.toLong())
+    ((0 until entities).map { index -> "A%04dKT".format(index) } + "A1234BC").forEach { prisonerNumber ->
+      releaseNomisApi.stubGetOffenderReleaseDetails(prisonerNumber)
+      dpsApi.stubResyncReleases(prisonerNumber)
+    }
+    mappingApi.stubCreateReleaseDetailsMigrationMappings()
   }
 
   private fun migratedPrisonerNumbers(count: Int): List<String> = argumentCaptor<MigrationContext<PrisonNumberAndRootOffenderId>>().run {
@@ -97,6 +123,176 @@ class ReleaseScheduleMigrationIntTest(
   }
 
   @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class MigrateEntity {
+    private val prisonerNumber = "A0000KT"
+    private val dpsReleaseId1 = UUID.randomUUID()
+    private val dpsHistoryReleaseId1 = UUID.randomUUID()
+    private val dpsReleaseId2 = UUID.randomUUID()
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      releaseNomisApi.stubGetOffenderReleaseDetails(
+        prisonerNumber,
+        OffenderReleaseResponse(
+          offenderNo = prisonerNumber,
+          bookings = listOf(
+            booking(
+              bookingId = 12345L,
+              current = releaseDetailsResponse(12345L),
+              history = listOf(ReleaseDetailsHistoryResponse(sequence = 1, details = releaseDetailsResponse(12345L, statusCode = "CANC"))),
+            ),
+            booking(
+              bookingId = 67890L,
+              current = releaseDetailsResponse(
+                67890L,
+                audit = releaseDetailsAudit(modifyDatetime = LocalDateTime.parse("2026-11-02T11:00:00"), modifyUserId = "MODIFY_USER"),
+              ),
+            ),
+          ),
+        ),
+      )
+      dpsApi.stubResyncReleases(
+        prisonerNumber,
+        ResyncResponse(
+          releases = listOf(
+            ReleaseMapping(dpsId = dpsHistoryReleaseId1, legacyBookingId = 12345L, legacySequenceNumber = 1),
+            ReleaseMapping(dpsId = dpsReleaseId1, legacyBookingId = 12345L),
+            ReleaseMapping(dpsId = dpsReleaseId2, legacyBookingId = 67890L),
+          ),
+        ),
+      )
+      migrationId = performMigration()
+    }
+
+    @Test
+    fun `should send current release details and history to the DPS resync API`() {
+      ReleaseScheduleDpsApiMockServer.getRequestBody<ResyncReleasesRequest>(
+        putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")),
+      ).apply {
+        assertThat(releases.map { Triple(it.release.legacyBookingId, it.release.legacySequenceNumber, it.release.statusCode) })
+          .containsExactly(Triple(12345L, 1, "CANC"), Triple(12345L, null, "SCH"), Triple(67890L, null, "SCH"))
+        assertThat(releases.map { it.release.dpsId }).containsOnlyNulls()
+        assertThat(releases[1].created).isEqualTo(AtAndBy(LocalDateTime.parse("2026-11-01T10:00:00"), "CREATE_USER"))
+        assertThat(releases[1].modified).isNull()
+        assertThat(releases[2].modified).isEqualTo(AtAndBy(LocalDateTime.parse("2026-11-02T11:00:00"), "MODIFY_USER"))
+      }
+    }
+
+    @Test
+    fun `should create mappings for the current releases only`() {
+      ReleaseScheduleMappingApiMockServer.getRequestBody<ReleaseDetailsMappingsDto>(
+        putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")),
+      ).apply {
+        assertThat(offenderNo).isEqualTo(prisonerNumber)
+        assertThat(migrationId).isEqualTo(this@ReleaseScheduleMigrationIntTest.migrationId)
+        assertThat(bookings).containsExactly(
+          ReleaseDetailsBookingMappingDto(bookingId = 12345L, dpsId = dpsReleaseId1),
+          ReleaseDetailsBookingMappingDto(bookingId = 67890L, dpsId = dpsReleaseId2),
+        )
+      }
+    }
+
+    @Test
+    fun `should publish telemetry`() {
+      verify(telemetryClient).trackEvent(
+        eq("release-schedule-migration-entity-migrated"),
+        check {
+          assertThat(it["offenderNo"]).isEqualTo(prisonerNumber)
+          assertThat(it["migrationId"]).isEqualTo(migrationId)
+        },
+        isNull(),
+      )
+    }
+  }
+
+  @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class MappingErrorRecovery {
+    private val prisonerNumber = "A0000KT"
+    private val dpsReleaseId = UUID.randomUUID()
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      dpsApi.stubResyncReleases(
+        prisonerNumber,
+        ResyncResponse(releases = listOf(ReleaseMapping(dpsId = dpsReleaseId, legacyBookingId = 12345L))),
+      )
+      // The call to create mappings fails then succeeds on a retry
+      mappingApi.stubCreateReleaseDetailsMigrationMappingsFailureFollowedBySuccess()
+      migrationId = performMigration()
+      await atMost Duration.ofSeconds(10) untilAsserted {
+        mappingApi.verify(2, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+        verify(telemetryClient).trackEvent(eq("release-schedule-migration-entity-migrated"), any(), isNull())
+      }
+    }
+
+    @Test
+    fun `should call DPS resync API once`() {
+      dpsApi.verify(1, putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")))
+    }
+
+    @Test
+    fun `should attempt to create the same mappings twice`() {
+      ReleaseScheduleMappingApiMockServer.getRequestBodies<ReleaseDetailsMappingsDto>(
+        putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")),
+      ).also { attempts ->
+        assertThat(attempts).hasSize(2)
+        assertThat(attempts).allSatisfy {
+          assertThat(it.offenderNo).isEqualTo(prisonerNumber)
+          assertThat(it.migrationId).isEqualTo(migrationId)
+          assertThat(it.bookings).containsExactly(ReleaseDetailsBookingMappingDto(bookingId = 12345L, dpsId = dpsReleaseId))
+        }
+      }
+    }
+  }
+
+  @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class MigrationFailure {
+    private val prisonerNumber = "A0000KT"
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      // The call to DPS fails
+      dpsApi.stubResyncReleases(prisonerNumber, status = HttpStatus.BAD_REQUEST)
+      migrationId = performMigration()
+    }
+
+    @Test
+    fun `should call DPS resync API`() {
+      dpsApi.verify(putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")))
+    }
+
+    @Test
+    fun `should NOT create mappings`() {
+      mappingApi.verify(0, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+    }
+
+    @Test
+    fun `should publish failed telemetry`() {
+      verify(telemetryClient).trackEvent(
+        eq("release-schedule-migration-entity-failed"),
+        check {
+          assertThat(it["offenderNo"]).isEqualTo(prisonerNumber)
+          assertThat(it["migrationId"]).isEqualTo(migrationId)
+          assertThat(it["reason"]).isNotBlank()
+        },
+        isNull(),
+      )
+    }
+  }
+
+  @Nested
   inner class Security {
     @Test
     fun `access forbidden when no role`() {
@@ -127,6 +323,19 @@ class ReleaseScheduleMigrationIntTest(
         .expectStatus().isUnauthorized
     }
   }
+
+  private fun booking(
+    bookingId: Long,
+    current: ReleaseDetailsResponse,
+    history: List<ReleaseDetailsHistoryResponse> = listOf(),
+  ) = BookingReleaseResponse(
+    bookingId = bookingId,
+    activeBooking = true,
+    latestBooking = true,
+    createDatetime = LocalDateTime.parse("2026-10-01T09:00:00"),
+    releaseDetails = current,
+    history = history,
+  )
 
   private fun performMigration(prisonerNumber: String? = null): String = webTestClient.post()
     .uri("/migrate/release-schedule")

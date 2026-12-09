@@ -121,6 +121,21 @@ class ReleaseScheduleSyncService(
   }
 }
 
+internal fun ReleaseDetailsResponse.toSyncRelease(dpsId: UUID? = null, legacySequenceNumber: Int? = null) = SyncRelease(
+  verified = verified,
+  legacyBookingId = bookingId,
+  legacySequenceNumber = legacySequenceNumber,
+  dpsId = dpsId,
+  releaseDate = releaseDate,
+  reasonCode = reasonCode,
+  statusCode = statusCode,
+  comments = comments,
+  approvedReleaseDate = approvedReleaseDate,
+  autoReleaseDate = autoReleaseDate,
+  dtoApprovedDate = dtoApprovedDate,
+  dtoMidTermDate = dtoMidTermDate,
+)
+
 private fun ReleaseDetailsResponse.toDpsRequest(dpsId: UUID?): SyncReleaseRequest {
   val (occurredAt, username) = audit.modifyDatetime
     ?.let { audit.modifyDatetime to audit.modifyUserId!! }
@@ -128,20 +143,7 @@ private fun ReleaseDetailsResponse.toDpsRequest(dpsId: UUID?): SyncReleaseReques
   return SyncReleaseRequest(
     occurredAt = occurredAt,
     syncUser = SyncUser(username.toDpsUser(), userActiveCaseloadId),
-    release = SyncRelease(
-      verified = verified,
-      legacyBookingId = bookingId,
-      legacySequenceNumber = null,
-      dpsId = dpsId,
-      releaseDate = releaseDate,
-      reasonCode = reasonCode,
-      statusCode = statusCode,
-      comments = comments,
-      approvedReleaseDate = approvedReleaseDate,
-      autoReleaseDate = autoReleaseDate,
-      dtoApprovedDate = dtoApprovedDate,
-      dtoMidTermDate = dtoMidTermDate,
-    ),
+    release = toSyncRelease(dpsId),
   )
 }
 
