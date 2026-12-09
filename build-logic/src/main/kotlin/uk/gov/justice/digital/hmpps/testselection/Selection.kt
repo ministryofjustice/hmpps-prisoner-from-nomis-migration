@@ -9,8 +9,8 @@ typealias ReadSpecChanges = (Spec) -> SpecChanges?
 
 /**
  * Plans the test suites [changedFiles] need, using an import graph built from the sources [readSources] returns and
- * the changes [readSpecChanges] finds in changed shared specs. If the graph can't be built, everything runs rather than
- * risking a missed test suite.
+ * the changes [readSpecChanges] finds in changed shared specs. If the graph can't be built, or has no imports at all
+ * (a sign the parsing failed), everything runs rather than risking a missed test suite.
  */
 fun selectWithSources(
   changedFiles: List<FilePath>,
@@ -19,9 +19,17 @@ fun selectWithSources(
   readSources: () -> Map<FilePath, String>,
   readSpecChanges: ReadSpecChanges,
 ): SelectionPlan {
-  val graph = runCatching { ImportGraph.build(readSources(), models) }
+  val graph = runCatching { buildGraphWithImports(readSources(), models) }
   return select(changedFiles, runAll, models, graph, readSpecChanges)
 }
+
+private fun buildGraphWithImports(sources: Map<FilePath, String>, models: ProjectModels) = ImportGraph.build(sources, models)
+  .also {
+    check(it.hasImports) {
+      "the Kotlin sources had no imports (${sources.size} files read), so the import parsing has probably broken; " +
+        "fix `KotlinSourceFile` or set `TEST_SELECTION=off` until it is fixed"
+    }
+  }
 
 /**
  * Plans the test suites [changedFiles] need: each file is classified by its path, then the test suites that import it

@@ -87,6 +87,37 @@ class SelectionTest {
     }
 
     @Test
+    fun `a graph with no imports runs everything and says why, as it points to a parsing failure`() {
+      val noImports = sources(provider to "package $prefix.alerts\n\nclass AlertsMappingService")
+
+      val plan = selectWithSources(paths(provider), false, models, { noImports }) { null }
+
+      assertThat(plan.selectedTestSuites).isEqualTo(allTestSuites)
+      assertThat(plan.runEverythingReason).contains("import graph", "had no imports (1 files read)", "import parsing has probably broken")
+    }
+
+    @Test
+    fun `no Kotlin sources runs everything`() {
+      val plan = selectWithSources(paths(provider), false, models, { emptyMap() }) { null }
+
+      assertThat(plan.selectedTestSuites).isEqualTo(allTestSuites)
+      assertThat(plan.runEverythingReason).contains("had no imports (0 files read)")
+    }
+
+    @Test
+    fun `a graph with imports selects narrowly`() {
+      val withImports = sources(
+        provider to "package $prefix.alerts\n\nclass AlertsMappingService",
+        "$base/casenotes/Importer.kt" to "package $prefix.casenotes\n\nimport $prefix.alerts.AlertsMappingService",
+      )
+
+      val plan = selectWithSources(paths(provider), false, models, { withImports }) { null }
+
+      assertThat(plan.selectedTestSuites).isEqualTo(suites("testAlerts", "testCasenotes"))
+      assertThat(plan.runEverythingReason).isNull()
+    }
+
+    @Test
     fun `a graph failure runs everything and says why`() {
       val plan = select(paths(provider), false, models, Result.failure(IllegalStateException("boom")))
 
