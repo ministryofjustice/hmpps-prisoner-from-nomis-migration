@@ -149,6 +149,13 @@ personlocations:
     count: 1
   page:
     size: 2
+releaseschedules:
+  complete-check:
+    delay-seconds: 0
+    retry-seconds: 0
+    count: 1
+  page:
+    size: 2
 visitslots:
   complete-check:
     delay-seconds: 0
@@ -306,6 +313,9 @@ hmpps.sqs:
       errorVisibilityTimeout: 0
       dlqMaxReceiveCount: 1
     migrationpersonlocations:
+      errorVisibilityTimeout: 0
+      dlqMaxReceiveCount: 1
+    migrationreleaseschedules:
       errorVisibilityTimeout: 0
       dlqMaxReceiveCount: 1
   topics:

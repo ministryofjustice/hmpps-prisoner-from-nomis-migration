@@ -57,6 +57,7 @@ class GeneralMappingService(
     MigrationType.PRISON_BALANCE -> prisonBalanceMappingApiService.getPagedModelMigrationCount(migrationId)
     MigrationType.PRISONER_BALANCE -> prisonerBalanceMappingApiService.getPagedModelMigrationCount(migrationId)
     MigrationType.PROPERTY -> propertyMappingService.getMigrationCount(migrationId)
+    MigrationType.RELEASE_SCHEDULES -> -1 // No implementation necessary
     MigrationType.STAFF -> staffMappingApiService.getPagedModelMigrationCount(migrationId)
     MigrationType.TRANSFER_MOVEMENTS -> 0 // TODO SDIT-4104 - implement
     MigrationType.VISITS -> visitMappingService.getMigrationCount(migrationId)

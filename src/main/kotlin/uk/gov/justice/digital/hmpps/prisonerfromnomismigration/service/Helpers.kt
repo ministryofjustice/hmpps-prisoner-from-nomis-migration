@@ -34,6 +34,7 @@ const val PERSON_LOCATIONS_QUEUE_ID = "migrationpersonlocations"
 const val PRISON_BALANCE_QUEUE_ID = "migrationprisonbalance"
 const val PRISONER_BALANCE_QUEUE_ID = "migrationprisonerbalance"
 const val PROPERTY_QUEUE_ID = "migrationproperty"
+const val RELEASE_SCHEDULES_QUEUE_ID = "migrationreleaseschedules"
 const val STAFF_QUEUE_ID = "migrationstaff"
 const val TRANSFER_MOVEMENTS_QUEUE_ID = "migrationtransfermovements"
 const val VISITS_QUEUE_ID = "migrationvisits"
@@ -86,6 +87,7 @@ enum class MigrationType(val queueId: String, val telemetryName: String) {
   PRISON_BALANCE(PRISON_BALANCE_QUEUE_ID, "prisonbalance"),
   PRISONER_BALANCE(PRISONER_BALANCE_QUEUE_ID, "prisonerbalance"),
   PROPERTY(PROPERTY_QUEUE_ID, "property"),
+  RELEASE_SCHEDULES(RELEASE_SCHEDULES_QUEUE_ID, "release-schedule"),
   STAFF(STAFF_QUEUE_ID, "staff"),
   TRANSFER_MOVEMENTS(TRANSFER_MOVEMENTS_QUEUE_ID, "transfer-scheduler"),
   VISITS(VISITS_QUEUE_ID, "visits"),

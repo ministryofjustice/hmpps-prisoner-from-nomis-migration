@@ -186,6 +186,10 @@ generic-service:
       HMPPS_SQS_QUEUES_MIGRATIONPERSONLOCATIONS_QUEUE_NAME: "sqs_name"
     sqs-migration-personlocations-dlq:
       HMPPS_SQS_QUEUES_MIGRATIONPERSONLOCATIONS_DLQ_NAME: "sqs_name"
+    sqs-migration-releaseschedules-queue:
+      HMPPS_SQS_QUEUES_MIGRATIONRELEASESCHEDULES_QUEUE_NAME: "sqs_name"
+    sqs-migration-releaseschedules-dlq:
+      HMPPS_SQS_QUEUES_MIGRATIONRELEASESCHEDULES_DLQ_NAME: "sqs_name"
     sqs-migration-agencyregisters-queue:
       HMPPS_SQS_QUEUES_MIGRATIONAGENCYREGISTERS_QUEUE_NAME: "sqs_name"
     sqs-migration-agencyregisters-dlq:
