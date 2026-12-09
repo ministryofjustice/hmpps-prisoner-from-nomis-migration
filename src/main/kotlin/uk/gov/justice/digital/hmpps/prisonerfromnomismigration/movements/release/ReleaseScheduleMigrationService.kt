@@ -86,9 +86,11 @@ class ReleaseScheduleMigrationService(
     val telemetry = mapOf("offenderNo" to offenderNo, "migrationId" to context.migrationId)
 
     runCatching {
-      val nomisReleases = releaseNomisApi.getOffenderReleaseDetailsOrNull(offenderNo)
-        ?: error("No release details found in NOMIS for $offenderNo")
-      val dpsRequest = ResyncReleasesRequest(nomisReleases.bookings.flatMap { it.toResyncReleases() })
+      val dpsRequest = buildDpsRequest(offenderNo)
+        ?: run {
+          publishTelemetry("ignored", telemetry + ("reason" to "The offender has no release details to migrate"))
+          return
+        }
       val dpsResponse = dpsApi.resyncReleases(offenderNo, dpsRequest)
         ?: error("DPS has no person $offenderNo to resync releases for")
       val mappings = dpsResponse.toMappings(offenderNo, context.migrationId)
@@ -99,6 +101,12 @@ class ReleaseScheduleMigrationService(
       throw it
     }
   }
+
+  private suspend fun buildDpsRequest(offenderNo: String): ResyncReleasesRequest? = releaseNomisApi.getOffenderReleaseDetailsOrNull(offenderNo)
+    ?.bookings.orEmpty()
+    .flatMap { it.toResyncReleases() }
+    .takeIf { it.isNotEmpty() }
+    ?.let { ResyncReleasesRequest(it) }
 
   private suspend fun createMappingOrOnFailureDo(
     mappings: ReleaseDetailsMappingsDto,
