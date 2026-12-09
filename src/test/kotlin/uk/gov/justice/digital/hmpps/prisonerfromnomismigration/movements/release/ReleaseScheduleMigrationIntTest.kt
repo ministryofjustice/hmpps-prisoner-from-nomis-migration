@@ -347,6 +347,45 @@ class ReleaseScheduleMigrationIntTest(
 
   @Nested
   @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class MappingLookupFailure {
+    private val prisonerNumber = "A0000KT"
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      // Failing to look up existing mappings must not be mistaken for there being none
+      mappingApi.stubGetReleaseDetailsMappingsByBookingIds(status = HttpStatus.INTERNAL_SERVER_ERROR)
+      migrationId = performMigration()
+    }
+
+    @Test
+    fun `should NOT call DPS resync API`() {
+      dpsApi.verify(0, putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")))
+    }
+
+    @Test
+    fun `should NOT create mappings`() {
+      mappingApi.verify(0, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+    }
+
+    @Test
+    fun `should publish failed telemetry`() {
+      verify(telemetryClient).trackEvent(
+        eq("release-schedule-migration-entity-failed"),
+        check {
+          assertThat(it["offenderNo"]).isEqualTo(prisonerNumber)
+          assertThat(it["migrationId"]).isEqualTo(migrationId)
+          assertThat(it["reason"]).isNotBlank()
+        },
+        isNull(),
+      )
+    }
+  }
+
+  @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
   inner class IgnorePrisonerNotFoundInNomis {
     private val prisonerNumber = "A0000KT"
 

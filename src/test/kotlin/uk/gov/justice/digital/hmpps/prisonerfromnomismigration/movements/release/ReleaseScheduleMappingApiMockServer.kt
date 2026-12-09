@@ -134,6 +134,17 @@ class ReleaseScheduleMappingApiMockServer(private val jsonMapper: JsonMapper) {
     )
   }
 
+  fun stubGetReleaseDetailsMappingsByBookingIds(status: HttpStatus) {
+    mappingApi.stubFor(
+      post("/mapping/release-schedule/nomis-booking-ids/get-list").willReturn(
+        aResponse()
+          .withHeader("Content-Type", "application/json")
+          .withStatus(status.value())
+          .withBody(jsonMapper.writeValueAsString(ErrorResponse(status = status.value()))),
+      ),
+    )
+  }
+
   fun verify(pattern: RequestPatternBuilder) = mappingApi.verify(pattern)
 
   fun verify(count: Int, pattern: RequestPatternBuilder) = mappingApi.verify(count, pattern)
