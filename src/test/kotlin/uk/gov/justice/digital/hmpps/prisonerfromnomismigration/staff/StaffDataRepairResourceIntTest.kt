@@ -61,7 +61,7 @@ class StaffDataRepairResourceIntTest(
       @BeforeEach
       fun setUp() {
         nomisApiMockServer.stubGetStaffDetailsById(nomisStaffId = staffId)
-        dpsStaffServer.stubSyncStaff()
+        dpsStaffServer.stubUpdateStaff()
 
         webTestClient.post().uri("/staff/id/$staffId/repair")
           .headers(setAuthorisation(roles = listOf("ROLE_PRISONER_FROM_NOMIS__UPDATE__RW")))
@@ -107,7 +107,7 @@ class StaffDataRepairResourceIntTest(
       @BeforeEach
       fun setUp() {
         nomisApiMockServer.stubGetStaffDetailsById(staffId, staff = null)
-        dpsStaffServer.stubSyncStaff()
+        dpsStaffServer.stubUpdateStaff()
 
         webTestClient.post().uri("/staff/id/$staffId/repair")
           .headers(setAuthorisation(roles = listOf("ROLE_PRISONER_FROM_NOMIS__UPDATE__RW")))
@@ -171,7 +171,7 @@ class StaffDataRepairResourceIntTest(
       @BeforeEach
       fun setUp() {
         nomisApiMockServer.stubGetStaffDetailsByUsername()
-        dpsStaffServer.stubSyncStaff()
+        dpsStaffServer.stubUpdateStaff()
 
         webTestClient.post().uri("/staff/username/$username/repair")
           .headers(setAuthorisation(roles = listOf("ROLE_PRISONER_FROM_NOMIS__UPDATE__RW")))
@@ -216,7 +216,7 @@ class StaffDataRepairResourceIntTest(
       @BeforeEach
       fun setUp() {
         nomisApiMockServer.stubGetStaffDetailsByUsername(username = username, staff = null)
-        dpsStaffServer.stubSyncStaff()
+        dpsStaffServer.stubUpdateStaff()
 
         webTestClient.post().uri("/staff/username/$username/repair")
           .headers(setAuthorisation(roles = listOf("ROLE_PRISONER_FROM_NOMIS__UPDATE__RW")))

@@ -33,8 +33,8 @@ class StaffEventListener(
           val eventType = sqsMessage.MessageAttributes!!.eventType.Value
           if (eventFeatureSwitch.isEnabled(eventType, "staff")) {
             when (eventType) {
-              "STAFF_MEMBERS-INSERTED" -> service.staffUpserted("created", sqsMessage.Message.fromJson())
-              "STAFF_MEMBERS-UPDATED" -> service.staffUpserted("updated", sqsMessage.Message.fromJson())
+              "STAFF_MEMBERS-INSERTED" -> service.staffInserted(sqsMessage.Message.fromJson())
+              "STAFF_MEMBERS-UPDATED" -> service.staffUpdated("updated", sqsMessage.Message.fromJson())
               "STAFF_MEMBERS-DELETED" -> service.staffDeleted(sqsMessage.Message.fromJson())
               "STAFF_USER_ACCOUNTS-INSERTED" -> service.staffAccountUpserted("created", sqsMessage.Message.fromJson())
               "STAFF_USER_ACCOUNTS-UPDATED" -> service.staffAccountUpserted("updated", sqsMessage.Message.fromJson())
