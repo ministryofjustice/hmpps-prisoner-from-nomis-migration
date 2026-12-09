@@ -1,8 +1,10 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release
 
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
+import com.github.tomakehurst.wiremock.client.WireMock.equalToJson
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import kotlinx.coroutines.test.runTest
@@ -18,6 +20,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.SpringAPIS
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.history.DuplicateErrorResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateErrorContentObject
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateMappingErrorResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsBookingMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
 import java.util.*
@@ -43,6 +46,22 @@ class ReleaseScheduleMappingApiServiceTest {
       assertThat(apiService.getReleaseDetailsMappingOrNull(12345L)).isNull()
 
       mappingApi.verify(getRequestedFor(urlPathEqualTo("/mapping/release-schedule/nomis-id/12345")))
+    }
+  }
+
+  @Nested
+  inner class GetMappings {
+    @Test
+    fun `should send the booking ids and return the mappings`() = runTest {
+      val mappings = listOf(ReleaseDetailsBookingMappingDto(bookingId = 12345L, dpsId = UUID.randomUUID()))
+      mappingApi.stubGetReleaseDetailsMappingsByBookingIds(mappings)
+
+      assertThat(apiService.getMappings(listOf(12345L, 12346L))).isEqualTo(mappings)
+
+      mappingApi.verify(
+        postRequestedFor(urlPathEqualTo("/mapping/release-schedule/nomis-booking-ids/get-list"))
+          .withRequestBody(equalToJson("[12345, 12346]")),
+      )
     }
   }
 

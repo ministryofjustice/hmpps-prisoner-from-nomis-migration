@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release
 
 import kotlinx.coroutines.reactive.awaitFirstOrDefault
+import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.stereotype.Service
@@ -16,6 +17,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.histo
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.history.MigrationMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.api.ReleaseDetailsMappingResourceApi
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.api.ReleaseDetailsMigrationResourceApi
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsBookingMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingsDto
 
@@ -32,6 +34,8 @@ class ReleaseScheduleMappingApiService(@Qualifier("releaseScheduleMappingApiWebC
   suspend fun upsertReleaseDetailsMapping(mapping: ReleaseDetailsMappingDto): SuccessOrDuplicate<ReleaseDetailsMappingDto> = releaseDetailsApi.prepare(releaseDetailsApi.upsertReleaseDetailsMappingRequestConfig(mapping))
     .retrieve()
     .awaitSuccessOrDuplicate()
+
+  suspend fun getMappings(bookingIds: List<Long>): List<ReleaseDetailsBookingMappingDto> = releaseDetailsMigrationApi.getReleaseDetailsMappingsByBookingIds(bookingIds).awaitSingle()
 
   override suspend fun createMapping(
     mapping: ReleaseDetailsMappingsDto,

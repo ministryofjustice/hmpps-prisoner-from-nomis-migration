@@ -25,6 +25,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.Migration
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.MigrationPage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.MigrationType.RELEASE_SCHEDULES
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.NomisApiService
+import java.util.UUID
 
 @Service
 class ReleaseScheduleMigrationService(
@@ -104,9 +105,21 @@ class ReleaseScheduleMigrationService(
 
   private suspend fun buildDpsRequest(offenderNo: String): ResyncReleasesRequest? = releaseNomisApi.getOffenderReleaseDetailsOrNull(offenderNo)
     ?.bookings.orEmpty()
-    .flatMap { it.toResyncReleases() }
+    .let { bookings ->
+      val existingDpsIds = getExistingDpsIds(bookings)
+      bookings.flatMap { it.toResyncReleases(existingDpsIds[it.bookingId]) }
+    }
     .takeIf { it.isNotEmpty() }
     ?.let { ResyncReleasesRequest(it) }
+
+  // Re-migrated releases are sent with their existing DPS id so DPS updates them rather than creating duplicates.
+  private suspend fun getExistingDpsIds(bookings: List<BookingReleaseResponse>): Map<Long, UUID> = bookings
+    .filter { it.releaseDetails != null }
+    .map { it.bookingId }
+    .takeIf { it.isNotEmpty() }
+    ?.let { mappingApi.getMappings(it) }
+    .orEmpty()
+    .associate { it.bookingId to it.dpsId }
 
   private suspend fun createMappingOrOnFailureDo(
     mappings: ReleaseDetailsMappingsDto,
@@ -158,11 +171,11 @@ private fun ResyncResponse.toMappings(offenderNo: String, migrationId: String) =
 )
 
 /** The history rows (oldest first) followed by the current release details, if any. */
-private fun BookingReleaseResponse.toResyncReleases(): List<ResyncRelease> = history.map { it.details.toResyncRelease(legacySequenceNumber = it.sequence) } +
-  listOfNotNull(releaseDetails?.toResyncRelease())
+private fun BookingReleaseResponse.toResyncReleases(existingDpsId: UUID?): List<ResyncRelease> = history.map { it.details.toResyncRelease(legacySequenceNumber = it.sequence) } +
+  listOfNotNull(releaseDetails?.toResyncRelease(dpsId = existingDpsId))
 
-private fun ReleaseDetailsResponse.toResyncRelease(legacySequenceNumber: Int? = null) = ResyncRelease(
-  release = toSyncRelease(legacySequenceNumber = legacySequenceNumber),
+private fun ReleaseDetailsResponse.toResyncRelease(dpsId: UUID? = null, legacySequenceNumber: Int? = null) = ResyncRelease(
+  release = toSyncRelease(dpsId = dpsId, legacySequenceNumber = legacySequenceNumber),
   created = AtAndBy(audit.createDatetime, audit.createUsername.toDpsUser()),
   modified = audit.modifyDatetime?.let { AtAndBy(it, audit.modifyUserId!!.toDpsUser()) },
 )
