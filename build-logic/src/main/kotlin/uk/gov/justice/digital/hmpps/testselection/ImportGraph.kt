@@ -15,6 +15,9 @@ class ImportGraph private constructor(
   private val imports: List<ResolvedImport>,
   private val generatedCodeImports: GeneratedCodeImports,
 ) {
+  /** False when no import was recorded, which a real project never has: the parsing must have failed. */
+  val hasImports get() = imports.isNotEmpty()
+
   /**
    * The test suites that import [path]. For a source file, the other test suites that import it or its package; for
    * a spec, the test suites that import its generated code, or `test` if nothing does and the model has its own test
