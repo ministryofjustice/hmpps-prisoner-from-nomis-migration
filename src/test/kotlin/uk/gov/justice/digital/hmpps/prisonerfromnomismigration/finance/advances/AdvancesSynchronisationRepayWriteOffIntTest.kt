@@ -32,6 +32,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceIn
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceMappingApiMockServer
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceNomisApiMockServer
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.GLTransactionEvent
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.IdempotencyKeySupport
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.TransactionEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncTransactionReceipt
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.nomisGLTransactions
@@ -968,6 +969,7 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
         financeApi.verify(
           1,
           postRequestedFor(urlPathEqualTo("/sync/advances/$dpsAdvanceId/write-off"))
+            .withHeader("Idempotency-Key", equalTo(writeOffIdempotencyKey(writeOffTransaction)))
             .withRequestBodyJsonPath("writeOffDateTime", writeOffTransaction.transactionTimestamp)
             .withRequestBodyJsonPath("writtenOffBy", writeOffTransaction.lastModifiedBy ?: writeOffTransaction.createdBy)
             .withRequestBodyJsonPath("writtenOffAmount", writeOffTransaction.amount)
@@ -1069,9 +1071,13 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
       }
 
       @Test
-      fun `will retry the write-off and track failure`() {
+      fun `will retry the write-off with the same idempotency key and track failure`() {
         verifyWriteOffFailure("/sync/advances/$dpsAdvanceId/write-off")
-        financeApi.verify(2, postRequestedFor(urlPathEqualTo("/sync/advances/$dpsAdvanceId/write-off")))
+        financeApi.verify(
+          2,
+          postRequestedFor(urlPathEqualTo("/sync/advances/$dpsAdvanceId/write-off"))
+            .withHeader("Idempotency-Key", equalTo(writeOffIdempotencyKey(writeOffTransaction))),
+        )
       }
     }
 
@@ -1151,6 +1157,7 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
           financeApi.verify(
             1,
             postRequestedFor(urlPathEqualTo("/sync/advances/$dpsAdvanceId/write-off"))
+              .withHeader("Idempotency-Key", equalTo(writeOffIdempotencyKey(reversal)))
               .withRequestBodyJsonPath("writeOffDateTime", reversal.transactionTimestamp)
               .withRequestBodyJsonPath("writtenOffBy", reversal.lastModifiedBy ?: reversal.createdBy)
               .withRequestBodyJsonPath("writtenOffAmount", reversal.amount)
@@ -1168,6 +1175,11 @@ class AdvancesSynchronisationRepayWriteOffIntTest(
     ) {
       financeOffenderEventsQueue.sendMessage(glTransactionEvent(transactionType = transactionType, auditModuleName = auditModuleName))
     }
+
+    private fun writeOffIdempotencyKey(transaction: GeneralLedgerTransactionDto) = IdempotencyKeySupport.genGLTransactionIdempotencyKey(
+      transactionId = transaction.transactionId,
+      entrySequence = transaction.transactionEntrySequence,
+    ).toString()
 
     private fun verifyWriteOffFailure(errorPath: String) {
       await untilCallTo {

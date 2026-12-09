@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.transactions
 
 import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
+import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
@@ -20,6 +21,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceAp
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceIntegrationTestBase
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceMappingApiMockServer
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceNomisApiMockServer
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.IdempotencyKeySupport
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.advances.AdvancesMappingApiMockServer
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.advances.AdvancesNomisApiMockServer
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.advances.prisonerAdvance
@@ -123,6 +125,15 @@ class PrisonTransactionDataRepairResourceIntTest(
           financeApi.verify(
             1,
             postRequestedFor(urlPathEqualTo("/sync/advances/$dpsAdvanceId/write-off"))
+              .withHeader(
+                "Idempotency-Key",
+                equalTo(
+                  IdempotencyKeySupport.genGLTransactionIdempotencyKey(
+                    transactionId = writeOffTransaction.transactionId,
+                    entrySequence = writeOffTransaction.transactionEntrySequence,
+                  ).toString(),
+                ),
+              )
               .withRequestBodyJsonPath("writeOffDateTime", writeOffTransaction.transactionTimestamp)
               .withRequestBodyJsonPath("writtenOffBy", writeOffTransaction.lastModifiedBy ?: writeOffTransaction.createdBy)
               .withRequestBodyJsonPath("writtenOffAmount", writeOffTransaction.amount),
