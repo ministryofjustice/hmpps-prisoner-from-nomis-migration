@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito.eq
-import org.mockito.internal.verification.Times
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.atLeast
@@ -462,7 +461,7 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
         @Test
         fun `will not add a new mapping between the two records`() {
           await untilAsserted {
-            verify(telemetryClient, Times(1)).trackEvent(any(), any(), isNull())
+            verify(telemetryClient).trackEvent(eq("locations-updated-synchronisation-success"), any(), isNull())
             mappingApi.verify(exactly(0), postRequestedFor(anyUrl()))
           }
         }
@@ -855,7 +854,7 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       @Test
       fun `will not add a new mapping between the two records`() {
         await untilAsserted {
-          verify(telemetryClient, Times(1)).trackEvent(any(), any(), isNull())
+          verify(telemetryClient).trackEvent(eq("locations-updated-synchronisation-success"), any(), isNull())
           mappingApi.verify(exactly(0), postRequestedFor(anyUrl()))
         }
       }
@@ -915,7 +914,7 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       @Test
       fun `will not add a new mapping between the two records`() {
         await untilAsserted {
-          verify(telemetryClient, Times(1)).trackEvent(any(), any(), isNull())
+          verify(telemetryClient).trackEvent(eq("locations-updated-synchronisation-success"), any(), isNull())
           mappingApi.verify(exactly(0), postRequestedFor(anyUrl()))
         }
       }
