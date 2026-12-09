@@ -123,64 +123,56 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           awsSqsLocationsOffenderEventsClient.sendMessage(
             locationsQueueOffenderEventsUrl,
             locationEvent(),
-          )
+          ).also {
+            waitForAnyProcessingToComplete("locations-created-synchronisation-success")
+          }
         }
 
         @Test
         fun `will retrieve details about the location from NOMIS`() {
-          await untilAsserted {
-            nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
-          }
+          nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
         }
 
         @Test
         fun `will retrieve mapping to check if this is a new location`() {
-          await untilAsserted {
-            mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
-          }
+          mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
         }
 
         @Test
         fun `will create the location in the locations service`() {
-          await untilAsserted {
-            locationsApi.verify(
-              postRequestedFor(urlPathEqualTo("/sync/upsert"))
-                .withRequestBody(matchingJsonPath("code", equalTo("001")))
-                .withRequestBody(matchingJsonPath("locationType", equalTo("CELL")))
-                .withRequestBody(matchingJsonPath("certifiedCell", equalTo("true")))
-                .withRequestBody(matchingJsonPath("capacity.maxCapacity", equalTo("1")))
-                .withRequestBody(matchingJsonPath("capacity.workingCapacity", equalTo("1")))
-                .withRequestBody(matchingJsonPath("capacity.certifiedNormalAccommodation", equalTo("1")))
-                .withRequestBody(matchingJsonPath("internalMovementAllowed", equalTo("true"))),
-            )
-          }
+          locationsApi.verify(
+            postRequestedFor(urlPathEqualTo("/sync/upsert"))
+              .withRequestBody(matchingJsonPath("code", equalTo("001")))
+              .withRequestBody(matchingJsonPath("locationType", equalTo("CELL")))
+              .withRequestBody(matchingJsonPath("certifiedCell", equalTo("true")))
+              .withRequestBody(matchingJsonPath("capacity.maxCapacity", equalTo("1")))
+              .withRequestBody(matchingJsonPath("capacity.workingCapacity", equalTo("1")))
+              .withRequestBody(matchingJsonPath("capacity.certifiedNormalAccommodation", equalTo("1")))
+              .withRequestBody(matchingJsonPath("internalMovementAllowed", equalTo("true"))),
+          )
         }
 
         @Test
         fun `will create a mapping between the two records`() {
-          await untilAsserted {
-            mappingApi.verify(
-              postRequestedFor(urlPathEqualTo("/mapping/locations"))
-                .withRequestBody(matchingJsonPath("dpsLocationId", equalTo(DPS_LOCATION_ID)))
-                .withRequestBody(matchingJsonPath("nomisLocationId", equalTo(NOMIS_LOCATION_ID.toString()))),
-            )
-          }
+          mappingApi.verify(
+            postRequestedFor(urlPathEqualTo("/mapping/locations"))
+              .withRequestBody(matchingJsonPath("dpsLocationId", equalTo(DPS_LOCATION_ID)))
+              .withRequestBody(matchingJsonPath("nomisLocationId", equalTo(NOMIS_LOCATION_ID.toString()))),
+          )
         }
 
         @Test
         fun `will create telemetry tracking the create`() {
-          await untilAsserted {
-            verify(telemetryClient).trackEvent(
-              eq("locations-created-synchronisation-success"),
-              check {
-                assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-                assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
-                assertThat(it["key"]).isEqualTo("HMI-D-1-007")
-                assertThat(it).doesNotContain(SimpleEntry("mapping", "initial-failure"))
-              },
-              isNull(),
-            )
-          }
+          verify(telemetryClient).trackEvent(
+            eq("locations-created-synchronisation-success"),
+            check {
+              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+              assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
+              assertThat(it["key"]).isEqualTo("HMI-D-1-007")
+              assertThat(it).doesNotContain(SimpleEntry("mapping", "initial-failure"))
+            },
+            isNull(),
+          )
         }
       }
 
@@ -196,53 +188,45 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           awsSqsLocationsOffenderEventsClient.sendMessage(
             locationsQueueOffenderEventsUrl,
             locationEvent(),
-          )
+          ).also {
+            waitForAnyProcessingToComplete("locations-created-synchronisation-success")
+          }
         }
 
         @Test
         fun `will retrieve details about the location from NOMIS`() {
-          await untilAsserted {
-            nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
-          }
+          nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
         }
 
         @Test
         fun `will retrieve mapping to check if this is a new location`() {
-          await untilAsserted {
-            mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
-          }
+          mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
         }
 
         @Test
         fun `will create the location in the locations service`() {
-          await untilAsserted {
-            locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
-          }
+          locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
         }
 
         @Test
         fun `will create a mapping between the two records`() {
-          await untilAsserted {
-            mappingApi.verify(
-              postRequestedFor(urlPathEqualTo("/mapping/locations"))
-                .withRequestBody(matchingJsonPath("dpsLocationId", equalTo(DPS_LOCATION_ID)))
-                .withRequestBody(matchingJsonPath("nomisLocationId", equalTo(NOMIS_LOCATION_ID.toString()))),
-            )
-          }
+          mappingApi.verify(
+            postRequestedFor(urlPathEqualTo("/mapping/locations"))
+              .withRequestBody(matchingJsonPath("dpsLocationId", equalTo(DPS_LOCATION_ID)))
+              .withRequestBody(matchingJsonPath("nomisLocationId", equalTo(NOMIS_LOCATION_ID.toString()))),
+          )
         }
 
         @Test
         fun `will create telemetry tracking the create`() {
-          await untilAsserted {
-            verify(telemetryClient).trackEvent(
-              eq("locations-created-synchronisation-success"),
-              check {
-                assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-                assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
-              },
-              isNull(),
-            )
-          }
+          verify(telemetryClient).trackEvent(
+            eq("locations-created-synchronisation-success"),
+            check {
+              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+              assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
+            },
+            isNull(),
+          )
         }
       }
 
@@ -298,33 +282,25 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
 
         @Test
         fun `will repeatedly fail to retrieve mapping`() {
-          await untilAsserted {
-            mappingApi.verify(
-              moreThanOrExactly(2),
-              getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)),
-            )
-          }
+          mappingApi.verify(
+            moreThanOrExactly(2),
+            getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)),
+          )
         }
 
         @Test
         fun `will not retrieve details about the location from NOMIS`() {
-          await untilAsserted {
-            nomisApi.verify(exactly(0), getRequestedFor(urlEqualTo(NOMIS_API_URL)))
-          }
+          nomisApi.verify(exactly(0), getRequestedFor(urlEqualTo(NOMIS_API_URL)))
         }
 
         @Test
         fun `will not create the location in the locations service`() {
-          await untilAsserted {
-            locationsApi.verify(exactly(0), postRequestedFor(urlPathEqualTo("/sync/upsert")))
-          }
+          locationsApi.verify(exactly(0), postRequestedFor(urlPathEqualTo("/sync/upsert")))
         }
 
         @Test
         fun `will not create a mapping between the two records`() {
-          await untilAsserted {
-            mappingApi.verify(exactly(0), postRequestedFor(urlPathEqualTo("/mapping/locations")))
-          }
+          mappingApi.verify(exactly(0), postRequestedFor(urlPathEqualTo("/mapping/locations")))
         }
       }
 
@@ -338,37 +314,35 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           awsSqsLocationsOffenderEventsClient.sendMessage(
             locationsQueueOffenderEventsUrl,
             locationEvent(eventType = "INT_LOC_USAGE_LOCATIONS-UPDATED"),
-          )
+          ).also {
+            waitForAnyProcessingToComplete("locations-synchronisation-skipped-usage")
+          }
         }
 
         @Test
         fun `will give up if it fails to retrieve mapping`() {
-          await untilAsserted {
-            verify(telemetryClient).trackEvent(
-              eq("locations-synchronisation-skipped-usage"),
-              check {
-                assertThat(it["nomisLocationId"]).isEqualTo("$NOMIS_LOCATION_ID")
-              },
-              isNull(),
-            )
-            mappingApi.verify(
-              exactly(1),
-              getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)),
-            )
-          }
+          verify(telemetryClient).trackEvent(
+            eq("locations-synchronisation-skipped-usage"),
+            check {
+              assertThat(it["nomisLocationId"]).isEqualTo("$NOMIS_LOCATION_ID")
+            },
+            isNull(),
+          )
+          mappingApi.verify(
+            exactly(1),
+            getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)),
+          )
         }
 
         @Test
         fun `will check the mapping but not call any other apis`() {
-          await untilAsserted {
-            mappingApi.verify(
-              exactly(1),
-              getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)),
-            )
-            nomisApi.verify(exactly(0), getRequestedFor(urlEqualTo(NOMIS_API_URL)))
-            locationsApi.verify(exactly(0), postRequestedFor(urlPathEqualTo("/sync/upsert")))
-            mappingApi.verify(exactly(0), postRequestedFor(urlPathEqualTo("/mapping/locations")))
-          }
+          mappingApi.verify(
+            exactly(1),
+            getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)),
+          )
+          nomisApi.verify(exactly(0), getRequestedFor(urlEqualTo(NOMIS_API_URL)))
+          locationsApi.verify(exactly(0), postRequestedFor(urlPathEqualTo("/sync/upsert")))
+          mappingApi.verify(exactly(0), postRequestedFor(urlPathEqualTo("/mapping/locations")))
         }
       }
 
@@ -415,6 +389,7 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
               isNull(),
             )
           }
+          waitForAnyProcessingToComplete("locations-created-synchronisation-success")
         }
       }
     }
@@ -434,50 +409,41 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           awsSqsLocationsOffenderEventsClient.sendMessage(
             locationsQueueOffenderEventsUrl,
             locationEvent(),
-          )
+          ).also {
+            waitForAnyProcessingToComplete("locations-updated-synchronisation-success")
+          }
         }
 
         @Test
         fun `will retrieve details about the location from NOMIS`() {
-          await untilAsserted {
-            nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
-          }
+          nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
         }
 
         @Test
         fun `will retrieve mapping to check if this is a new location`() {
-          await untilAsserted {
-            mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
-          }
+          mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
         }
 
         @Test
         fun `will send the update to the location in the locations service`() {
-          await untilAsserted {
-            locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
-          }
+          locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
         }
 
         @Test
         fun `will not add a new mapping between the two records`() {
-          await untilAsserted {
-            verify(telemetryClient).trackEvent(eq("locations-updated-synchronisation-success"), any(), isNull())
-            mappingApi.verify(exactly(0), postRequestedFor(anyUrl()))
-          }
+          mappingApi.verify(exactly(0), postRequestedFor(anyUrl()))
         }
 
         @Test
         fun `will create telemetry tracking the update`() {
-          await untilAsserted {
-            verify(telemetryClient).trackEvent(
-              eq("locations-updated-synchronisation-success"),
-              check {
-                assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-                assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
-              },
-              isNull(),
-            )
-          }
+          verify(telemetryClient).trackEvent(
+            eq("locations-updated-synchronisation-success"),
+            check {
+              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+              assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
+            },
+            isNull(),
+          )
         }
       }
 
@@ -499,29 +465,27 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           awsSqsLocationsOffenderEventsClient.sendMessage(
             locationsQueueOffenderEventsUrl,
             locationEvent(),
-          )
+          ).also {
+            awsSqsLocationsOffenderEventDlqClient.waitForMessageCountOnQueue(locationsQueueOffenderEventsDlqUrl, 1)
+          }
         }
 
         @Test
         fun `will send the update to the location in the locations service`() {
-          await untilAsserted {
-            locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
-          }
+          locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
         }
 
         @Test
         fun `will create failure telemetry tracking the update`() {
-          await untilAsserted {
-            verify(telemetryClient, atLeast(1)).trackEvent(
-              eq("locations-updated-synchronisation-failed"),
-              check {
-                assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-                assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
-                assertThat(it["exception"]).isEqualTo("400 Bad Request from POST http://localhost:8093/sync/upsert")
-              },
-              isNull(),
-            )
-          }
+          verify(telemetryClient, atLeast(1)).trackEvent(
+            eq("locations-updated-synchronisation-failed"),
+            check {
+              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+              assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
+              assertThat(it["exception"]).isEqualTo("400 Bad Request from POST http://localhost:8093/sync/upsert")
+            },
+            isNull(),
+          )
         }
       }
 
@@ -606,50 +570,44 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           awsSqsLocationsOffenderEventsClient.sendMessage(
             locationsQueueOffenderEventsUrl,
             locationEvent(recordDeleted = true),
-          )
+          ).also {
+            waitForAnyProcessingToComplete("locations-deleted-synchronisation-success", "locations-deleted-mapping-success")
+          }
         }
 
         @Test
         fun `will retrieve mapping`() {
-          await untilAsserted {
-            mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
-          }
+          mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
         }
 
         @Test
         fun `will delete the location from the locations service`() {
-          await untilAsserted {
-            locationsApi.verify(deleteRequestedFor(urlPathEqualTo("/sync/delete/$DPS_LOCATION_ID")))
-          }
+          locationsApi.verify(deleteRequestedFor(urlPathEqualTo("/sync/delete/$DPS_LOCATION_ID")))
         }
 
         @Test
         fun `will delete the mapping`() {
-          await untilAsserted {
-            mappingApi.verify(
-              deleteRequestedFor(urlPathEqualTo("/mapping/locations/dps/$DPS_LOCATION_ID")),
-            )
-          }
+          mappingApi.verify(
+            deleteRequestedFor(urlPathEqualTo("/mapping/locations/dps/$DPS_LOCATION_ID")),
+          )
         }
 
         @Test
         fun `will create telemetry tracking the deletion`() {
-          await untilAsserted {
-            verify(telemetryClient).trackEvent(
-              eq("locations-deleted-synchronisation-success"),
-              check {
-                assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-              },
-              isNull(),
-            )
-            verify(telemetryClient).trackEvent(
-              eq("locations-deleted-mapping-success"),
-              check {
-                assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-              },
-              isNull(),
-            )
-          }
+          verify(telemetryClient).trackEvent(
+            eq("locations-deleted-synchronisation-success"),
+            check {
+              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+            },
+            isNull(),
+          )
+          verify(telemetryClient).trackEvent(
+            eq("locations-deleted-mapping-success"),
+            check {
+              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+            },
+            isNull(),
+          )
         }
       }
 
@@ -669,30 +627,24 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
 
         @Test
         fun `will repeatedly try to retrieve mapping`() {
-          await untilAsserted {
-            mappingApi.verify(moreThanOrExactly(2), getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
-          }
+          mappingApi.verify(moreThanOrExactly(2), getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
         }
 
         @Test
         fun `will not delete the location from the locations service`() {
-          await untilAsserted {
-            locationsApi.verify(
-              exactly(0),
-              deleteRequestedFor(urlPathEqualTo("/sync/delete/$DPS_LOCATION_ID")),
-            )
-          }
+          locationsApi.verify(
+            exactly(0),
+            deleteRequestedFor(urlPathEqualTo("/sync/delete/$DPS_LOCATION_ID")),
+          )
         }
 
         @Test
         fun `will not create telemetry tracking the deletion`() {
-          await untilAsserted {
-            verify(telemetryClient, times(0)).trackEvent(
-              eq("locations-deleted-synchronisation-success"),
-              any(),
-              anyOrNull(),
-            )
-          }
+          verify(telemetryClient, times(0)).trackEvent(
+            eq("locations-deleted-synchronisation-success"),
+            any(),
+            anyOrNull(),
+          )
         }
       }
 
@@ -712,42 +664,34 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
 
         @Test
         fun `will retrieve mapping`() {
-          await untilAsserted {
-            mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
-          }
+          mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
         }
 
         @Test
         fun `will repeatedly fail to delete the location from the locations service`() {
-          await untilAsserted {
-            locationsApi.verify(
-              moreThanOrExactly(2),
-              deleteRequestedFor(urlPathEqualTo("/sync/delete/$DPS_LOCATION_ID")),
-            )
-          }
+          locationsApi.verify(
+            moreThanOrExactly(2),
+            deleteRequestedFor(urlPathEqualTo("/sync/delete/$DPS_LOCATION_ID")),
+          )
         }
 
         @Test
         fun `will not delete the mapping`() {
-          await untilAsserted {
-            mappingApi.verify(
-              exactly(0),
-              deleteRequestedFor(urlPathEqualTo("/mapping/locations/dps/$DPS_LOCATION_ID")),
-            )
-          }
+          mappingApi.verify(
+            exactly(0),
+            deleteRequestedFor(urlPathEqualTo("/mapping/locations/dps/$DPS_LOCATION_ID")),
+          )
         }
 
         @Test
         fun `will create failure telemetry`() {
-          await untilAsserted {
-            verify(telemetryClient, times(2)).trackEvent(
-              eq("locations-deleted-synchronisation-failed"),
-              check {
-                assertThat(it["exception"]).startsWith("500 Internal Server Error from DELETE")
-              },
-              isNull(),
-            )
-          }
+          verify(telemetryClient, times(2)).trackEvent(
+            eq("locations-deleted-synchronisation-failed"),
+            check {
+              assertThat(it["exception"]).startsWith("500 Internal Server Error from DELETE")
+            },
+            isNull(),
+          )
         }
       }
 
@@ -762,54 +706,48 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           awsSqsLocationsOffenderEventsClient.sendMessage(
             locationsQueueOffenderEventsUrl,
             locationEvent(recordDeleted = true),
-          )
+          ).also {
+            waitForAnyProcessingToComplete("locations-deleted-synchronisation-success", "locations-deleted-mapping-failed")
+          }
         }
 
         @Test
         fun `will retrieve mapping`() {
-          await untilAsserted {
-            mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
-          }
+          mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
         }
 
         @Test
         fun `will delete the location from the locations service`() {
-          await untilAsserted {
-            locationsApi.verify(
-              exactly(1),
-              deleteRequestedFor(urlPathEqualTo("/sync/delete/$DPS_LOCATION_ID")),
-            )
-          }
+          locationsApi.verify(
+            exactly(1),
+            deleteRequestedFor(urlPathEqualTo("/sync/delete/$DPS_LOCATION_ID")),
+          )
         }
 
         @Test
         fun `will fail to delete the mapping once only`() {
-          await untilAsserted {
-            mappingApi.verify(
-              exactly(1),
-              deleteRequestedFor(urlPathEqualTo("/mapping/locations/dps/$DPS_LOCATION_ID")),
-            )
-          }
+          mappingApi.verify(
+            exactly(1),
+            deleteRequestedFor(urlPathEqualTo("/mapping/locations/dps/$DPS_LOCATION_ID")),
+          )
         }
 
         @Test
         fun `will create telemetry tracking the deletion`() {
-          await untilAsserted {
-            verify(telemetryClient).trackEvent(
-              eq("locations-deleted-synchronisation-success"),
-              check {
-                assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-              },
-              isNull(),
-            )
-            verify(telemetryClient).trackEvent(
-              eq("locations-deleted-mapping-failed"),
-              check {
-                assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-              },
-              isNull(),
-            )
-          }
+          verify(telemetryClient).trackEvent(
+            eq("locations-deleted-synchronisation-success"),
+            check {
+              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+            },
+            isNull(),
+          )
+          verify(telemetryClient).trackEvent(
+            eq("locations-deleted-mapping-failed"),
+            check {
+              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+            },
+            isNull(),
+          )
         }
       }
     }
@@ -827,50 +765,41 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
         awsSqsLocationsOffenderEventsClient.sendMessage(
           locationsQueueOffenderEventsUrl,
           locationEvent(eventType = "AGY_INT_LOC_PROFILES-UPDATED", recordDeleted = true),
-        )
+        ).also {
+          waitForAnyProcessingToComplete("locations-updated-synchronisation-success")
+        }
       }
 
       @Test
       fun `will retrieve details about the location from NOMIS`() {
-        await untilAsserted {
-          nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
-        }
+        nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
       }
 
       @Test
       fun `will retrieve mapping to check if this is a new location`() {
-        await untilAsserted {
-          mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
-        }
+        mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
       }
 
       @Test
       fun `will send an update to the location in the locations service`() {
-        await untilAsserted {
-          locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
-        }
+        locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
       }
 
       @Test
       fun `will not add a new mapping between the two records`() {
-        await untilAsserted {
-          verify(telemetryClient).trackEvent(eq("locations-updated-synchronisation-success"), any(), isNull())
-          mappingApi.verify(exactly(0), postRequestedFor(anyUrl()))
-        }
+        mappingApi.verify(exactly(0), postRequestedFor(anyUrl()))
       }
 
       @Test
       fun `will create telemetry tracking the update`() {
-        await untilAsserted {
-          verify(telemetryClient).trackEvent(
-            eq("locations-updated-synchronisation-success"),
-            check {
-              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-              assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
-            },
-            isNull(),
-          )
-        }
+        verify(telemetryClient).trackEvent(
+          eq("locations-updated-synchronisation-success"),
+          check {
+            assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+            assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
+          },
+          isNull(),
+        )
       }
     }
 
@@ -887,50 +816,41 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
         awsSqsLocationsOffenderEventsClient.sendMessage(
           locationsQueueOffenderEventsUrl,
           locationEvent(eventType = "INT_LOC_USAGE_LOCATIONS-UPDATED", recordDeleted = true),
-        )
+        ).also {
+          waitForAnyProcessingToComplete("locations-updated-synchronisation-success")
+        }
       }
 
       @Test
       fun `will retrieve details about the location from NOMIS`() {
-        await untilAsserted {
-          nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
-        }
+        nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
       }
 
       @Test
       fun `will retrieve mapping to check if this is a new location`() {
-        await untilAsserted {
-          mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
-        }
+        mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
       }
 
       @Test
       fun `will send an update to the location in the locations service`() {
-        await untilAsserted {
-          locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
-        }
+        locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
       }
 
       @Test
       fun `will not add a new mapping between the two records`() {
-        await untilAsserted {
-          verify(telemetryClient).trackEvent(eq("locations-updated-synchronisation-success"), any(), isNull())
-          mappingApi.verify(exactly(0), postRequestedFor(anyUrl()))
-        }
+        mappingApi.verify(exactly(0), postRequestedFor(anyUrl()))
       }
 
       @Test
       fun `will create telemetry tracking the update`() {
-        await untilAsserted {
-          verify(telemetryClient).trackEvent(
-            eq("locations-updated-synchronisation-success"),
-            check {
-              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-              assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
-            },
-            isNull(),
-          )
-        }
+        verify(telemetryClient).trackEvent(
+          eq("locations-updated-synchronisation-success"),
+          check {
+            assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+            assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
+          },
+          isNull(),
+        )
       }
     }
 
