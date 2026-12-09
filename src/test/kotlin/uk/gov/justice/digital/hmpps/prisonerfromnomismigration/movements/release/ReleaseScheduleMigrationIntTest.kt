@@ -28,6 +28,8 @@ import org.springframework.test.web.reactive.server.returnResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.MigrationContext
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.MigrationResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release.ReleaseScheduleDpsApiExtension.Companion.dpsReleaseSchedulerServer
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateErrorContentObject
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateMappingErrorResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsBookingMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.BookingReleaseResponse
@@ -293,6 +295,193 @@ class ReleaseScheduleMigrationIntTest(
   }
 
   @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class IgnorePrisonerNotFoundInNomis {
+    private val prisonerNumber = "A0000KT"
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      releaseNomisApi.stubGetOffenderReleaseDetails(prisonerNumber, status = HttpStatus.NOT_FOUND)
+      migrationId = performMigration()
+    }
+
+    @Test
+    fun `should NOT call DPS resync API`() {
+      dpsApi.verify(0, putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")))
+    }
+
+    @Test
+    fun `should NOT create mappings`() {
+      mappingApi.verify(0, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+    }
+
+    @Test
+    fun `should publish ignored telemetry`() {
+      verifyIgnoredTelemetry(prisonerNumber)
+    }
+  }
+
+  @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class IgnorePrisonerWithNoReleases {
+    private val prisonerNumber = "A0000KT"
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      releaseNomisApi.stubGetOffenderReleaseDetails(
+        prisonerNumber,
+        OffenderReleaseResponse(
+          offenderNo = prisonerNumber,
+          bookings = listOf(booking(bookingId = 12345L, current = null)),
+        ),
+      )
+      migrationId = performMigration()
+    }
+
+    @Test
+    fun `should NOT call DPS resync API`() {
+      dpsApi.verify(0, putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")))
+    }
+
+    @Test
+    fun `should NOT create mappings`() {
+      mappingApi.verify(0, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+    }
+
+    @Test
+    fun `should publish ignored telemetry`() {
+      verifyIgnoredTelemetry(prisonerNumber)
+    }
+  }
+
+  @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class BookingWithHistoryButNoCurrentRelease {
+    private val prisonerNumber = "A0000KT"
+    private val dpsReleaseId = UUID.randomUUID()
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      releaseNomisApi.stubGetOffenderReleaseDetails(
+        prisonerNumber,
+        OffenderReleaseResponse(
+          offenderNo = prisonerNumber,
+          bookings = listOf(
+            booking(
+              bookingId = 12345L,
+              current = null,
+              history = listOf(ReleaseDetailsHistoryResponse(sequence = 1, details = releaseDetailsResponse(12345L, statusCode = "CANC"))),
+            ),
+            booking(bookingId = 67890L, current = releaseDetailsResponse(67890L)),
+          ),
+        ),
+      )
+      dpsApi.stubResyncReleases(
+        prisonerNumber,
+        ResyncResponse(
+          releases = listOf(
+            ReleaseMapping(dpsId = UUID.randomUUID(), legacyBookingId = 12345L, legacySequenceNumber = 1),
+            ReleaseMapping(dpsId = dpsReleaseId, legacyBookingId = 67890L),
+          ),
+        ),
+      )
+      migrationId = performMigration()
+    }
+
+    @Test
+    fun `should send the history to the DPS resync API`() {
+      ReleaseScheduleDpsApiMockServer.getRequestBody<ResyncReleasesRequest>(
+        putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")),
+      ).apply {
+        assertThat(releases.map { Triple(it.release.legacyBookingId, it.release.legacySequenceNumber, it.release.statusCode) })
+          .containsExactly(Triple(12345L, 1, "CANC"), Triple(67890L, null, "SCH"))
+      }
+    }
+
+    @Test
+    fun `should only create a mapping for the booking with a current release`() {
+      ReleaseScheduleMappingApiMockServer.getRequestBody<ReleaseDetailsMappingsDto>(
+        putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")),
+      ).apply {
+        assertThat(bookings).containsExactly(ReleaseDetailsBookingMappingDto(bookingId = 67890L, dpsId = dpsReleaseId))
+      }
+    }
+  }
+
+  @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class DuplicateMapping {
+    private val prisonerNumber = "A0000KT"
+    private val dpsId = UUID.randomUUID()
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      // The mapping API reports a DPS id already mapped to a different booking
+      mappingApi.stubCreateReleaseDetailsMigrationMappingsConflict(
+        error = DuplicateMappingErrorResponse(
+          moreInfo = DuplicateErrorContentObject(
+            existing = releaseDetailsMappings(nomisBookingId = 1L, dpsId = dpsId),
+            duplicate = releaseDetailsMappings(nomisBookingId = 2L, dpsId = dpsId),
+          ),
+          status = DuplicateMappingErrorResponse.Status._409_CONFLICT,
+          errorCode = 1409,
+          userMessage = "Duplicate mapping",
+        ),
+      )
+      migrationId = performMigration()
+      await atMost Duration.ofSeconds(10) untilAsserted {
+        verify(telemetryClient).trackEvent(eq("release-schedule-migration-entity-duplicate"), any(), isNull())
+      }
+    }
+
+    @Test
+    fun `should call DPS resync API once`() {
+      dpsApi.verify(1, putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")))
+    }
+
+    @Test
+    fun `should NOT retry creating the mappings`() {
+      mappingApi.verify(1, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+    }
+
+    @Test
+    fun `should publish duplicate telemetry`() {
+      verify(telemetryClient).trackEvent(
+        eq("release-schedule-migration-entity-duplicate"),
+        check {
+          assertThat(it["offenderNo"]).isEqualTo(prisonerNumber)
+          assertThat(it["migrationId"]).isEqualTo(migrationId)
+        },
+        isNull(),
+      )
+    }
+  }
+
+  private fun verifyIgnoredTelemetry(prisonerNumber: String) {
+    verify(telemetryClient).trackEvent(
+      eq("release-schedule-migration-entity-ignored"),
+      check {
+        assertThat(it["offenderNo"]).isEqualTo(prisonerNumber)
+        assertThat(it["migrationId"]).isEqualTo(migrationId)
+        assertThat(it["reason"]).isEqualTo("The offender has no release details to migrate")
+      },
+      isNull(),
+    )
+  }
+
+  @Nested
   inner class Security {
     @Test
     fun `access forbidden when no role`() {
@@ -326,7 +515,7 @@ class ReleaseScheduleMigrationIntTest(
 
   private fun booking(
     bookingId: Long,
-    current: ReleaseDetailsResponse,
+    current: ReleaseDetailsResponse?,
     history: List<ReleaseDetailsHistoryResponse> = listOf(),
   ) = BookingReleaseResponse(
     bookingId = bookingId,
