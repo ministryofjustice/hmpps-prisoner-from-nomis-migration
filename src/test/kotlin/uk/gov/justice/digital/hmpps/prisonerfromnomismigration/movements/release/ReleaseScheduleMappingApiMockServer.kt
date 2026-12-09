@@ -14,11 +14,16 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.mod
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingDto.MappingType.NOMIS_CREATED
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingsDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension.Companion.mappingApi
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.getRequestBody
 import java.util.*
 
 @Component
 class ReleaseScheduleMappingApiMockServer(private val jsonMapper: JsonMapper) {
+  companion object {
+    inline fun <reified T> getRequestBody(pattern: RequestPatternBuilder): T = mappingApi.getRequestBody(pattern, jsonMapper = MappingApiExtension.jsonMapper)
+  }
 
   fun stubGetReleaseDetailsMapping(
     nomisBookingId: Long = 12345L,
@@ -101,6 +106,8 @@ class ReleaseScheduleMappingApiMockServer(private val jsonMapper: JsonMapper) {
       ),
     )
   }
+
+  fun stubCreateReleaseDetailsMigrationMappingsFailureFollowedBySuccess() = mappingApi.stubMappingCreateFailureFollowedBySuccess("/mapping/release-schedule/migrate", WireMock::put)
 
   fun stubCreateReleaseDetailsMigrationMappingsConflict(error: Any) {
     mappingApi.stubFor(
