@@ -6,7 +6,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-07.433.685a2e9"
+    "version" : "2026-12-08.442.0cbfcde"
   },
   "servers" : [ {
     "url" : "https://legal-status-api-dev.hmpps.service.justice.gov.uk",
