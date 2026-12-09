@@ -1,5 +1,7 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.release
 
+import com.github.tomakehurst.wiremock.client.WireMock.equalToJson
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import kotlinx.coroutines.runBlocking
@@ -82,6 +84,7 @@ class ReleaseScheduleMigrationIntTest(
       releaseNomisApi.stubGetOffenderReleaseDetails(prisonerNumber)
       dpsApi.stubResyncReleases(prisonerNumber)
     }
+    mappingApi.stubGetReleaseDetailsMappingsByBookingIds()
     mappingApi.stubCreateReleaseDetailsMigrationMappings()
   }
 
@@ -213,6 +216,54 @@ class ReleaseScheduleMigrationIntTest(
 
   @Nested
   @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class RemigrationReusesExistingDpsIds {
+    private val prisonerNumber = "A0000KT"
+    private val existingDpsId = UUID.randomUUID()
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      releaseNomisApi.stubGetOffenderReleaseDetails(
+        prisonerNumber,
+        OffenderReleaseResponse(
+          offenderNo = prisonerNumber,
+          bookings = listOf(
+            booking(
+              bookingId = 12345L,
+              current = releaseDetailsResponse(12345L),
+              history = listOf(ReleaseDetailsHistoryResponse(sequence = 1, details = releaseDetailsResponse(12345L, statusCode = "CANC"))),
+            ),
+            booking(bookingId = 67890L, current = releaseDetailsResponse(67890L)),
+          ),
+        ),
+      )
+      mappingApi.stubGetReleaseDetailsMappingsByBookingIds(listOf(ReleaseDetailsBookingMappingDto(bookingId = 12345L, dpsId = existingDpsId)))
+      migrationId = performMigration()
+    }
+
+    @Test
+    fun `should look up mappings for the bookings with current release details`() {
+      mappingApi.verify(
+        postRequestedFor(urlPathEqualTo("/mapping/release-schedule/nomis-booking-ids/get-list"))
+          .withRequestBody(equalToJson("[12345, 67890]")),
+      )
+    }
+
+    @Test
+    fun `should send the existing DPS id for the mapped current release only`() {
+      ReleaseScheduleDpsApiMockServer.getRequestBody<ResyncReleasesRequest>(
+        putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")),
+      ).apply {
+        assertThat(releases.map { Triple(it.release.legacyBookingId, it.release.legacySequenceNumber, it.release.dpsId) })
+          .containsExactly(Triple(12345L, 1, null), Triple(12345L, null, existingDpsId), Triple(67890L, null, null))
+      }
+    }
+  }
+
+  @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
   inner class MappingErrorRecovery {
     private val prisonerNumber = "A0000KT"
     private val dpsReleaseId = UUID.randomUUID()
@@ -273,6 +324,45 @@ class ReleaseScheduleMigrationIntTest(
     @Test
     fun `should call DPS resync API`() {
       dpsApi.verify(putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")))
+    }
+
+    @Test
+    fun `should NOT create mappings`() {
+      mappingApi.verify(0, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+    }
+
+    @Test
+    fun `should publish failed telemetry`() {
+      verify(telemetryClient).trackEvent(
+        eq("release-schedule-migration-entity-failed"),
+        check {
+          assertThat(it["offenderNo"]).isEqualTo(prisonerNumber)
+          assertThat(it["migrationId"]).isEqualTo(migrationId)
+          assertThat(it["reason"]).isNotBlank()
+        },
+        isNull(),
+      )
+    }
+  }
+
+  @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  inner class MappingLookupFailure {
+    private val prisonerNumber = "A0000KT"
+
+    @BeforeAll
+    fun setUp() {
+      setupMigrationTest()
+
+      stubMigrationDependencies(entities = 1, pageSize = 1)
+      // Failing to look up existing mappings must not be mistaken for there being none
+      mappingApi.stubGetReleaseDetailsMappingsByBookingIds(status = HttpStatus.INTERNAL_SERVER_ERROR)
+      migrationId = performMigration()
+    }
+
+    @Test
+    fun `should NOT call DPS resync API`() {
+      dpsApi.verify(0, putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")))
     }
 
     @Test
