@@ -9,6 +9,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.config.trackEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.AdvanceEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceDpsApiService
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceSynchronisationMessageType.RETRY_SYNCHRONISATION_ADVANCE_MAPPING
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.IdempotencyKeySupport
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.MoneySupport
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.AdvanceUpdateRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateAdvanceRecordRequest
@@ -141,6 +142,10 @@ class AdvancesSynchronisationService(
           writtenOffBy = nomisTransaction.lastModifiedBy ?: nomisTransaction.createdBy,
           writtenOffAmount = nomisTransaction.amount,
           isReversal = nomisTransaction.postingType == GeneralLedgerTransactionDto.PostingType.CR,
+        ),
+        idempotencyKey = IdempotencyKeySupport.genGLTransactionIdempotencyKey(
+          transactionId = nomisTransaction.transactionId,
+          entrySequence = nomisTransaction.transactionEntrySequence,
         ),
       )
     }

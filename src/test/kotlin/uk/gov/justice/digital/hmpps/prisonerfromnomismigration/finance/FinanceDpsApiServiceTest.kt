@@ -436,12 +436,13 @@ class FinanceDpsApiServiceTest {
     @Nested
     inner class SyncWriteOffAdvance {
       val advanceUuid: UUID = UUID.randomUUID()
+      val idempotencyKey: UUID = UUID.randomUUID()
 
       @Test
       internal fun `will pass oauth2 token to sync write-off advance endpoint`() = runTest {
         financeApi.stubWriteOffAdvance(advanceUuid)
 
-        apiService.writeOffAdvance(advanceUuid, writeOffAdvanceDto())
+        apiService.writeOffAdvance(advanceUuid, writeOffAdvanceDto(), idempotencyKey)
 
         financeApi.verify(
           postRequestedFor(anyUrl())
@@ -450,10 +451,22 @@ class FinanceDpsApiServiceTest {
       }
 
       @Test
+      internal fun `will pass idempotency key header to sync write-off advance endpoint`() = runTest {
+        financeApi.stubWriteOffAdvance(advanceUuid)
+
+        apiService.writeOffAdvance(advanceUuid, writeOffAdvanceDto(), idempotencyKey)
+
+        financeApi.verify(
+          postRequestedFor(anyUrl())
+            .withHeader("Idempotency-Key", equalTo(idempotencyKey.toString())),
+        )
+      }
+
+      @Test
       internal fun `will sync request data to sync write-off advance endpoint`() = runTest {
         financeApi.stubWriteOffAdvance(advanceUuid)
 
-        apiService.writeOffAdvance(advanceUuid, writeOffAdvanceDto())
+        apiService.writeOffAdvance(advanceUuid, writeOffAdvanceDto(), idempotencyKey)
 
         financeApi.verify(
           postRequestedFor(anyUrl())
@@ -467,7 +480,7 @@ class FinanceDpsApiServiceTest {
       fun `will call the sync write-off advance endpoint`() = runTest {
         financeApi.stubWriteOffAdvance(advanceUuid)
 
-        apiService.writeOffAdvance(advanceUuid, writeOffAdvanceDto())
+        apiService.writeOffAdvance(advanceUuid, writeOffAdvanceDto(), idempotencyKey)
         financeApi.verify(
           postRequestedFor(urlPathEqualTo("/sync/advances/$advanceUuid/write-off")),
         )
