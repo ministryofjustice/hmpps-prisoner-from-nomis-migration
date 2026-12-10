@@ -171,6 +171,7 @@ val models = listOf(
   ModelConfiguration(
     name = "property",
     packageName = "property",
+    testPackageName = "property",
     url = "https://prisoner-property-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   ModelConfiguration(
