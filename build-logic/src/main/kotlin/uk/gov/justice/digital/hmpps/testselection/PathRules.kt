@@ -34,10 +34,9 @@ private fun sourceImpact(path: FilePath, models: ProjectModels): Impact? {
 
 private fun specImpact(path: FilePath, models: ProjectModels): Impact? {
   val spec = path.spec ?: return null
-  val model = models.modelOf(spec)
   return when {
     spec.isShared -> AllTestSuites("shared spec $spec")
-    model == null -> NoTestSuites("spec $spec has no model")
-    else -> SelectedTestSuites("spec $spec", model.testSuite)
+    models.modelOf(spec) == null -> NoTestSuites("spec $spec has no model")
+    else -> SelectedTestSuites("spec $spec", models.testSuiteOfSpec(spec) ?: TestSuite.DEFAULT)
   }
 }

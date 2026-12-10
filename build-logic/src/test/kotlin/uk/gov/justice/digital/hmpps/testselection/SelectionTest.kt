@@ -8,10 +8,10 @@ class SelectionTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
   private val base = "src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration"
   private val modelList = listOf(
-    ModelConfiguration(name = "alerts", packageName = "alerts", testPackageName = "alerts", url = "http://localhost"),
-    ModelConfiguration(name = "casenotes", packageName = "casenotes", testPackageName = "casenotes", url = "http://localhost"),
-    ModelConfiguration(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
-    ModelConfiguration(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
+    domain(name = "alerts", packageName = "alerts", testPackageName = "alerts", url = "http://localhost"),
+    domain(name = "casenotes", packageName = "casenotes", testPackageName = "casenotes", url = "http://localhost"),
+    domain(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
+    domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
   )
   private val models = ProjectModels(modelList, prefix)
   private val allTestSuites = suites("test", "testAgencyRegisters", "testAlerts", "testCasenotes")
@@ -76,7 +76,7 @@ class SelectionTest {
 
     @Test
     fun `a spec of a model without a test suite selects only its importers, and test when it has none`() {
-      val withScheduler = ProjectModels(modelList + ModelConfiguration(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost"), prefix)
+      val withScheduler = ProjectModels(modelList + domain(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost"), prefix)
       val specGraph = ImportGraph.build(
         sources("$base/casenotes/C.kt" to "package $prefix.casenotes\n\nimport $prefix.courtscheduler.model.CourtEvent"),
         withScheduler,

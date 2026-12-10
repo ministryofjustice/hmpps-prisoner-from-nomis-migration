@@ -9,12 +9,12 @@ class ImportGraphTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
   private val dir = "uk/gov/justice/digital/hmpps/prisonerfromnomismigration"
   private val modelList = listOf(
-    ModelConfiguration(name = "alerts", packageName = "alerts", testPackageName = "alerts", url = "http://localhost"),
-    ModelConfiguration(name = "movements", packageName = "movements", testPackageName = "movements", url = "http://localhost"),
-    ModelConfiguration(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
-    ModelConfiguration(name = "sentencing-adjustments", packageName = "sentencing.adjustments", testPackageName = "sentencing", url = "http://localhost"),
-    ModelConfiguration(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost"),
-    ModelConfiguration(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
+    domain(name = "alerts", packageName = "alerts", testPackageName = "alerts", url = "http://localhost"),
+    domain(name = "movements", packageName = "movements", testPackageName = "movements", url = "http://localhost"),
+    domain(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
+    domain(name = "sentencing-adjustments", packageName = "sentencing.adjustments", testPackageName = "sentencing", url = "http://localhost"),
+    domain(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost"),
+    domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
   )
   private val models = ProjectModels(modelList, prefix)
 

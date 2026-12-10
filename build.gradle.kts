@@ -1,4 +1,4 @@
-import uk.gov.justice.digital.hmpps.testselection.ModelConfiguration
+import uk.gov.justice.digital.hmpps.testselection.domain
 
 plugins {
   id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.1"
@@ -70,164 +70,164 @@ kotlin {
   }
 }
 
-val models = listOf(
-  ModelConfiguration(
+val projectDomains = listOf(
+  domain(
     name = "bedassignment",
     packageName = "bedassignment",
     testPackageName = "bedassignment",
     url = "https://change-someones-cell-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "activities",
     packageName = "activities",
     testPackageName = "activities",
     url = "https://activities-api-dev.prison.service.justice.gov.uk/v3/api-docs",
     models = "ActivityMigrateRequest,ActivityMigrateResponse,AllocationMigrateRequest,AllocationMigrateResponse,AppointmentInstance,AppointmentMigrateRequest,NomisPayRate,NomisScheduleRule,Slot",
   ),
-  ModelConfiguration(
+  domain(
     name = "alerts",
     packageName = "alerts",
     testPackageName = "alerts",
     url = "https://alerts-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
     models = "Alert,AlertCodeSummary,CreateAlert,ResyncAlert,ResyncedAlert,UpdateAlert",
   ),
-  ModelConfiguration(
+  domain(
     name = "casenotes",
     packageName = "casenotes",
     testPackageName = "casenotes",
     url = "https://dev.offender-case-notes.service.justice.gov.uk/v3/api-docs",
     models = "Author,ErrorResponse,MoveCaseNotesRequest,SyncCaseNoteAmendmentRequest,SyncCaseNoteRequest,SyncResult",
   ),
-  ModelConfiguration(
+  domain(
     name = "core-person",
     packageName = "coreperson",
     testPackageName = "coreperson",
     url = "https://hmpps-person-record-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "csra",
     packageName = "csra",
     testPackageName = "csra",
     url = "https://cell-sharing-risk-assessment-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "court-scheduler",
     packageName = "courtscheduler",
     url = "https://court-appearance-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "court-sentencing",
     packageName = "courtsentencing",
     testPackageName = "courtsentencing",
     url = "https://remand-and-sentencing-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "finance",
     packageName = "finance",
     testPackageName = "finance",
     url = "https://prisoner-finance-sync-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "locations",
     packageName = "locations",
     testPackageName = "locations",
     url = "https://locations-inside-prison-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
     models = "Capacity,Certification,ChangeHistory,ErrorResponse,LegacyLocation,NomisSyncLocationRequest,NonResidentialUsageDto",
   ),
-  ModelConfiguration(
+  domain(
     name = "movements",
     packageName = "movements",
     testPackageName = "movements",
     url = "https://external-movements-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
     models = "Address,NomisAudit,ScheduledTemporaryAbsenceRequest,SyncResponse,TapApplicationRequest,TapLocation,TapMovementRequest",
   ),
-  ModelConfiguration(
+  domain(
     name = "nomis-prisoner",
     packageName = "nomisprisoner",
     url = "https://nomis-prisoner-api-dev.prison.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "nomis-mapping-service",
     packageName = "nomismappings",
     url = "https://nomis-sync-prisoner-mapping-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "nomis-update",
     packageName = "nomisupdate",
     url = "https://prisoner-to-nomis-update-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "organisations",
     packageName = "organisations",
     testPackageName = "organisations",
     url = "https://organisations-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "personal-relationships",
     packageName = "personalrelationships",
     testPackageName = "personalrelationships",
     url = "https://personal-relationships-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "property",
     packageName = "property",
     testPackageName = "property",
     url = "https://prisoner-property-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "sentencing-adjustments",
     packageName = "sentencing.adjustments",
     testPackageName = "sentencing",
     url = "https://adjustments-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "staff",
     packageName = "staff",
     testPackageName = "staff",
     url = "https://prison-users-api-dev.prison.service.justice.gov.uk/v3/api-docs",
     hasProductionVersion = false,
   ),
-  ModelConfiguration(
+  domain(
     name = "visit-balance",
     packageName = "visit.balance",
     testPackageName = "visitbalances",
     url = "https://hmpps-visit-allocation-api-dev.prison.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "officialvisits",
     packageName = "officialvisits",
     testPackageName = "officialvisits",
     url = "https://official-visits-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "transfer-schedule",
     packageName = "transferschedule",
     url = "https://transfer-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "release-schedule",
     packageName = "releaseschedule",
     url = "https://release-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "agency-registers",
     packageName = "agencyregisters",
     testPackageName = "agency",
     url = "https://prison-register-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "calculate-release-dates",
     packageName = "calculatereleasedates",
     testPackageName = "calculatereleasedates",
     url = "https://calculate-release-dates-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "legal-status",
     packageName = "legalstatus",
     testPackageName = "legalstatus",
     url = "https://legal-status-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
-  ModelConfiguration(
+  domain(
     name = "person-location",
     packageName = "personlocation",
     url = "https://person-location-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
@@ -235,7 +235,7 @@ val models = listOf(
 )
 
 selectiveTests {
-  modelConfigurations.set(models)
+  domains.set(projectDomains)
   packagePrefix.set("uk.gov.justice.digital.hmpps.prisonerfromnomismigration")
 }
 

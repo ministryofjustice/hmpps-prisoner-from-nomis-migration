@@ -23,11 +23,11 @@ class SelectiveTestsBehaviourTest {
   fun setUp() {
     write("settings.gradle.kts", """rootProject.name = "fixture"""")
     writeBuild(
-      """ModelConfiguration(name = "agency-registers", packageName = "agency", testPackageName = "agency", url = "http://localhost")""",
-      """ModelConfiguration(name = "visit-balance", packageName = "visitbalances", testPackageName = "visitbalances", url = "http://localhost")""",
-      """ModelConfiguration(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost")""",
-      """ModelConfiguration(name = "person-location", packageName = "personlocation", url = "http://localhost")""",
-      """ModelConfiguration(name = "unused-api", packageName = "unused", url = "http://localhost")""",
+      """domain(name = "agency-registers", packageName = "agency", testPackageName = "agency", url = "http://localhost")""",
+      """domain(name = "visit-balance", packageName = "visitbalances", testPackageName = "visitbalances", url = "http://localhost")""",
+      """domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost")""",
+      """domain(name = "person-location", packageName = "personlocation", url = "http://localhost")""",
+      """domain(name = "unused-api", packageName = "unused", url = "http://localhost")""",
     )
     write("$main/PrisonerFromNomisMigration.kt", "package $prefix\n\nclass PrisonerFromNomisMigration")
     write("$main/agency/AgencyService.kt", "package $prefix.agency\n\nclass AgencyService {\n  class Nested\n}\n\nfun agencyHelper() = 1")
@@ -47,15 +47,15 @@ class SelectiveTestsBehaviourTest {
 
   private fun write(path: String, content: String) = File(dir, path).apply { parentFile.mkdirs() }.writeText(content)
 
-  private fun writeBuild(vararg models: String) = write(
+  private fun writeBuild(vararg domains: String) = write(
     "build.gradle.kts",
     """
-    import uk.gov.justice.digital.hmpps.testselection.ModelConfiguration
+    import uk.gov.justice.digital.hmpps.testselection.domain
 
     plugins { id("uk.gov.justice.digital.hmpps.selective-tests") }
 
     selectiveTests {
-      modelConfigurations.set(listOf(${models.joinToString(",\n")}))
+      domains.set(listOf(${domains.joinToString(",\n")}))
       packagePrefix.set("$prefix")
     }
     """.trimIndent(),
@@ -629,12 +629,40 @@ class SelectiveTestsBehaviourTest {
   }
 
   @Nested
+  inner class ProjectWithoutModels {
+    @BeforeEach
+    fun setUpSuitesOnly() {
+      writeBuild(
+        """domain(name = "appointments", packageName = "appointments", testPackageName = "appointments")""",
+        """domain(name = "alerts", packageName = "alerts", testPackageName = "alerts")""",
+      )
+      write("$main/appointments/AppointmentsService.kt", "package $prefix.appointments\n\nclass AppointmentsService")
+      write("$main/visits/VisitsService.kt", "package $prefix.visits\n\nimport $prefix.alerts.AlertsService\n\nclass VisitsService")
+      write("$main/alerts/AlertsService.kt", "package $prefix.alerts\n\nclass AlertsService")
+    }
+
+    @Test
+    fun `off prints the test suites declared without any model`() {
+      assertThat(gradle("selectTests")).isEqualTo("""{"tests":["test","testAlerts","testAppointments"]}""")
+    }
+
+    @Test
+    fun `on selects the suite of the package that changed, and the suites that import it`() {
+      changed("$main/appointments/AppointmentsService.kt")
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["testAppointments"]}""")
+
+      changed("$main/alerts/AlertsService.kt")
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt")).isEqualTo("""{"tests":["test","testAlerts"]}""")
+    }
+  }
+
+  @Nested
   inner class BuildConfiguration {
     @Test
     fun `models with the same test task name fail the build`() {
       writeBuild(
-        """ModelConfiguration(name = "agency-registers", packageName = "agency", testPackageName = "agency", url = "http://localhost")""",
-        """ModelConfiguration(name = "agencyRegisters", packageName = "agency2", testPackageName = "agency2", url = "http://localhost")""",
+        """domain(name = "agency-registers", packageName = "agency", testPackageName = "agency", url = "http://localhost")""",
+        """domain(name = "agencyRegisters", packageName = "agency2", testPackageName = "agency2", url = "http://localhost")""",
       )
 
       assertThat(runner("selectTests").buildAndFail().output).contains("Cannot add task 'writeAgencyRegistersJson' as a task with that name already exists")

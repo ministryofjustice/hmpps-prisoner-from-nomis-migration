@@ -4,7 +4,7 @@ The `uk.gov.justice.digital.hmpps.selective-tests` plugin. It creates the tasks 
 (`ModelTasks.kt`) and works out which test suites a change needs (`selectTests` and `explainSelectTests`). How to use
 them is in the [main README](../README.md#generating-api-client-models); this page is for changing the code.
 
-The `ModelConfiguration` entries are data and live in the root `build.gradle.kts`; everything that processes them lives
+The `domain(...)` entries are data and live in the root `build.gradle.kts`; everything that processes them lives
 here. The code is in package `testselection` because the repository ignores any directory called `build`.
 
 ## How a selection works
@@ -26,12 +26,12 @@ here. The code is in package `testselection` because the repository ignores any 
 | Term | Meaning |
 | --- | --- |
 | test suite | A Gradle test task, run as one CI matrix job (`TestSuite`). |
-| default test suite | `test`: every test not in a model's own test suite. |
-| own test suite | The `test<ModelName>` task of a model with a `testPackageName`. Its name doesn't always match the package (`testAgencyRegisters` runs `agency`). |
+| default test suite | `test`: every test not in a domain's own test suite. |
+| own test suite | The `test<DomainName>` task of a domain with a `testPackageName` (a `TestConfiguration`). Its name doesn't always match the package (`testAgencyRegisters` runs `agency`). It owns the spec of the domain's model, if it has one. |
 | package prefix | The application's root package, `uk.gov.justice.digital.hmpps.prisonerfromnomismigration`. |
 | top-level package | A package directly below the prefix, such as `alerts` (`TopLevelPackage`). |
 | source location | Where a Kotlin source file sits below the package prefix directory, such as `alerts/AlertsService.kt` (`SourceLocation`). |
-| domain, domain package | A business area and its top-level package. A domain's tests are in its model's own test suite, or in `test`. |
+| domain, domain package | A business area (`Domain`, declared with `domain(...)` as a model, an own test suite, or both) and its top-level package. A domain's tests are in its own test suite, or in `test`. |
 | shared package | A top-level package used by every domain, such as `service` (`sharedPackages`). A change to it runs everything, and its imports aren't followed, except to find what a change to a shared spec affects. |
 | spec | A model's OpenAPI specification, `openapi-specs/<name>-api-docs.json`, with its optional `openapi-generator-ignore-<name>` (`Spec`). |
 | shared spec | A spec whose generated code every domain uses (`sharedSpecs`). A change to it selects the test suites that use what changed in it, found by `SpecDiff.kt`; everything runs if that can't be worked out, or if its generator ignore file changes. |
