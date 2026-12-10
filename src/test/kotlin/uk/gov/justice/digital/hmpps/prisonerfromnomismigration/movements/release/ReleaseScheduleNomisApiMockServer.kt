@@ -68,7 +68,7 @@ fun offenderReleaseResponse(offenderNo: String = "A1234BC", bookingId: Long = 12
       bookingId = bookingId,
       activeBooking = true,
       latestBooking = true,
-      createDatetime = LocalDateTime.parse("2026-10-01T09:00:00"),
+      bookingBeginDate = LocalDateTime.parse("2026-10-01T09:00:00"),
       releaseDetails = releaseDetailsResponse(bookingId),
       history = listOf(ReleaseDetailsHistoryResponse(sequence = 1, details = releaseDetailsResponse(bookingId))),
     ),

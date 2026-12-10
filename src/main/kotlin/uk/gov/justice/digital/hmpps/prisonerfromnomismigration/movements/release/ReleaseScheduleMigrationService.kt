@@ -14,7 +14,9 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.toDpsUs
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsBookingMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ReleaseDetailsMappingsDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.BookingReleaseResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.NomisAudit
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.PrisonNumberAndRootOffenderId
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ReleaseDetailsHistoryResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ReleaseDetailsResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.AtAndBy
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.releaseschedule.model.ResyncRelease
@@ -186,11 +188,28 @@ private fun ResyncResponse.toMappings(offenderNo: String, migrationId: String) =
 )
 
 /** The history rows (oldest first) followed by the current release details, if any. */
-private fun BookingReleaseResponse.toResyncReleases(existingDpsId: UUID?): List<ResyncRelease> = history.map { it.details.toResyncRelease(legacySequenceNumber = it.sequence) } +
+private fun BookingReleaseResponse.toResyncReleases(existingDpsId: UUID?): List<ResyncRelease> = history.sortedBy { it.sequence }
+  .let { sorted -> sorted.zip(historyCreatedAudits(sorted)) }
+  .map { (row, created) -> row.details.toResyncRelease(legacySequenceNumber = row.sequence, created = created) } +
   listOfNotNull(releaseDetails?.toResyncRelease(dpsId = existingDpsId))
 
-private fun ReleaseDetailsResponse.toResyncRelease(dpsId: UUID? = null, legacySequenceNumber: Int? = null) = ResyncRelease(
+/**
+ * NOMIS stamps a history row with the time and user of the move, which is when the next release was created.
+ * So each row was really created when the previous row was moved, and the first when the booking began.
+ */
+private fun BookingReleaseResponse.historyCreatedAudits(sortedHistory: List<ReleaseDetailsHistoryResponse>): List<AtAndBy> = sortedHistory.mapIndexed { index, row ->
+  sortedHistory.getOrNull(index - 1)?.details?.audit?.toCreatedAtAndBy()
+    ?: AtAndBy(bookingBeginDate, row.details.audit.createUsername.toDpsUser())
+}
+
+private fun NomisAudit.toCreatedAtAndBy() = AtAndBy(createDatetime, createUsername.toDpsUser())
+
+private fun ReleaseDetailsResponse.toResyncRelease(
+  dpsId: UUID? = null,
+  legacySequenceNumber: Int? = null,
+  created: AtAndBy = audit.toCreatedAtAndBy(),
+) = ResyncRelease(
   release = toSyncRelease(dpsId = dpsId, legacySequenceNumber = legacySequenceNumber),
-  created = AtAndBy(audit.createDatetime, audit.createUsername.toDpsUser()),
+  created = created,
   modified = audit.modifyDatetime?.let { AtAndBy(it, audit.modifyUserId!!.toDpsUser()) },
 )
