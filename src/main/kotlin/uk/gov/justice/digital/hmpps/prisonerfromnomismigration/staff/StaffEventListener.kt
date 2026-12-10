@@ -9,6 +9,7 @@ import tools.jackson.module.kotlin.readValue
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.EventAudited
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.EventFeatureSwitch
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.SQSMessage
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.SynchronisationMessageType.PERFORM_STAFF_SYNC
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.asCompletableFuture
 import java.util.concurrent.CompletableFuture
 
@@ -59,6 +60,8 @@ class StaffEventListener(
             log.info("Feature switch is disabled for event {}", eventType)
           }
         }
+
+        PERFORM_STAFF_SYNC.name -> service.staffSyncRequested(sqsMessage.Message.fromJson())
       }
     }
   }
