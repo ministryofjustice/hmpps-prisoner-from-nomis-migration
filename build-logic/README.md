@@ -1,15 +1,30 @@
 # build-logic
 
-The `uk.gov.justice.digital.hmpps.selective-tests` plugin. It creates the tasks for each API client model
-(`ModelTasks.kt`) and works out which test suites a change needs (`selectTests` and `explainSelectTests`). How to use
-them is in the [main README](../README.md#generating-api-client-models); this page is for changing the code.
+The `uk.gov.justice.digital.hmpps.domain-build` plugin. For each domain declared with `domain(...)` it creates the
+tasks for its API client model, if it has one (`model/ModelTasks.kt`), and its own test suite, if it has one
+(`test/TestTasks.kt`). It also works out which test suites a change needs (`selectTests` and `explainSelectTests`). How to
+use them is in the [main README](../README.md#generating-api-client-models); this page is for changing the code.
 
 The `domain(...)` entries are data and live in the root `build.gradle.kts`; everything that processes them lives
-here. The code is in package `testselection` because the repository ignores any directory called `build`.
+here.
+
+## Layout
+
+The code is in package `uk.gov.justice.digital.hmpps.domainbuild` (not `build`, because the repository ignores any
+directory called `build`).
+
+| Package | What is in it |
+| --- | --- |
+| `domainbuild` | The plugin and its extension, `Domain` and `domain(...)`, which join the two below, and what they share (`FilePath`, `kebabToPascalCase`). |
+| `domainbuild.model` | Everything about a domain's API client model: `ModelConfiguration`, its tasks, its OpenAPI `Spec`, how two versions of a spec differ (`SpecDiff.kt`) and the code generated from it. |
+| `domainbuild.test` | Everything about a domain's test suites: `TestConfiguration`, the test tasks, the `selectTests` and `explainSelectTests` tasks and the selection itself (path rules, import graph, report). |
+
+`model` knows nothing about `test`; `test` uses `model` to know what is generated from each spec; only the root package
+knows both.
 
 ## How a selection works
 
-1. `SelectiveTestsPlugin.kt`: the tasks read the changed files (from `--changed-files` or git) and the mode.
+1. `test/SelectTestsTask.kt`: the task reads the changed files (from `--changed-files` or git) and the mode.
 2. `Selection.kt`, `selectWithSources`: builds the import graph (`ImportGraph.kt`) from the Kotlin sources, each read by
    `KotlinSourceFile.kt`. If that fails, everything runs.
 3. `Selection.kt`, `select`: classifies each changed file by its path (`PathRules.kt`), narrows a changed shared spec to
