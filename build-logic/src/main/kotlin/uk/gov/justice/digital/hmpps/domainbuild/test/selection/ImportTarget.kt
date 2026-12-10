@@ -1,9 +1,11 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedClass
 import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedCodeKind
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
+import uk.gov.justice.digital.hmpps.domainbuild.test.TopLevelPackage
 
 // An import of another file, generated code or a package below the prefix, by a file in a domain package.
 internal data class ResolvedImport(val testSuite: TestSuite, val target: ImportTarget)

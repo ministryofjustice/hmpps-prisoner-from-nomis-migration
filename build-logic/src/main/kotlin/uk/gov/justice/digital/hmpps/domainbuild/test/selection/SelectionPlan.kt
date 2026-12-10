@@ -1,4 +1,6 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
+
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
 
 // The selected test suites, every test suite, the classified files and, when everything runs, why.
 data class SelectionPlan(

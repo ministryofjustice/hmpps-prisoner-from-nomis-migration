@@ -1,13 +1,15 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
 import uk.gov.justice.digital.hmpps.domainbuild.model.readSpecChanges
 import uk.gov.justice.digital.hmpps.domainbuild.model.spec
-import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.AllTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.NoTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.ProjectTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.Impact.AllTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.Impact.NoTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.Impact.SelectedTestSuites
 
 /** Reads what changed in a shared spec; null when that is unknown, so every test suite is needed. */
 typealias ReadSpecChanges = (Spec) -> SpecChanges?

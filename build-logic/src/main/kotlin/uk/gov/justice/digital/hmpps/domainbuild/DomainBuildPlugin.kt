@@ -5,9 +5,9 @@ import org.gradle.api.Project
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import uk.gov.justice.digital.hmpps.domainbuild.model.registerModelTasks
-import uk.gov.justice.digital.hmpps.domainbuild.test.ExplainSelectTestsTask
-import uk.gov.justice.digital.hmpps.domainbuild.test.SelectTestsTask
 import uk.gov.justice.digital.hmpps.domainbuild.test.registerTestTasks
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.ExplainSelectTestsTask
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectTestsTask
 
 abstract class DomainBuildExtension {
   abstract val domains: ListProperty<Domain>

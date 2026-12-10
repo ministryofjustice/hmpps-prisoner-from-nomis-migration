@@ -1,8 +1,9 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.spec
+import uk.gov.justice.digital.hmpps.domainbuild.test.TopLevelPackage
 
 // What this repository's paths and packages mean for its tests. The path rules (PathRules.kt) apply them in order.
 
@@ -25,6 +26,8 @@ internal val sharedPackages = topLevelPackages(
 
 // the schemas of these specs are used by every domain, so a change to one is mapped to the test suites that import
 // what changed in it (SpecDiff.kt)
+internal val TopLevelPackage.isShared get() = this in sharedPackages
+
 internal val sharedSpecs = specs("nomis-prisoner", "nomis-mapping-service")
 
 internal val Spec.isShared get() = this in sharedSpecs

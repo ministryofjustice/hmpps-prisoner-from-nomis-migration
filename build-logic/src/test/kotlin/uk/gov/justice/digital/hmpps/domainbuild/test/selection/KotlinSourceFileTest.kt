@@ -1,9 +1,9 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
-import uk.gov.justice.digital.hmpps.domainbuild.test.KotlinSourceFile
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.KotlinSourceFile
 
 class KotlinSourceFileTest {
   private fun parse(content: String) = KotlinSourceFile.parse(FilePath("src/main/kotlin/a/b/File.kt"), content)

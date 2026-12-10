@@ -1,4 +1,4 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedClass
@@ -6,14 +6,16 @@ import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedPackage
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
 import uk.gov.justice.digital.hmpps.domainbuild.model.spec
-import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.DeclaringFiles
-import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.ImportedGeneratedClass
-import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.ImportedGeneratedCode
-import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.ImportedGeneratedPackage
-import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.UndeclaredName
-import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.WholePackage
-import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Fallback
-import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Importing
+import uk.gov.justice.digital.hmpps.domainbuild.test.ProjectTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.ImportTarget.DeclaringFiles
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.ImportTarget.ImportedGeneratedClass
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.ImportTarget.ImportedGeneratedCode
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.ImportTarget.ImportedGeneratedPackage
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.ImportTarget.UndeclaredName
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.ImportTarget.WholePackage
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectedTestSuite.Fallback
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectedTestSuite.Importing
 import java.io.File
 
 // Which test suites use the code in a file, a package or generated code, other than the test suite the code belongs to.

@@ -1,4 +1,4 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Nested
@@ -10,9 +10,9 @@ import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
 import uk.gov.justice.digital.hmpps.domainbuild.paths
 import uk.gov.justice.digital.hmpps.domainbuild.sources
 import uk.gov.justice.digital.hmpps.domainbuild.suites
-import uk.gov.justice.digital.hmpps.domainbuild.test.ImportGraph
-import uk.gov.justice.digital.hmpps.domainbuild.test.select
-import uk.gov.justice.digital.hmpps.domainbuild.test.selectWithSources
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.ImportGraph
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.select
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.selectWithSources
 import uk.gov.justice.digital.hmpps.domainbuild.toProjectTestSuites
 
 class SelectionTest {

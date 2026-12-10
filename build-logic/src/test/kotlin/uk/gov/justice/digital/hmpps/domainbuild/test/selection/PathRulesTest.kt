@@ -1,16 +1,17 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.domain
-import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.AllTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.NoTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.SelectedTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Own
+import uk.gov.justice.digital.hmpps.domainbuild.suites
 import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
-import uk.gov.justice.digital.hmpps.domainbuild.test.classify
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.Impact.AllTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.Impact.NoTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectedTestSuite.Own
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.classify
 import uk.gov.justice.digital.hmpps.domainbuild.toProjectTestSuites
 
 class PathRulesTest {

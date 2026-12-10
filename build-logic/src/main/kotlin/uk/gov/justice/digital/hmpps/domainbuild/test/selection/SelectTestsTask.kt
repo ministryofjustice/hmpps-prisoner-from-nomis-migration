@@ -1,13 +1,14 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.options.Option
-import uk.gov.justice.digital.hmpps.domainbuild.test.SelectionMode.OFF
-import uk.gov.justice.digital.hmpps.domainbuild.test.SelectionMode.ON
-import uk.gov.justice.digital.hmpps.domainbuild.test.SelectionMode.SHADOW
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectionMode.OFF
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectionMode.ON
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectionMode.SHADOW
 
 /**
  * `selectTests`: prints the test suites for CI to run as a GitHub matrix. [SelectionMode.OFF] prints every test suite;

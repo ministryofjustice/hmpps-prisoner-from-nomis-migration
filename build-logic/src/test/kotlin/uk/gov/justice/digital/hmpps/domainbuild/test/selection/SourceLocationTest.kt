@@ -1,10 +1,10 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
-import uk.gov.justice.digital.hmpps.domainbuild.test.SourceLocation
 import uk.gov.justice.digital.hmpps.domainbuild.test.TopLevelPackage
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SourceLocation
 
 class SourceLocationTest {
   private val prefix = "uk.gov.justice.digital.hmpps.app"

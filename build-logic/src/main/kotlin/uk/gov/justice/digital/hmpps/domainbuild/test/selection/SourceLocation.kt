@@ -1,6 +1,7 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
+import uk.gov.justice.digital.hmpps.domainbuild.test.TopLevelPackage
 
 // Where a source file sits below the package prefix directory.
 @JvmInline
@@ -21,12 +22,4 @@ value class SourceLocation(val relativePath: String) {
         ?.let(::SourceLocation)
     }
   }
-}
-
-// A package directly below the package prefix, such as alerts: either a domain's code or code shared by every domain.
-@JvmInline
-value class TopLevelPackage(val name: String) {
-  val isShared get() = this in sharedPackages
-
-  override fun toString() = name
 }

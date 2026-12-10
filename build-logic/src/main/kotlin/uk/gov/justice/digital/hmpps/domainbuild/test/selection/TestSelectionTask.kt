@@ -1,4 +1,4 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ProjectLayout

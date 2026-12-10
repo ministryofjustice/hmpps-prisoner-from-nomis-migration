@@ -1,17 +1,17 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.suites
-import uk.gov.justice.digital.hmpps.domainbuild.test.ClassifiedFile
-import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.NoTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.SelectedTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Importing
-import uk.gov.justice.digital.hmpps.domainbuild.test.SelectionPlan
 import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
-import uk.gov.justice.digital.hmpps.domainbuild.test.toMarkdown
-import uk.gov.justice.digital.hmpps.domainbuild.test.toText
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.ClassifiedFile
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.Impact.NoTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectedTestSuite.Importing
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectionPlan
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.toMarkdown
+import uk.gov.justice.digital.hmpps.domainbuild.test.selection.toText
 
 // The exact output is fixed by DomainBuildBehaviourTest; these cover what its fixture project can't reach.
 class SelectionReportTest {

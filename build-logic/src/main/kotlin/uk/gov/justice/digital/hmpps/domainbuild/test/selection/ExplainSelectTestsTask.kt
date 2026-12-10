@@ -1,4 +1,4 @@
-package uk.gov.justice.digital.hmpps.domainbuild.test
+package uk.gov.justice.digital.hmpps.domainbuild.test.selection
 
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
