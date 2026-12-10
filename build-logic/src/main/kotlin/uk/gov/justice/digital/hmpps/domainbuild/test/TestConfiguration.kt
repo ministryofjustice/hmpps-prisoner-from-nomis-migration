@@ -1,5 +1,6 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
+import uk.gov.justice.digital.hmpps.domainbuild.kebabToPascalCase
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import java.io.Serializable
 

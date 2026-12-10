@@ -1,5 +1,6 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.spec
 

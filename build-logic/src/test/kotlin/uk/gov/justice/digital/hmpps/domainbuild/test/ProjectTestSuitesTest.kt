@@ -1,9 +1,15 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import uk.gov.justice.digital.hmpps.domainbuild.Domain
+import uk.gov.justice.digital.hmpps.domainbuild.domain
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.projectOf
+import uk.gov.justice.digital.hmpps.domainbuild.suites
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
+import uk.gov.justice.digital.hmpps.domainbuild.test.TopLevelPackage
 
 class ProjectTestSuitesTest {
   private fun model(name: String, testPackageName: String? = null) = domain(name = name, packageName = name, testPackageName = testPackageName, url = "http://localhost")

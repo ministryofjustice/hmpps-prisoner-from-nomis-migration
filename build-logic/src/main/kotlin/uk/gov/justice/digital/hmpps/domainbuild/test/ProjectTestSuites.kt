@@ -1,7 +1,8 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
 import uk.gov.justice.digital.hmpps.domainbuild.model.ProjectModels
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.model.spec
 
 // The project's test suites, and its [models], which selection needs to know how the code under test is generated.
 class ProjectTestSuites(val tests: List<TestConfiguration>, val models: ProjectModels) {

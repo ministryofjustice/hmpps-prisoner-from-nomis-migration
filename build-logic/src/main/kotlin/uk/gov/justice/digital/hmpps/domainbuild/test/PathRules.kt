@@ -1,9 +1,10 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
-import uk.gov.justice.digital.hmpps.domainbuild.Impact.AllTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.Impact.NoTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.model.spec
+import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.AllTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.NoTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.SelectedTestSuites
 
 /**
  * Works out a changed file's [Impact] from its path alone: no test suite, every test suite (including for a path no

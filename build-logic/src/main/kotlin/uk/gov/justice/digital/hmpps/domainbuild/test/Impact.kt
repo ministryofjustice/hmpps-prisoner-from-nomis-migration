@@ -1,6 +1,7 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Own
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Own
 
 // What a changed file needs tested, and the rule that decided it.
 sealed interface Impact {

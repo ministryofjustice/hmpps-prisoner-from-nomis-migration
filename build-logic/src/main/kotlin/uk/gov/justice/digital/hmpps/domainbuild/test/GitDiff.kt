@@ -1,5 +1,6 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import java.io.File
 
 // Committed, uncommitted and untracked changes since the branch left `base`.

@@ -1,4 +1,4 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
 import org.gradle.api.Project
 import org.gradle.api.plugins.jvm.JvmTestSuite

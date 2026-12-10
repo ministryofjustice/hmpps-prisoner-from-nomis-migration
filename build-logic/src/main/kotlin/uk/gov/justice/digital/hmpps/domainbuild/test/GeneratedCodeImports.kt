@@ -1,11 +1,12 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
-import uk.gov.justice.digital.hmpps.domainbuild.ImportTarget.ImportedGeneratedCode
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Fallback
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Importing
 import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedClass
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
+import uk.gov.justice.digital.hmpps.domainbuild.model.spec
+import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.ImportedGeneratedCode
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Fallback
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Importing
 
 // Which test suites, and which shared packages, import the code the generator makes from a spec.
 internal class GeneratedCodeImports private constructor(

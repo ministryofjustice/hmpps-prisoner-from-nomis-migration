@@ -1,9 +1,12 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
+import uk.gov.justice.digital.hmpps.domainbuild.test.changedFilesSince
+import uk.gov.justice.digital.hmpps.domainbuild.test.fileAtMergeBase
 import java.io.File
 
 class GitDiffTest {

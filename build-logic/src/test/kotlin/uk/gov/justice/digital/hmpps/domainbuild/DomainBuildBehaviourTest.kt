@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import uk.gov.justice.digital.hmpps.domainbuild.model.spec
 import java.io.File
 
 // Runs the tasks the way the workflows do, in a real build of a small project, and checks only what they print and write.

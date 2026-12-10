@@ -1,12 +1,17 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
-import uk.gov.justice.digital.hmpps.domainbuild.Impact.AllTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.Impact.NoTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.Impact.SelectedTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Own
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
+import uk.gov.justice.digital.hmpps.domainbuild.domain
+import uk.gov.justice.digital.hmpps.domainbuild.projectOf
+import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.AllTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.NoTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Own
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
+import uk.gov.justice.digital.hmpps.domainbuild.test.classify
 
 class PathRulesTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"

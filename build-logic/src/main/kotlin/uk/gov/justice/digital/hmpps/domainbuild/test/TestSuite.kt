@@ -1,4 +1,4 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
 // A Gradle test task that runs a group of the integration tests;
 // the CI matrix runs each selected test suite as its own job.

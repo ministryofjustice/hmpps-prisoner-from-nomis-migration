@@ -1,4 +1,6 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
+
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 
 /**
  * What the import analysis needs from a Kotlin source file, read with regular expressions rather than a compiler: its

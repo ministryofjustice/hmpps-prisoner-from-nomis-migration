@@ -1,15 +1,22 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Fallback
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Importing
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
+import uk.gov.justice.digital.hmpps.domainbuild.domain
 import uk.gov.justice.digital.hmpps.domainbuild.model.ChangedOperation
 import uk.gov.justice.digital.hmpps.domainbuild.model.Operation
 import uk.gov.justice.digital.hmpps.domainbuild.model.OperationTag
 import uk.gov.justice.digital.hmpps.domainbuild.model.SchemaName
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
+import uk.gov.justice.digital.hmpps.domainbuild.projectOf
+import uk.gov.justice.digital.hmpps.domainbuild.sources
+import uk.gov.justice.digital.hmpps.domainbuild.test.ImportGraph
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Fallback
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Importing
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
+import uk.gov.justice.digital.hmpps.domainbuild.test.select
 
 class ImportGraphTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"

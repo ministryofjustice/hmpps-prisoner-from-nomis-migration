@@ -1,18 +1,19 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
-import uk.gov.justice.digital.hmpps.domainbuild.ImportTarget.DeclaringFiles
-import uk.gov.justice.digital.hmpps.domainbuild.ImportTarget.ImportedGeneratedClass
-import uk.gov.justice.digital.hmpps.domainbuild.ImportTarget.ImportedGeneratedCode
-import uk.gov.justice.digital.hmpps.domainbuild.ImportTarget.ImportedGeneratedPackage
-import uk.gov.justice.digital.hmpps.domainbuild.ImportTarget.UndeclaredName
-import uk.gov.justice.digital.hmpps.domainbuild.ImportTarget.WholePackage
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Fallback
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Importing
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedClass
 import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedPackage
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
 import uk.gov.justice.digital.hmpps.domainbuild.model.spec
+import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.DeclaringFiles
+import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.ImportedGeneratedClass
+import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.ImportedGeneratedCode
+import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.ImportedGeneratedPackage
+import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.UndeclaredName
+import uk.gov.justice.digital.hmpps.domainbuild.test.ImportTarget.WholePackage
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Fallback
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Importing
 import java.io.File
 
 // Which test suites use the code in a file, a package or generated code, other than the test suite the code belongs to.

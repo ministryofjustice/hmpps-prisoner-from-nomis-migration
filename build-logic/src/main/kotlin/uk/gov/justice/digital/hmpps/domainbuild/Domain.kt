@@ -2,6 +2,8 @@ package uk.gov.justice.digital.hmpps.domainbuild
 
 import uk.gov.justice.digital.hmpps.domainbuild.model.ModelConfiguration
 import uk.gov.justice.digital.hmpps.domainbuild.model.ProjectModels
+import uk.gov.justice.digital.hmpps.domainbuild.test.ProjectTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestConfiguration
 import java.io.Serializable
 
 /**

@@ -1,15 +1,15 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
 
-import uk.gov.justice.digital.hmpps.domainbuild.Impact.AllTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.Impact.NoTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.Impact.SelectedTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.ReportFormat.MARKDOWN
-import uk.gov.justice.digital.hmpps.domainbuild.ReportFormat.TEXT
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Fallback
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Importing
-import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Own
-import uk.gov.justice.digital.hmpps.domainbuild.SelectionMode.ON
-import uk.gov.justice.digital.hmpps.domainbuild.SelectionMode.SHADOW
+import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.AllTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.NoTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.test.ReportFormat.MARKDOWN
+import uk.gov.justice.digital.hmpps.domainbuild.test.ReportFormat.TEXT
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Fallback
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Importing
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Own
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectionMode.ON
+import uk.gov.justice.digital.hmpps.domainbuild.test.SelectionMode.SHADOW
 
 /** The test suites as the GitHub matrix CI runs: `{"tests":["test","testAlerts"]}`. */
 internal fun List<TestSuite>.toGithubMatrix(): String = joinToString(",", """{"tests":[""", "]}") { "\"$it\"" }

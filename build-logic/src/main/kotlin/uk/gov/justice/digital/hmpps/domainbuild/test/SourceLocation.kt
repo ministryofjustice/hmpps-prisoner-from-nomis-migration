@@ -1,4 +1,6 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.test
+
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 
 // Where a source file sits below the package prefix directory.
 @JvmInline

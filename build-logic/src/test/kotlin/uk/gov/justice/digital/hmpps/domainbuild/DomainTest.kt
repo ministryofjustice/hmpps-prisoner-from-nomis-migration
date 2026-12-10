@@ -5,6 +5,9 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import uk.gov.justice.digital.hmpps.domainbuild.model.ModelConfiguration
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.model.spec
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestConfiguration
+import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
 
 class DomainTest {
   @Test
