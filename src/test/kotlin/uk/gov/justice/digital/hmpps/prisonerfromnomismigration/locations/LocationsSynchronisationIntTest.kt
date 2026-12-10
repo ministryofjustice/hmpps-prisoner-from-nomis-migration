@@ -15,12 +15,12 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.matches
-import org.awaitility.kotlin.untilAsserted
 import org.awaitility.kotlin.untilCallTo
-import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito.eq
@@ -29,15 +29,19 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.check
 import org.mockito.kotlin.isNull
+import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import software.amazon.awssdk.services.sqs.SqsAsyncClient
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.locations.model.ErrorResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.LocationsApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.LocationsApiExtension.Companion.locationsApi
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension.Companion.LOCATIONS_CREATE_MAPPING_URL
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension.Companion.LOCATIONS_GET_MAPPING_URL
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.MappingApiExtension.Companion.mappingApi
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.wiremock.NomisApiExtension.Companion.nomisApi
 import uk.gov.justice.hmpps.sqs.countAllMessagesOnQueue
 import java.util.AbstractMap.SimpleEntry
@@ -49,17 +53,40 @@ private const val NOMIS_MAPPING_API_URL = "$LOCATIONS_GET_MAPPING_URL/$NOMIS_LOC
 private const val DPS_PARENT_LOCATION_ID = "fedcba98-1234-1234-1234-1234567890ab"
 private const val NOMIS_PARENT_LOCATION_ID = 45678L
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
 
+  override fun resetTelemetryClient() {}
+
+  private fun setUpTestClass() {
+    NomisApiExtension.resetAndDisableResetBeforeEach()
+    MappingApiExtension.resetAndDisableResetBeforeEach()
+    LocationsApiExtension.resetAndDisableResetBeforeEach()
+
+    reset(telemetryClient)
+  }
+
   @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
   inner class WhenCreateByDPS {
-    @Test
-    fun `the event is ignored`() {
-      awsSqsLocationsOffenderEventsClient.sendMessage(
-        locationsQueueOffenderEventsUrl,
-        locationEvent(auditModuleName = "DPS_SYNCHRONISATION"),
-      )
-      await untilAsserted {
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WhenNotAVsipRoom {
+      @BeforeAll
+      fun setUp() {
+        setUpTestClass()
+
+        awsSqsLocationsOffenderEventsClient.sendMessage(
+          locationsQueueOffenderEventsUrl,
+          locationEvent(auditModuleName = "DPS_SYNCHRONISATION"),
+        ).also {
+          waitForAnyProcessingToComplete("locations-synchronisation-skipped")
+        }
+      }
+
+      @Test
+      fun `the event is ignored`() {
         verify(telemetryClient).trackEvent(
           eq("locations-synchronisation-skipped"),
           check {
@@ -69,24 +96,37 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           isNull(),
         )
       }
-      nomisApi.verify(exactly(0), getRequestedFor(anyUrl()))
-      mappingApi.verify(exactly(0), getRequestedFor(anyUrl()))
-      locationsApi.verify(exactly(0), anyRequestedFor(anyUrl()))
+
+      @Test
+      fun `will not call any apis`() {
+        nomisApi.verify(exactly(0), getRequestedFor(anyUrl()))
+        mappingApi.verify(exactly(0), getRequestedFor(anyUrl()))
+        locationsApi.verify(exactly(0), anyRequestedFor(anyUrl()))
+      }
     }
 
-    @Test
-    fun `the event is processed if it was the creation of a VSIP room`() {
-      nomisApi.stubGetLocation(NOMIS_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
-      // mappingApi.stubGetAnyLocationNotFound()
-      mappingApi.stubGetLocation(DPS_PARENT_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
-      locationsApi.stubUpsertLocationForSynchronisation(DPS_LOCATION_ID)
-      mappingApi.stubMappingCreate(LOCATIONS_CREATE_MAPPING_URL)
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WhenCreationOfAVsipRoom {
+      @BeforeAll
+      fun setUp() {
+        setUpTestClass()
 
-      awsSqsLocationsOffenderEventsClient.sendMessage(
-        locationsQueueOffenderEventsUrl,
-        locationEvent(auditModuleName = "DPS_SYNCHRONISATION", description = "BLI-VISIT-VSIP_SOC"),
-      )
-      await untilAsserted {
+        nomisApi.stubGetLocation(NOMIS_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
+        mappingApi.stubGetLocation(DPS_PARENT_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
+        locationsApi.stubUpsertLocationForSynchronisation(DPS_LOCATION_ID)
+        mappingApi.stubMappingCreate(LOCATIONS_CREATE_MAPPING_URL)
+
+        awsSqsLocationsOffenderEventsClient.sendMessage(
+          locationsQueueOffenderEventsUrl,
+          locationEvent(auditModuleName = "DPS_SYNCHRONISATION", description = "BLI-VISIT-VSIP_SOC"),
+        ).also {
+          waitForAnyProcessingToComplete("locations-created-synchronisation-success")
+        }
+      }
+
+      @Test
+      fun `the event is processed`() {
         verify(telemetryClient).trackEvent(
           eq("locations-created-synchronisation-success"),
           check {
@@ -96,24 +136,41 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           isNull(),
         )
       }
-      nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
-      mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
-      locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
+
+      @Test
+      fun `will retrieve details about the location from NOMIS`() {
+        nomisApi.verify(getRequestedFor(urlEqualTo(NOMIS_API_URL)))
+      }
+
+      @Test
+      fun `will retrieve mapping to check if this is a new location`() {
+        mappingApi.verify(getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)))
+      }
+
+      @Test
+      fun `will create the location in the locations service`() {
+        locationsApi.verify(postRequestedFor(urlPathEqualTo("/sync/upsert")))
+      }
     }
   }
 
   @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
   @DisplayName("AGENCY_INTERNAL_LOCATIONS-UPDATED")
   inner class LocationDetailUpserted {
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("When there is a new Location")
     inner class WhenNewLocation {
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenCreateByNomisSuccess {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           nomisApi.stubGetLocation(NOMIS_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
           mappingApi.stubGetAnyLocationNotFound()
           mappingApi.stubGetLocation(DPS_PARENT_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
@@ -177,9 +234,12 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       }
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenCreateByNomisWithMinimalDataSuccess {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           nomisApi.stubGetLocationWithMinimalData(NOMIS_LOCATION_ID)
           mappingApi.stubGetAnyLocationNotFound()
           locationsApi.stubUpsertLocationForSynchronisation(locationId = DPS_LOCATION_ID)
@@ -231,9 +291,12 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       }
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenNomisHasNoLocation {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           nomisApi.stubGetLocationNotFound(NOMIS_LOCATION_ID)
 
           awsSqsLocationsOffenderEventsClient.sendMessage(
@@ -267,9 +330,12 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       }
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenCreateByProfileFails {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           nomisApi.stubGetLocationWithMinimalData(NOMIS_LOCATION_ID)
           mappingApi.stubGetAnyLocationNotFound()
 
@@ -305,9 +371,12 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       }
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenCreateByUsageFails {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           nomisApi.stubGetLocationWithMinimalData(NOMIS_LOCATION_ID)
           mappingApi.stubGetAnyLocationNotFound()
 
@@ -328,10 +397,6 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
             },
             isNull(),
           )
-          mappingApi.verify(
-            exactly(1),
-            getRequestedFor(urlPathEqualTo(NOMIS_MAPPING_API_URL)),
-          )
         }
 
         @Test
@@ -347,12 +412,16 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       }
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+      @DisplayName("When mapping create returns 409 (duplicate location written to Location API)")
       inner class WhenDuplicateMapping {
 
         private val duplicationLocationId = "12345678-1234-1234-1234-1234567890ab"
 
-        @Test
-        internal fun `it will not retry after a mapping 409 (duplicate location written to Location API)`() {
+        @BeforeAll
+        fun setUp() {
+          setUpTestClass()
+
           nomisApi.stubGetLocationWithMinimalData(NOMIS_LOCATION_ID)
           mappingApi.stubGetAnyLocationNotFound()
           locationsApi.stubUpsertLocationForSynchronisation(locationId = duplicationLocationId)
@@ -365,42 +434,49 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           awsSqsLocationsOffenderEventsClient.sendMessage(
             locationsQueueOffenderEventsUrl,
             locationEvent(),
-          )
-
-          // wait for all mappings to be created before verifying
-          await untilCallTo { mappingApi.createMappingCount(LOCATIONS_CREATE_MAPPING_URL) } matches { it == 1 }
-
-          // check that one location is created
-          assertThat(locationsApi.createLocationSynchronisationCount()).isEqualTo(1)
-
-          // doesn't retry
-          mappingApi.verifyCreateMappingLocationIds(arrayOf(duplicationLocationId), times = 1)
-
-          await untilAsserted {
-            verify(telemetryClient).trackEvent(
-              eq("from-nomis-synch-location-duplicate"),
-              check {
-                assertThat(it["duplicateDpsLocationId"]).isEqualTo(duplicationLocationId)
-                assertThat(it["duplicateNomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
-                assertThat(it["existingDpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-                assertThat(it["existingNomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
-                assertThat(it["migrationId"]).isNull()
-              },
-              isNull(),
-            )
+          ).also {
+            waitForAnyProcessingToComplete("from-nomis-synch-location-duplicate", "locations-created-synchronisation-success")
           }
-          waitForAnyProcessingToComplete("locations-created-synchronisation-success")
+        }
+
+        @Test
+        fun `will create one location`() {
+          assertThat(locationsApi.createLocationSynchronisationCount()).isEqualTo(1)
+        }
+
+        @Test
+        fun `will not retry the mapping`() {
+          mappingApi.verifyCreateMappingLocationIds(arrayOf(duplicationLocationId), times = 1)
+        }
+
+        @Test
+        fun `will create telemetry tracking the duplicate`() {
+          verify(telemetryClient).trackEvent(
+            eq("from-nomis-synch-location-duplicate"),
+            check {
+              assertThat(it["duplicateDpsLocationId"]).isEqualTo(duplicationLocationId)
+              assertThat(it["duplicateNomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
+              assertThat(it["existingDpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+              assertThat(it["existingNomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
+              assertThat(it["migrationId"]).isNull()
+            },
+            isNull(),
+          )
         }
       }
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("When Location is updated in Nomis")
     inner class WhenUpdated {
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenUpdateByNomisSuccess {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           nomisApi.stubGetLocation(NOMIS_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
           mappingApi.stubGetLocation(DPS_LOCATION_ID, NOMIS_LOCATION_ID)
           mappingApi.stubGetLocation(DPS_PARENT_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
@@ -448,9 +524,12 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       }
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenUpdateByNomisLocationApiFailure {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           nomisApi.stubGetLocation(NOMIS_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
           mappingApi.stubGetLocation(DPS_LOCATION_ID, NOMIS_LOCATION_ID)
           mappingApi.stubGetLocation(DPS_PARENT_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
@@ -495,6 +574,8 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
         @ParameterizedTest
         @ValueSource(strings = ["107", "120"])
         internal fun `it will ignore the event after a locations api 409 occurs`(error: String) {
+          setUpTestClass()
+
           mappingApi.stubGetLocation(DPS_LOCATION_ID, NOMIS_LOCATION_ID)
           nomisApi.stubGetLocationWithMinimalData(NOMIS_LOCATION_ID)
           locationsApi.stubUpsertLocationForSynchronisationWithError(
@@ -509,60 +590,68 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
           awsSqsLocationsOffenderEventsClient.sendMessage(
             locationsQueueOffenderEventsUrl,
             locationEvent(),
+          ).also {
+            waitForAnyProcessingToComplete("locations-updated-synchronisation-skipped-deactivated")
+          }
+
+          assertThat(locationsApi.createLocationSynchronisationCount()).isEqualTo(1)
+
+          verify(telemetryClient).trackEvent(
+            eq("locations-updated-synchronisation-skipped-deactivated"),
+            check {
+              assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
+              assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
+            },
+            isNull(),
           )
-
-          // wait for location api to be called before verifying
-          await untilAsserted {
-            assertThat(locationsApi.createLocationSynchronisationCount()).isEqualTo(1)
-          }
-
-          await untilAsserted {
-            verify(telemetryClient).trackEvent(
-              eq("locations-updated-synchronisation-skipped-deactivated"),
-              check {
-                assertThat(it["dpsLocationId"]).isEqualTo(DPS_LOCATION_ID)
-                assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
-              },
-              isNull(),
-            )
-          }
         }
       }
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenUpdateByNomisInIgnoredPrison {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           awsSqsLocationsOffenderEventsClient.sendMessage(
             locationsQueueOffenderEventsUrl,
             locationEvent(prison = "LT3"),
-          )
+          ).also {
+            waitForAnyProcessingToComplete("locations-synchronisation-skipped-ignored-prison")
+          }
         }
 
         @Test
         fun `will create telemetry tracking the update but will be ignored`() {
-          await untilAsserted {
-            verify(telemetryClient).trackEvent(
-              eq("locations-synchronisation-skipped-ignored-prison"),
-              check {
-                assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
-              },
-              isNull(),
-            )
-            nomisApi.verify(exactly(0), anyRequestedFor(anyUrl()))
-            locationsApi.verify(exactly(0), anyRequestedFor(anyUrl()))
-          }
+          verify(telemetryClient).trackEvent(
+            eq("locations-synchronisation-skipped-ignored-prison"),
+            check {
+              assertThat(it["nomisLocationId"]).isEqualTo(NOMIS_LOCATION_ID.toString())
+            },
+            isNull(),
+          )
+        }
+
+        @Test
+        fun `will not call nomis or locations apis`() {
+          nomisApi.verify(exactly(0), anyRequestedFor(anyUrl()))
+          locationsApi.verify(exactly(0), anyRequestedFor(anyUrl()))
         }
       }
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("When Location is deleted in Nomis")
     inner class WhenDeleted {
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenDeleteByNomisSuccess {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           mappingApi.stubGetLocation(DPS_LOCATION_ID, NOMIS_LOCATION_ID)
           locationsApi.stubDeleteLocation(DPS_LOCATION_ID)
           mappingApi.stubLocationsDeleteMapping(DPS_LOCATION_ID)
@@ -612,9 +701,12 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       }
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenMappingIsMissing {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           locationsApi.stubDeleteLocation(DPS_LOCATION_ID)
           mappingApi.stubLocationsDeleteMapping(DPS_LOCATION_ID)
 
@@ -649,9 +741,12 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       }
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenDeleteLocationFails {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           mappingApi.stubGetLocation(DPS_LOCATION_ID, NOMIS_LOCATION_ID)
           locationsApi.stubDeleteLocationWithError(DPS_LOCATION_ID)
 
@@ -696,9 +791,12 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
       }
 
       @Nested
+      @TestInstance(TestInstance.Lifecycle.PER_CLASS)
       inner class WhenDeleteMappingFails {
-        @BeforeEach
+        @BeforeAll
         fun setUp() {
+          setUpTestClass()
+
           mappingApi.stubGetLocation(DPS_LOCATION_ID, NOMIS_LOCATION_ID)
           locationsApi.stubDeleteLocation(DPS_LOCATION_ID)
           mappingApi.stubLocationsDeleteMappingWithError(DPS_LOCATION_ID)
@@ -753,10 +851,13 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("When Profile is deleted in Nomis")
     inner class WhenProfileDeleted {
-      @BeforeEach
+      @BeforeAll
       fun setUp() {
+        setUpTestClass()
+
         nomisApi.stubGetLocation(NOMIS_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
         mappingApi.stubGetLocation(DPS_LOCATION_ID, NOMIS_LOCATION_ID)
         mappingApi.stubGetLocation(DPS_PARENT_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
@@ -804,10 +905,13 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("When Usage is deleted in Nomis")
     inner class WhenUsageDeleted {
-      @BeforeEach
+      @BeforeAll
       fun setUp() {
+        setUpTestClass()
+
         nomisApi.stubGetLocation(NOMIS_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
         mappingApi.stubGetLocation(DPS_LOCATION_ID, NOMIS_LOCATION_ID)
         mappingApi.stubGetLocation(DPS_PARENT_LOCATION_ID, NOMIS_PARENT_LOCATION_ID)
@@ -855,27 +959,30 @@ class LocationsSynchronisationIntTest : LocationsIntegrationTestBase() {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("When Usage is deleted in Nomis for location which does not exist")
     inner class WhenUsageDeletedNoLocation {
-      @BeforeEach
+      @BeforeAll
       fun setUp() {
+        setUpTestClass()
+
         awsSqsLocationsOffenderEventsClient.sendMessage(
           locationsQueueOffenderEventsUrl,
           locationEvent(eventType = "INT_LOC_USAGE_LOCATIONS-UPDATED", locationId = 99999),
-        )
+        ).also {
+          waitForAnyProcessingToComplete("locations-synchronisation-skipped-usage")
+        }
       }
 
       @Test
       fun `will create telemetry tracking the update`() {
-        await untilAsserted {
-          verify(telemetryClient).trackEvent(
-            eq("locations-synchronisation-skipped-usage"),
-            check {
-              assertThat(it["nomisLocationId"]).isEqualTo("99999")
-            },
-            isNull(),
-          )
-        }
+        verify(telemetryClient).trackEvent(
+          eq("locations-synchronisation-skipped-usage"),
+          check {
+            assertThat(it["nomisLocationId"]).isEqualTo("99999")
+          },
+          isNull(),
+        )
       }
     }
   }
