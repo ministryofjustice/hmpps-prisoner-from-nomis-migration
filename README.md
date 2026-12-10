@@ -61,9 +61,9 @@ Then run any of the `bash` scripts at the root of this project to send events to
 For some of our external API calls we use `openapi-generator` to generate the models used in the API clients. The Open API specifications used can be found in directory `openapi-specs`.
 
 Each model is declared with `domain(...)` in `build.gradle.kts`. The `ModelConfiguration` class is in
-`build-logic/src/main/kotlin/uk/gov/justice/digital/hmpps/domainbuild/model/ModelConfiguration.kt`. It contains the URL to be used to
+`build-logic/src/main/kotlin/uk/gov/justice/digital/hmpps/domainbuild/apimodel/ModelConfiguration.kt`. It contains the URL to be used to
 obtain the JSON Open API specification and also the package name to be used for the generated models.  The
-`uk.gov.justice.digital.hmpps.domain-build` plugin in `build-logic` (see `model/ModelTasks.kt`) then creates the tasks for each
+`uk.gov.justice.digital.hmpps.domain-build` plugin in `build-logic` (see `apimodel/ModelTasks.kt`) then creates the tasks for each
 model, including:
 1. `write<ModelName>Json` - this task will download the Open API specification and save it to `openapi-specs`.
 2. `build<ModelName>ApiModel` - this task will generate the models from the specification

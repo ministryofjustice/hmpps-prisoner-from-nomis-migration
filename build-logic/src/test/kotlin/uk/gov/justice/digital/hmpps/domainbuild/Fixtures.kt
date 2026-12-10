@@ -2,7 +2,7 @@ package uk.gov.justice.digital.hmpps.domainbuild
 
 import org.gradle.api.Project
 import org.gradle.api.internal.project.ProjectInternal
-import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TestSuite
 
 fun suites(vararg names: String) = names.map(::TestSuite)
 

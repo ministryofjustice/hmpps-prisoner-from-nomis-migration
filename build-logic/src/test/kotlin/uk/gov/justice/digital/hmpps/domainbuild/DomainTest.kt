@@ -3,11 +3,11 @@ package uk.gov.justice.digital.hmpps.domainbuild
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
-import uk.gov.justice.digital.hmpps.domainbuild.model.ModelConfiguration
-import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
-import uk.gov.justice.digital.hmpps.domainbuild.model.spec
-import uk.gov.justice.digital.hmpps.domainbuild.test.TestConfiguration
-import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
+import uk.gov.justice.digital.hmpps.domainbuild.apimodel.ModelConfiguration
+import uk.gov.justice.digital.hmpps.domainbuild.apimodel.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.apimodel.spec
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TestConfiguration
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TestSuite
 
 class DomainTest {
   @Test

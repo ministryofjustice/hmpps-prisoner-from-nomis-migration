@@ -1,9 +1,9 @@
 package uk.gov.justice.digital.hmpps.domainbuild
 
-import uk.gov.justice.digital.hmpps.domainbuild.model.ModelConfiguration
-import uk.gov.justice.digital.hmpps.domainbuild.model.ProjectModels
-import uk.gov.justice.digital.hmpps.domainbuild.test.ProjectTestSuites
-import uk.gov.justice.digital.hmpps.domainbuild.test.TestConfiguration
+import uk.gov.justice.digital.hmpps.domainbuild.apimodel.ModelConfiguration
+import uk.gov.justice.digital.hmpps.domainbuild.apimodel.ProjectModels
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.ProjectTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TestConfiguration
 import java.io.Serializable
 
 /**

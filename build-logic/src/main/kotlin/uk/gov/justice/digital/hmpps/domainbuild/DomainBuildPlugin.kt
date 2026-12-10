@@ -4,10 +4,10 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
-import uk.gov.justice.digital.hmpps.domainbuild.model.registerModelTasks
-import uk.gov.justice.digital.hmpps.domainbuild.test.registerTestTasks
-import uk.gov.justice.digital.hmpps.domainbuild.test.selection.ExplainSelectTestsTask
-import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectTestsTask
+import uk.gov.justice.digital.hmpps.domainbuild.apimodel.registerModelTasks
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.registerTestTasks
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.ExplainSelectTestsTask
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.SelectTestsTask
 
 abstract class DomainBuildExtension {
   abstract val domains: ListProperty<Domain>
