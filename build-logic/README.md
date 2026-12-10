@@ -17,14 +17,15 @@ directory called `build`).
 | --- | --- |
 | `domainbuild` | The plugin and its extension, `Domain` and `domain(...)`, which join the two below, and what they share (`FilePath`, `kebabToPascalCase`). |
 | `domainbuild.model` | Everything about a domain's API client model: `ModelConfiguration`, its tasks, its OpenAPI `Spec`, how two versions of a spec differ (`SpecDiff.kt`) and the code generated from it. |
-| `domainbuild.test` | Everything about a domain's test suites: `TestConfiguration`, the test tasks, the `selectTests` and `explainSelectTests` tasks and the selection itself (path rules, import graph, report). |
+| `domainbuild.test` | Everything about a domain's test suites: `TestConfiguration`, `TestSuite` and the test tasks. |
+| `domainbuild.test.selection` | Which test suites a change needs: the `selectTests` and `explainSelectTests` tasks and the selection itself (path rules, import graph, report). Depends on `test` and `model`, never the other way. |
 
 `model` knows nothing about `test`; `test` uses `model` to know what is generated from each spec; only the root package
 knows both.
 
 ## How a selection works
 
-1. `test/SelectTestsTask.kt`: the task reads the changed files (from `--changed-files` or git) and the mode.
+1. `test/selection/SelectTestsTask.kt`: the task reads the changed files (from `--changed-files` or git) and the mode.
 2. `Selection.kt`, `selectWithSources`: builds the import graph (`ImportGraph.kt`) from the Kotlin sources, each read by
    `KotlinSourceFile.kt`. If that fails, everything runs.
 3. `Selection.kt`, `select`: classifies each changed file by its path (`PathRules.kt`), narrows a changed shared spec to

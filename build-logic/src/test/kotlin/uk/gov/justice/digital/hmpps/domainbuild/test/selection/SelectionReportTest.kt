@@ -13,7 +13,7 @@ import uk.gov.justice.digital.hmpps.domainbuild.test.selection.SelectionPlan
 import uk.gov.justice.digital.hmpps.domainbuild.test.selection.toMarkdown
 import uk.gov.justice.digital.hmpps.domainbuild.test.selection.toText
 
-// The exact output is fixed by DomainBuildBehaviourTest; these cover what its fixture project can't reach.
+// The exact output is fixed by SelectTestsBehaviourTest; these cover what its fixture project can't reach.
 class SelectionReportTest {
   private fun plan(files: List<ClassifiedFile>) = SelectionPlan(suites("testA"), suites("test", "testA"), files, null)
 
