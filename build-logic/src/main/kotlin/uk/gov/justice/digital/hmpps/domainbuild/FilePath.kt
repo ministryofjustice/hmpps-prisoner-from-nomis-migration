@@ -1,5 +1,7 @@
 package uk.gov.justice.digital.hmpps.domainbuild
 
+import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+
 // A file's path relative to the project directory, as git reports it.
 @JvmInline
 value class FilePath(val value: String) {

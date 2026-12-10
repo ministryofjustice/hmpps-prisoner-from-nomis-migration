@@ -13,6 +13,9 @@ import org.gradle.api.tasks.options.Option
 import uk.gov.justice.digital.hmpps.domainbuild.SelectionMode.OFF
 import uk.gov.justice.digital.hmpps.domainbuild.SelectionMode.ON
 import uk.gov.justice.digital.hmpps.domainbuild.SelectionMode.SHADOW
+import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.model.readSpecChanges
+import uk.gov.justice.digital.hmpps.domainbuild.model.registerModelTasks
 import java.io.File
 import javax.inject.Inject
 

@@ -1,4 +1,4 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.model
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
@@ -18,6 +18,8 @@ import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintFormatTask
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 import tools.jackson.databind.json.JsonMapper
+import uk.gov.justice.digital.hmpps.domainbuild.ProjectModels
+import uk.gov.justice.digital.hmpps.domainbuild.TestConfiguration
 import java.net.URI
 
 @CacheableTask

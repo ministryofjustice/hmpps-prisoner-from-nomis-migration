@@ -1,4 +1,7 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.model
+
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
+import uk.gov.justice.digital.hmpps.domainbuild.sharedSpecs
 
 // A model's OpenAPI spec, named as in openapi-specs/<name>-api-docs.json and openapi-generator-ignore-<name>.
 @JvmInline

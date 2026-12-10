@@ -3,6 +3,7 @@ package uk.gov.justice.digital.hmpps.domainbuild
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 
 class ProjectModelsTest {
   private fun model(name: String, testPackageName: String? = null) = domain(name = name, packageName = name, testPackageName = testPackageName, url = "http://localhost")

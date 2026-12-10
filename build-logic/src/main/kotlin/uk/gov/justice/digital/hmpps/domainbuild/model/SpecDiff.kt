@@ -1,4 +1,6 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.model
+
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 
 /**
  * What changed in [spec]: [readBaseFile] gives the file as it was before the change, [readCurrentFile] as it is now.

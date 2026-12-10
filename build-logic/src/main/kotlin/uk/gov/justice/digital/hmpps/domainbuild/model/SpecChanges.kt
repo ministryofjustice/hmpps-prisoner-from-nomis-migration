@@ -1,4 +1,4 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.model
 
 // The schemas and operations of a spec that changed or were removed: those the test suites using the spec may notice.
 data class SpecChanges(val spec: Spec, val schemas: Set<SchemaName>, val operations: List<ChangedOperation>) {

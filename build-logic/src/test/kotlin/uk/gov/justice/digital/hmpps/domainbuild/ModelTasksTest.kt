@@ -10,6 +10,8 @@ import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintFormatTask
 import org.junit.jupiter.api.Test
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
+import uk.gov.justice.digital.hmpps.domainbuild.model.ReadProductionVersionTask
+import uk.gov.justice.digital.hmpps.domainbuild.model.WriteJsonTask
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import org.gradle.api.tasks.testing.Test as TestTask

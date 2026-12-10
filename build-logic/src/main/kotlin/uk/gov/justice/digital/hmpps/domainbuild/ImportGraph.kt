@@ -8,6 +8,9 @@ import uk.gov.justice.digital.hmpps.domainbuild.ImportTarget.UndeclaredName
 import uk.gov.justice.digital.hmpps.domainbuild.ImportTarget.WholePackage
 import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Fallback
 import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Importing
+import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedClass
+import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
 import java.io.File
 
 // Which test suites use the code in a file, a package or generated code, other than the test suite the code belongs to.

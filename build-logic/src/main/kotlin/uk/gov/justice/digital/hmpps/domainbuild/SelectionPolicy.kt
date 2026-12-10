@@ -1,5 +1,7 @@
 package uk.gov.justice.digital.hmpps.domainbuild
 
+import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+
 // What this repository's paths and packages mean for its tests. The path rules (PathRules.kt) apply them in order.
 
 // the directories of the main and test Kotlin sources, relative to the project directory

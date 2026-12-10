@@ -3,6 +3,9 @@ package uk.gov.justice.digital.hmpps.domainbuild
 import uk.gov.justice.digital.hmpps.domainbuild.Impact.AllTestSuites
 import uk.gov.justice.digital.hmpps.domainbuild.Impact.NoTestSuites
 import uk.gov.justice.digital.hmpps.domainbuild.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
+import uk.gov.justice.digital.hmpps.domainbuild.model.readSpecChanges
 
 /** Reads what changed in a shared spec; null when that is unknown, so every test suite is needed. */
 typealias ReadSpecChanges = (Spec) -> SpecChanges?

@@ -1,7 +1,7 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.model
 
-import uk.gov.justice.digital.hmpps.domainbuild.GeneratedCodeKind.API
-import uk.gov.justice.digital.hmpps.domainbuild.GeneratedCodeKind.MODEL
+import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedCodeKind.API
+import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedCodeKind.MODEL
 
 // What the generator makes from a spec: a class for each schema (in the model package) and for each operation tag (in
 // the api package).

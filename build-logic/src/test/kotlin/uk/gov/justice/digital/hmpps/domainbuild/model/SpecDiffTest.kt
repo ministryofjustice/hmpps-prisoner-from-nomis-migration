@@ -1,8 +1,20 @@
-package uk.gov.justice.digital.hmpps.domainbuild
+package uk.gov.justice.digital.hmpps.domainbuild.model
 
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedClass
+import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedCodeKind
+import uk.gov.justice.digital.hmpps.domainbuild.model.OperationTag
+import uk.gov.justice.digital.hmpps.domainbuild.model.SchemaName
+import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
+import uk.gov.justice.digital.hmpps.domainbuild.model.diffSpecs
+import uk.gov.justice.digital.hmpps.domainbuild.model.readSpecChanges
+import uk.gov.justice.digital.hmpps.domainbuild.operationJson
+import uk.gov.justice.digital.hmpps.domainbuild.paths
+import uk.gov.justice.digital.hmpps.domainbuild.schemaJson
+import uk.gov.justice.digital.hmpps.domainbuild.specJson
 
 class SpecDiffTest {
   private fun diff(oldSpec: String, newSpec: String) = diffSpecs(Spec("nomis-prisoner"), oldSpec, newSpec)

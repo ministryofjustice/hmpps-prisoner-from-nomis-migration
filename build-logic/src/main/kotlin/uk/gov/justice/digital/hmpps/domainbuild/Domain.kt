@@ -1,5 +1,6 @@
 package uk.gov.justice.digital.hmpps.domainbuild
 
+import uk.gov.justice.digital.hmpps.domainbuild.model.ModelConfiguration
 import java.io.Serializable
 
 /**

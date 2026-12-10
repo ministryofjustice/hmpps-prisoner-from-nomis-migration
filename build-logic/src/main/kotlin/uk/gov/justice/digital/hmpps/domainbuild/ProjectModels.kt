@@ -1,7 +1,10 @@
 package uk.gov.justice.digital.hmpps.domainbuild
 
-import uk.gov.justice.digital.hmpps.domainbuild.GeneratedCodeKind.API
-import uk.gov.justice.digital.hmpps.domainbuild.GeneratedCodeKind.MODEL
+import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedCodeKind
+import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedCodeKind.API
+import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedCodeKind.MODEL
+import uk.gov.justice.digital.hmpps.domainbuild.model.ModelConfiguration
+import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 
 // The domains' models and test suites, and the package prefix their code lives under: what the selection needs to know
 // about the project.
