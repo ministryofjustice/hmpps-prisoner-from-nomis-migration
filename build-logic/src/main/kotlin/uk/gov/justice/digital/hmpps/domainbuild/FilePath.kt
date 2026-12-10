@@ -1,15 +1,11 @@
 package uk.gov.justice.digital.hmpps.domainbuild
 
-import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
-
 // A file's path relative to the project directory, as git reports it.
 @JvmInline
 value class FilePath(val value: String) {
   val fileName get() = value.substringAfterLast('/')
 
   val isRootFile get() = '/' !in value
-
-  val spec get() = Spec.of(this)
 
   fun isUnder(vararg dirs: String) = dirs.any { value.startsWith(it) }
 

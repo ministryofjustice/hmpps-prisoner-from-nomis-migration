@@ -6,6 +6,7 @@ import uk.gov.justice.digital.hmpps.domainbuild.Impact.SelectedTestSuites
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
 import uk.gov.justice.digital.hmpps.domainbuild.model.readSpecChanges
+import uk.gov.justice.digital.hmpps.domainbuild.model.spec
 
 /** Reads what changed in a shared spec; null when that is unknown, so every test suite is needed. */
 typealias ReadSpecChanges = (Spec) -> SpecChanges?
@@ -89,7 +90,7 @@ private fun ClassifiedFile.withSpecChanges(
   graph: ImportGraph,
   readSpecChanges: ReadSpecChanges,
 ): ClassifiedFile {
-  val spec = Spec.sharedSpecWithFile(path) ?: return this
+  val spec = sharedSpecWithFile(path) ?: return this
   val changes = readSpecChanges(spec) ?: return this
   return copy(impact = impactOfSpecChanges(changes, graph))
 }

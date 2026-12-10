@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.domainbuild
 
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.model.spec
 
 // What this repository's paths and packages mean for its tests. The path rules (PathRules.kt) apply them in order.
 
@@ -24,6 +25,11 @@ internal val sharedPackages = topLevelPackages(
 // the schemas of these specs are used by every domain, so a change to one is mapped to the test suites that import
 // what changed in it (SpecDiff.kt)
 internal val sharedSpecs = specs("nomis-prisoner", "nomis-mapping-service")
+
+internal val Spec.isShared get() = this in sharedSpecs
+
+// the shared spec whose spec file this is: not its generator ignore file
+internal fun sharedSpecWithFile(path: FilePath): Spec? = path.spec?.takeIf { it.isShared && path == it.specFile }
 
 private val selectorWorkflows = filePaths(".github/workflows/setup_test_matrix.yml", ".github/workflows/pipeline.yml")
 private val notUsedByTestsFiles = filePaths("LICENSE", ".snyk", "sonar-project.properties", "Dockerfile", ".gitignore")
