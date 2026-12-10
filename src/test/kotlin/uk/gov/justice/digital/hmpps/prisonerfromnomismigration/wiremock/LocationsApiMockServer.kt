@@ -30,6 +30,12 @@ class LocationsApiExtension :
     @JvmField
     val locationsApi = LocationsApiMockServer()
     lateinit var jsonMapper: JsonMapper
+    private var enableResetBeforeEach = true
+
+    fun resetAndDisableResetBeforeEach() {
+      enableResetBeforeEach = false
+      locationsApi.resetAll()
+    }
   }
 
   override fun beforeAll(context: ExtensionContext) {
@@ -38,11 +44,12 @@ class LocationsApiExtension :
   }
 
   override fun beforeEach(context: ExtensionContext) {
-    locationsApi.resetAll()
+    if (enableResetBeforeEach) locationsApi.resetAll()
   }
 
   override fun afterAll(context: ExtensionContext) {
     locationsApi.stop()
+    enableResetBeforeEach = true
   }
 }
 
