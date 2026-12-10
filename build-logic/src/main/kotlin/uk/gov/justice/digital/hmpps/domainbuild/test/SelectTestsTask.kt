@@ -45,7 +45,7 @@ abstract class SelectTestsTask : TestSelectionTask() {
   @TaskAction
   fun print() {
     when (mode.get()) {
-      OFF -> printMatrix(project().allTestSuites)
+      OFF -> printMatrix(projectTestSuites().allTestSuites)
       SHADOW, ON -> runCatching(::printSelection).onFailure(::printEveryTestSuiteAfterFailure)
     }
   }
@@ -60,7 +60,7 @@ abstract class SelectTestsTask : TestSelectionTask() {
   private fun printEveryTestSuiteAfterFailure(failure: Throwable) {
     logger.warn("Test selection failed, running every test suite", failure)
     writeSummary("## Test selection failed, running every test suite\n\n${failure.message ?: failure}\n")
-    printMatrix(project().allTestSuites)
+    printMatrix(projectTestSuites().allTestSuites)
   }
 
   private fun changedFiles() = changedFilesList.orNull?.let(::readChangedFiles).orEmpty()

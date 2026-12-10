@@ -36,9 +36,9 @@ class DomainBuildPlugin : Plugin<Project> {
     }
     // the tasks to register depend on the models, which are only known once the build script has been evaluated
     project.afterEvaluate {
-      val suites = projectOf(extension.domains.get(), extension.packagePrefix.get())
+      val suites = extension.domains.get().toProjectTestSuites(extension.packagePrefix.get())
       registerModelTasks(suites.models)
-      registerTestTasks(suites.tests, suites.models.packagePrefix)
+      registerTestTasks(suites.tests, suites.packagePrefix)
     }
   }
 }

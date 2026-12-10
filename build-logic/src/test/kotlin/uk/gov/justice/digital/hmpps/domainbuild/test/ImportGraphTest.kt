@@ -10,13 +10,13 @@ import uk.gov.justice.digital.hmpps.domainbuild.model.OperationTag
 import uk.gov.justice.digital.hmpps.domainbuild.model.SchemaName
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
-import uk.gov.justice.digital.hmpps.domainbuild.projectOf
 import uk.gov.justice.digital.hmpps.domainbuild.sources
 import uk.gov.justice.digital.hmpps.domainbuild.test.ImportGraph
 import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Fallback
 import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Importing
 import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
 import uk.gov.justice.digital.hmpps.domainbuild.test.select
+import uk.gov.justice.digital.hmpps.domainbuild.toProjectTestSuites
 
 class ImportGraphTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
@@ -29,15 +29,15 @@ class ImportGraphTest {
     domain(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost"),
     domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
   )
-  private val project = projectOf(modelList, prefix)
+  private val suites = modelList.toProjectTestSuites(prefix)
 
   private fun path(pkg: String, name: String, root: String = "main") = "src/$root/kotlin/$dir/$pkg/$name.kt"
 
   private fun source(pkg: String, name: String, body: String = "", root: String = "main") = path(pkg, name, root) to "package $prefix.$pkg\n\n$body"
 
-  private fun graph(vararg sources: Pair<String, String>) = ImportGraph.build(sources(*sources), project)
+  private fun graph(vararg sources: Pair<String, String>) = ImportGraph.build(sources(*sources), suites)
 
-  private fun ImportGraph.importingTestSuites(path: String) = importingTestSuitesOf(FilePath(path), project).associate { it.testSuite.taskName to it }
+  private fun ImportGraph.importingTestSuites(path: String) = importingTestSuitesOf(FilePath(path), suites).associate { it.testSuite.taskName to it }
 
   private val provider = source("courtsentencing", "CourtSentencingMappingApiService", "class CourtSentencingMappingApiService\nclass Sibling")
 
@@ -62,7 +62,7 @@ class ImportGraphTest {
       source("alerts", "Importer", "import $prefix.courtsentencing.*"),
     )
 
-    assertThat(graph.importingTestSuitesOf(FilePath(provider.first), project)).containsExactly(
+    assertThat(graph.importingTestSuitesOf(FilePath(provider.first), suites)).containsExactly(
       Importing(TestSuite("testAlerts"), "imports package courtsentencing"),
       Importing(TestSuite("testMovements"), "imports courtsentencing/CourtSentencingMappingApiService.kt"),
     )

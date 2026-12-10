@@ -10,6 +10,8 @@ class ProjectTestSuites(val tests: List<TestConfiguration>, val models: ProjectM
     requireOneSuitePerTestPackage()
   }
 
+  val packagePrefix: String get() = models.packagePrefix
+
   // test first, then the test suite of every domain with its own test package
   val allTestSuites: List<TestSuite> = listOf(TestSuite.DEFAULT) + tests.map { it.testSuite }.sorted()
 

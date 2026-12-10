@@ -5,13 +5,13 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.domain
-import uk.gov.justice.digital.hmpps.domainbuild.projectOf
 import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.AllTestSuites
 import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.NoTestSuites
 import uk.gov.justice.digital.hmpps.domainbuild.test.Impact.SelectedTestSuites
 import uk.gov.justice.digital.hmpps.domainbuild.test.SelectedTestSuite.Own
 import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
 import uk.gov.justice.digital.hmpps.domainbuild.test.classify
+import uk.gov.justice.digital.hmpps.domainbuild.toProjectTestSuites
 
 class PathRulesTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
@@ -25,11 +25,11 @@ class PathRulesTest {
     domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
     domain(name = "nomis-mapping-service", packageName = "nomismappings", url = "http://localhost"),
   )
-  private val project = projectOf(modelList, prefix)
+  private val suites = modelList.toProjectTestSuites(prefix)
 
   private val unclassified = AllTestSuites("unclassified, runs everything")
 
-  private fun impact(path: String) = classify(FilePath(path.replace("<base>", base)), project).impact
+  private fun impact(path: String) = classify(FilePath(path.replace("<base>", base)), suites).impact
 
   @ParameterizedTest
   @CsvSource(

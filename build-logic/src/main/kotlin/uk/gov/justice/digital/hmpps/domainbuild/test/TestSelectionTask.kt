@@ -11,8 +11,8 @@ import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.readSpecChanges
 import uk.gov.justice.digital.hmpps.domainbuild.model.spec
-import uk.gov.justice.digital.hmpps.domainbuild.projectOf
 import uk.gov.justice.digital.hmpps.domainbuild.toFilePaths
+import uk.gov.justice.digital.hmpps.domainbuild.toProjectTestSuites
 import java.io.File
 import javax.inject.Inject
 
@@ -42,13 +42,13 @@ abstract class TestSelectionTask : DefaultTask() {
 
   protected fun planChanges(changedFiles: List<String>, runAll: Boolean): SelectionPlan {
     val paths = changedFiles.toFilePaths()
-    return selectWithSources(paths, runAll, project(), ::readSources, ::changesOf)
+    return selectWithSources(paths, runAll, projectTestSuites(), ::readSources, ::changesOf)
   }
 
   // a list that does not exist is treated as no changes
   protected fun readChangedFiles(path: String) = projectFile(path).takeIf { it.exists() }?.readLines().orEmpty()
 
-  protected fun project() = projectOf(domains.get(), packagePrefix.get())
+  protected fun projectTestSuites() = domains.get().toProjectTestSuites(packagePrefix.get())
 
   protected fun projectFile(path: String): File = layout.projectDirectory.file(path).asFile
 

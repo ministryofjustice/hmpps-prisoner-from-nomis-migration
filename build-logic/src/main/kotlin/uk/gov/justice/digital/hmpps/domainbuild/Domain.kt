@@ -33,8 +33,8 @@ fun domain(
   )
 }
 
-/** The [domains]' models and test suites, as selection needs them, for code under [packagePrefix]. */
-fun projectOf(domains: List<Domain>, packagePrefix: String) = ProjectTestSuites(
-  tests = domains.mapNotNull { it.test },
-  models = ProjectModels(domains.mapNotNull { it.model }, packagePrefix),
+/** The domains' models and test suites, as selection needs them, for code under [packagePrefix]. */
+fun List<Domain>.toProjectTestSuites(packagePrefix: String) = ProjectTestSuites(
+  tests = mapNotNull { it.test },
+  models = ProjectModels(mapNotNull { it.model }, packagePrefix),
 )

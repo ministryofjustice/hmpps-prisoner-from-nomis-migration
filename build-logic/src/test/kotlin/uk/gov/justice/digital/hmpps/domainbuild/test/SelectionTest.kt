@@ -8,12 +8,12 @@ import uk.gov.justice.digital.hmpps.domainbuild.model.SchemaName
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
 import uk.gov.justice.digital.hmpps.domainbuild.paths
-import uk.gov.justice.digital.hmpps.domainbuild.projectOf
 import uk.gov.justice.digital.hmpps.domainbuild.sources
 import uk.gov.justice.digital.hmpps.domainbuild.suites
 import uk.gov.justice.digital.hmpps.domainbuild.test.ImportGraph
 import uk.gov.justice.digital.hmpps.domainbuild.test.select
 import uk.gov.justice.digital.hmpps.domainbuild.test.selectWithSources
+import uk.gov.justice.digital.hmpps.domainbuild.toProjectTestSuites
 
 class SelectionTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
@@ -24,10 +24,10 @@ class SelectionTest {
     domain(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
     domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
   )
-  private val project = projectOf(modelList, prefix)
+  private val suites = modelList.toProjectTestSuites(prefix)
   private val allTestSuites = suites("test", "testAgencyRegisters", "testAlerts", "testCasenotes")
 
-  private fun plan(vararg files: String, runAll: Boolean = false) = select(paths(*files), runAll, project)
+  private fun plan(vararg files: String, runAll: Boolean = false) = select(paths(*files), runAll, suites)
 
   @Test
   fun `domains are unioned and sorted with test first`() {
@@ -74,12 +74,12 @@ class SelectionTest {
         "$base/casenotes/Importer.kt" to "package $prefix.casenotes\n\nimport $prefix.alerts.AlertsMappingService",
         "$base/agency/Importer.kt" to "package $prefix.agency\n\nimport $prefix.alerts.AlertsMappingService",
       ),
-      project,
+      suites,
     )
 
     @Test
     fun `importing test suites are added to the sorted union`() {
-      val result = select(paths(provider, "$base/health/A.kt"), false, project, Result.success(graph))
+      val result = select(paths(provider, "$base/health/A.kt"), false, suites, Result.success(graph))
 
       assertThat(result.selectedTestSuites).isEqualTo(suites("test", "testAgencyRegisters", "testAlerts", "testCasenotes"))
       assertThat(result.runEverythingReason).isNull()
@@ -87,7 +87,7 @@ class SelectionTest {
 
     @Test
     fun `a spec of a model without a test suite selects only its importers, and test when it has none`() {
-      val withScheduler = projectOf(modelList + domain(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost"), prefix)
+      val withScheduler = (modelList + domain(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost")).toProjectTestSuites(prefix)
       val specGraph = ImportGraph.build(
         sources("$base/casenotes/C.kt" to "package $prefix.casenotes\n\nimport $prefix.courtscheduler.model.CourtEvent"),
         withScheduler,
@@ -101,7 +101,7 @@ class SelectionTest {
     fun `a graph with no imports runs everything and says why, as it points to a parsing failure`() {
       val noImports = sources(provider to "package $prefix.alerts\n\nclass AlertsMappingService")
 
-      val plan = selectWithSources(paths(provider), false, project, { noImports }) { null }
+      val plan = selectWithSources(paths(provider), false, suites, { noImports }) { null }
 
       assertThat(plan.selectedTestSuites).isEqualTo(allTestSuites)
       assertThat(plan.runEverythingReason).contains("import graph", "had no imports (1 files read)", "import parsing has probably broken")
@@ -109,7 +109,7 @@ class SelectionTest {
 
     @Test
     fun `no Kotlin sources runs everything`() {
-      val plan = selectWithSources(paths(provider), false, project, { emptyMap() }) { null }
+      val plan = selectWithSources(paths(provider), false, suites, { emptyMap() }) { null }
 
       assertThat(plan.selectedTestSuites).isEqualTo(allTestSuites)
       assertThat(plan.runEverythingReason).contains("had no imports (0 files read)")
@@ -122,7 +122,7 @@ class SelectionTest {
         "$base/casenotes/Importer.kt" to "package $prefix.casenotes\n\nimport $prefix.alerts.AlertsMappingService",
       )
 
-      val plan = selectWithSources(paths(provider), false, project, { withImports }) { null }
+      val plan = selectWithSources(paths(provider), false, suites, { withImports }) { null }
 
       assertThat(plan.selectedTestSuites).isEqualTo(suites("testAlerts", "testCasenotes"))
       assertThat(plan.runEverythingReason).isNull()
@@ -130,7 +130,7 @@ class SelectionTest {
 
     @Test
     fun `a graph failure runs everything and says why`() {
-      val plan = select(paths(provider), false, project, Result.failure(IllegalStateException("boom")))
+      val plan = select(paths(provider), false, suites, Result.failure(IllegalStateException("boom")))
 
       assertThat(plan.selectedTestSuites).isEqualTo(allTestSuites)
       assertThat(plan.runEverythingReason).contains("import graph", "boom")
@@ -142,11 +142,11 @@ class SelectionTest {
     private val sharedSpec = "openapi-specs/nomis-prisoner-api-docs.json"
     private val graph = ImportGraph.build(
       sources("$base/casenotes/C.kt" to "package $prefix.casenotes\n\nimport $prefix.nomisprisoner.model.Changed"),
-      project,
+      suites,
     )
     private val changed = SpecChanges(Spec("nomis-prisoner"), setOf(SchemaName("Changed")), emptyList())
 
-    private fun planWith(file: String, specChanges: SpecChanges?) = select(paths(file), false, project, Result.success(graph)) { specChanges }
+    private fun planWith(file: String, specChanges: SpecChanges?) = select(paths(file), false, suites, Result.success(graph)) { specChanges }
 
     @Test
     fun `a shared spec selects only the test suites using what changed in it`() {

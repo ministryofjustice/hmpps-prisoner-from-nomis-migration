@@ -6,17 +6,17 @@ import org.junit.jupiter.api.Test
 import uk.gov.justice.digital.hmpps.domainbuild.Domain
 import uk.gov.justice.digital.hmpps.domainbuild.domain
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
-import uk.gov.justice.digital.hmpps.domainbuild.projectOf
 import uk.gov.justice.digital.hmpps.domainbuild.suites
 import uk.gov.justice.digital.hmpps.domainbuild.test.TestSuite
 import uk.gov.justice.digital.hmpps.domainbuild.test.TopLevelPackage
+import uk.gov.justice.digital.hmpps.domainbuild.toProjectTestSuites
 
 class ProjectTestSuitesTest {
   private fun model(name: String, testPackageName: String? = null) = domain(name = name, packageName = name, testPackageName = testPackageName, url = "http://localhost")
 
   private fun suiteOnly(name: String, testPackageName: String) = domain(name = name, packageName = name, testPackageName = testPackageName)
 
-  private fun project(vararg domains: Domain) = projectOf(domains.toList(), "prefix")
+  private fun project(vararg domains: Domain) = domains.toList().toProjectTestSuites("prefix")
 
   private fun allTestSuites(vararg domains: Domain) = project(*domains).allTestSuites
 

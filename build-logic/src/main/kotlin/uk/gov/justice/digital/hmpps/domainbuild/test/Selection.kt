@@ -20,15 +20,15 @@ typealias ReadSpecChanges = (Spec) -> SpecChanges?
 fun selectWithSources(
   changedFiles: List<FilePath>,
   runAll: Boolean,
-  project: ProjectTestSuites,
+  suites: ProjectTestSuites,
   readSources: () -> Map<FilePath, String>,
   readSpecChanges: ReadSpecChanges,
 ): SelectionPlan {
-  val graph = runCatching { buildGraphWithImports(readSources(), project) }
-  return select(changedFiles, runAll, project, graph, readSpecChanges)
+  val graph = runCatching { buildGraphWithImports(readSources(), suites) }
+  return select(changedFiles, runAll, suites, graph, readSpecChanges)
 }
 
-private fun buildGraphWithImports(sources: Map<FilePath, String>, project: ProjectTestSuites) = ImportGraph.build(sources, project)
+private fun buildGraphWithImports(sources: Map<FilePath, String>, suites: ProjectTestSuites) = ImportGraph.build(sources, suites)
   .also {
     check(it.hasImports) {
       "the Kotlin sources had no imports (${sources.size} files read), so the import parsing has probably broken; " +
@@ -45,12 +45,12 @@ private fun buildGraphWithImports(sources: Map<FilePath, String>, project: Proje
 fun select(
   changedFiles: List<FilePath>,
   runAll: Boolean,
-  project: ProjectTestSuites,
+  suites: ProjectTestSuites,
   graph: Result<ImportGraph> = Result.success(ImportGraph.EMPTY),
   readSpecChanges: ReadSpecChanges = { null },
 ): SelectionPlan {
-  val allTestSuites = project.allTestSuites
-  val files = classifyChangedFiles(changedFiles, project, graph.getOrDefault(ImportGraph.EMPTY), readSpecChanges)
+  val allTestSuites = suites.allTestSuites
+  val files = classifyChangedFiles(changedFiles, suites, graph.getOrDefault(ImportGraph.EMPTY), readSpecChanges)
   val runEverythingReason = reasonToRunEverything(runAll, graph, files)
   val selectedTestSuites = runEverythingReason?.let { allTestSuites } ?: suitesNeededBy(files, allTestSuites)
   return SelectionPlan(selectedTestSuites, allTestSuites, files, runEverythingReason)
@@ -58,13 +58,13 @@ fun select(
 
 private fun classifyChangedFiles(
   changedFiles: List<FilePath>,
-  project: ProjectTestSuites,
+  suites: ProjectTestSuites,
   graph: ImportGraph,
   readSpecChanges: ReadSpecChanges,
 ) = changedFiles.map { path ->
-  classify(path, project)
+  classify(path, suites)
     .withSpecChanges(graph, readSpecChanges)
-    .withImportingSuites(graph, project)
+    .withImportingSuites(graph, suites)
 }
 
 private fun reasonToRunEverything(runAll: Boolean, graph: Result<ImportGraph>, files: List<ClassifiedFile>) = when {
@@ -104,12 +104,12 @@ private fun impactOfSpecChanges(changes: SpecChanges, graph: ImportGraph) = when
   )
 }
 
-private fun ClassifiedFile.withImportingSuites(graph: ImportGraph, project: ProjectTestSuites): ClassifiedFile {
+private fun ClassifiedFile.withImportingSuites(graph: ImportGraph, suites: ProjectTestSuites): ClassifiedFile {
   val selected = impact as? SelectedTestSuites ?: return this
-  val importing = graph.importingTestSuitesOf(path, project)
+  val importing = graph.importingTestSuitesOf(path, suites)
   val testSuites = when {
     // covered by whoever imports the model, with test only as the fallback
-    isSpecOfModelWithoutSuite(project) && importing.isNotEmpty() -> importing
+    isSpecOfModelWithoutSuite(suites) && importing.isNotEmpty() -> importing
     else -> selected.testSuites + importing.notAlreadyIn(selected.testSuites)
   }
   return copy(impact = selected.copy(testSuites = testSuites))
@@ -120,7 +120,7 @@ private fun List<SelectedTestSuite>.notAlreadyIn(selected: List<SelectedTestSuit
   return filter { it.testSuite !in selectedTestSuites }
 }
 
-private fun ClassifiedFile.isSpecOfModelWithoutSuite(project: ProjectTestSuites): Boolean {
+private fun ClassifiedFile.isSpecOfModelWithoutSuite(suites: ProjectTestSuites): Boolean {
   val spec = path.spec ?: return false
-  return project.models.modelOf(spec) != null && project.testSuiteOfSpec(spec) == null
+  return suites.models.modelOf(spec) != null && suites.testSuiteOfSpec(spec) == null
 }
