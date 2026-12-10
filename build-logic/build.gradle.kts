@@ -14,9 +14,9 @@ kotlin {
 
 gradlePlugin {
   plugins {
-    register("selectiveTests") {
-      id = "uk.gov.justice.digital.hmpps.selective-tests"
-      implementationClass = "uk.gov.justice.digital.hmpps.testselection.SelectiveTestsPlugin"
+    register("domainBuild") {
+      id = "uk.gov.justice.digital.hmpps.domain-build"
+      implementationClass = "uk.gov.justice.digital.hmpps.domainbuild.DomainBuildPlugin"
     }
   }
 }

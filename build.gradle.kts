@@ -1,10 +1,10 @@
-import uk.gov.justice.digital.hmpps.testselection.domain
+import uk.gov.justice.digital.hmpps.domainbuild.domain
 
 plugins {
   id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.1"
   kotlin("plugin.spring") version "2.4.21"
   id("org.openapi.generator") version "7.27.0"
-  id("uk.gov.justice.digital.hmpps.selective-tests")
+  id("uk.gov.justice.digital.hmpps.domain-build")
 }
 
 configurations {
@@ -234,7 +234,7 @@ val projectDomains = listOf(
   ),
 )
 
-selectiveTests {
+domainBuild {
   domains.set(projectDomains)
   packagePrefix.set("uk.gov.justice.digital.hmpps.prisonerfromnomismigration")
 }
