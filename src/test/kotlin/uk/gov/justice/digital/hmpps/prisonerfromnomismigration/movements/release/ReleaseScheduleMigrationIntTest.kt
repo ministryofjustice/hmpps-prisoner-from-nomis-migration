@@ -577,11 +577,23 @@ class ReleaseScheduleMigrationIntTest(
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class HappyPath {
+      private val dpsReleaseId = UUID.randomUUID()
+
       @BeforeAll
       fun setUp() {
         setupMigrationTest()
-        releaseNomisApi.stubGetOffenderReleaseDetails(prisonerNumber)
+        releaseNomisApi.stubGetOffenderReleaseDetails(
+          prisonerNumber,
+          OffenderReleaseResponse(
+            offenderNo = prisonerNumber,
+            bookings = listOf(booking(bookingId = 12345L, current = releaseDetailsResponse(12345L))),
+          ),
+        )
         stubRepairDependencies()
+        dpsApi.stubResyncReleases(
+          prisonerNumber,
+          ResyncResponse(releases = listOf(ReleaseMapping(dpsId = dpsReleaseId, legacyBookingId = 12345L))),
+        )
         repairPrisoner().expectStatus().isOk
       }
 
@@ -592,7 +604,12 @@ class ReleaseScheduleMigrationIntTest(
 
       @Test
       fun `should create mappings`() {
-        mappingApi.verify(1, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+        ReleaseScheduleMappingApiMockServer.getRequestBody<ReleaseDetailsMappingsDto>(
+          putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")),
+        ).apply {
+          assertThat(offenderNo).isEqualTo(prisonerNumber)
+          assertThat(bookings).containsExactly(ReleaseDetailsBookingMappingDto(bookingId = 12345L, dpsId = dpsReleaseId))
+        }
       }
 
       @Test
