@@ -10,7 +10,7 @@ import java.io.File
 
 // Runs the tasks the way the workflows do, in a real build of a small project, and checks only what they print and write.
 // These fix the behaviour while the code underneath is refactored, so they must not change unless the behaviour does.
-class SelectiveTestsBehaviourTest {
+class DomainBuildBehaviourTest {
   @TempDir
   lateinit var dir: File
 
@@ -52,9 +52,9 @@ class SelectiveTestsBehaviourTest {
     """
     import uk.gov.justice.digital.hmpps.domainbuild.domain
 
-    plugins { id("uk.gov.justice.digital.hmpps.selective-tests") }
+    plugins { id("uk.gov.justice.digital.hmpps.domain-build") }
 
-    selectiveTests {
+    domainBuild {
       domains.set(listOf(${domains.joinToString(",\n")}))
       packagePrefix.set("$prefix")
     }

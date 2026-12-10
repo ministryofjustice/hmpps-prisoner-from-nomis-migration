@@ -6,7 +6,7 @@ import uk.gov.justice.digital.hmpps.domainbuild.Impact.NoTestSuites
 import uk.gov.justice.digital.hmpps.domainbuild.Impact.SelectedTestSuites
 import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Importing
 
-// The exact output is fixed by SelectiveTestsBehaviourTest; these cover what its fixture project can't reach.
+// The exact output is fixed by DomainBuildBehaviourTest; these cover what its fixture project can't reach.
 class SelectionReportTest {
   private fun plan(files: List<ClassifiedFile>) = SelectionPlan(suites("testA"), suites("test", "testA"), files, null)
 

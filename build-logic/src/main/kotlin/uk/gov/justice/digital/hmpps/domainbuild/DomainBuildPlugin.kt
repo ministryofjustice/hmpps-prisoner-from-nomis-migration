@@ -16,7 +16,7 @@ import uk.gov.justice.digital.hmpps.domainbuild.SelectionMode.SHADOW
 import java.io.File
 import javax.inject.Inject
 
-abstract class SelectiveTestsExtension {
+abstract class DomainBuildExtension {
   abstract val domains: ListProperty<Domain>
   abstract val packagePrefix: Property<String>
 }
@@ -151,11 +151,11 @@ abstract class ExplainSelectTestsTask : TestSelectionTask() {
 /**
  * Registers `selectTests` and `explainSelectTests` and, once the build script has been evaluated, each domain's tasks:
  * writing its spec and generating its client if it has a model and, if it has a test package, its own test suite.
- * Configured by the `selectiveTests` extension.
+ * Configured by the `domainBuild` extension.
  */
-class SelectiveTestsPlugin : Plugin<Project> {
+class DomainBuildPlugin : Plugin<Project> {
   override fun apply(project: Project) {
-    val extension = project.extensions.create("selectiveTests", SelectiveTestsExtension::class.java)
+    val extension = project.extensions.create("domainBuild", DomainBuildExtension::class.java)
     project.tasks.register("selectTests", SelectTestsTask::class.java) {
       group = "Test selection"
       description = "Prints the test tasks to run as a GitHub matrix"

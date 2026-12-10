@@ -28,8 +28,8 @@ class ModelTasksTest {
 
   private fun evaluate(vararg domains: Domain, plugins: List<String> = emptyList()) = with(project) {
     (listOf("java", "org.openapi.generator") + plugins).forEach { pluginManager.apply(it) }
-    pluginManager.apply(SelectiveTestsPlugin::class.java)
-    extensions.configure(SelectiveTestsExtension::class.java) {
+    pluginManager.apply(DomainBuildPlugin::class.java)
+    extensions.configure(DomainBuildExtension::class.java) {
       this.domains.set(domains.toList())
       packagePrefix.set("com.example")
     }
