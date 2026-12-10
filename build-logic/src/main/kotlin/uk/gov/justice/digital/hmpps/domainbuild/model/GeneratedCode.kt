@@ -44,3 +44,8 @@ private fun className(name: String) = name
   .joinToString("") { it.replaceFirstChar(Char::uppercase) }
 
 private val nonAlphanumeric = Regex("[^A-Za-z0-9]+")
+
+// A package of code generated from a model's spec.
+data class GeneratedPackage(val packageName: String, val spec: Spec, val kind: GeneratedCodeKind) {
+  fun contains(name: String) = name == packageName || name.startsWith("$packageName.")
+}

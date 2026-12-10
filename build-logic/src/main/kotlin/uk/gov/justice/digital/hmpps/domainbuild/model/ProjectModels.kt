@@ -14,8 +14,3 @@ class ProjectModels(val models: List<ModelConfiguration>, val packagePrefix: Str
 
   fun modelOf(spec: Spec) = models.firstOrNull { it.spec == spec }
 }
-
-// A package of code generated from a model's spec.
-data class GeneratedPackage(val packageName: String, val spec: Spec, val kind: GeneratedCodeKind) {
-  fun contains(name: String) = name == packageName || name.startsWith("$packageName.")
-}
