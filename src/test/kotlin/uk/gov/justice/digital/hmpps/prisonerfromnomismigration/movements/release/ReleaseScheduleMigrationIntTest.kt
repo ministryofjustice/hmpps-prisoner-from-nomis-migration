@@ -133,6 +133,7 @@ class ReleaseScheduleMigrationIntTest(
     private val prisonerNumber = "A0000KT"
     private val dpsReleaseId1 = UUID.randomUUID()
     private val dpsHistoryReleaseId1 = UUID.randomUUID()
+    private val dpsHistoryReleaseId2 = UUID.randomUUID()
     private val dpsReleaseId2 = UUID.randomUUID()
 
     @BeforeAll
@@ -148,7 +149,17 @@ class ReleaseScheduleMigrationIntTest(
             booking(
               bookingId = 12345L,
               current = releaseDetailsResponse(12345L),
-              history = listOf(ReleaseDetailsHistoryResponse(sequence = 1, details = releaseDetailsResponse(12345L, statusCode = "CANC"))),
+              history = listOf(
+                ReleaseDetailsHistoryResponse(
+                  sequence = 1,
+                  details = releaseDetailsResponse(12345L, statusCode = "CANC", audit = releaseDetailsAudit(LocalDateTime.parse("2026-11-10T08:00:00"), "MOVE_USER1")),
+                ),
+                ReleaseDetailsHistoryResponse(
+                  sequence = 2,
+                  details = releaseDetailsResponse(12345L, statusCode = "CANC", audit = releaseDetailsAudit(LocalDateTime.parse("2026-11-20T08:00:00"), "MOVE_USER2")),
+                ),
+              ),
+              bookingBeginDate = LocalDateTime.parse("2026-10-01T09:00:00"),
             ),
             booking(
               bookingId = 67890L,
@@ -165,6 +176,7 @@ class ReleaseScheduleMigrationIntTest(
         ResyncResponse(
           releases = listOf(
             ReleaseMapping(dpsId = dpsHistoryReleaseId1, legacyBookingId = 12345L, legacySequenceNumber = 1),
+            ReleaseMapping(dpsId = dpsHistoryReleaseId2, legacyBookingId = 12345L, legacySequenceNumber = 2),
             ReleaseMapping(dpsId = dpsReleaseId1, legacyBookingId = 12345L),
             ReleaseMapping(dpsId = dpsReleaseId2, legacyBookingId = 67890L),
           ),
@@ -179,11 +191,22 @@ class ReleaseScheduleMigrationIntTest(
         putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")),
       ).apply {
         assertThat(releases.map { Triple(it.release.legacyBookingId, it.release.legacySequenceNumber, it.release.statusCode) })
-          .containsExactly(Triple(12345L, 1, "CANC"), Triple(12345L, null, "SCH"), Triple(67890L, null, "SCH"))
+          .containsExactly(Triple(12345L, 1, "CANC"), Triple(12345L, 2, "CANC"), Triple(12345L, null, "SCH"), Triple(67890L, null, "SCH"))
         assertThat(releases.map { it.release.dpsId }).containsOnlyNulls()
-        assertThat(releases[1].created).isEqualTo(AtAndBy(LocalDateTime.parse("2026-11-01T10:00:00"), "CREATE_USER"))
-        assertThat(releases[1].modified).isNull()
-        assertThat(releases[2].modified).isEqualTo(AtAndBy(LocalDateTime.parse("2026-11-02T11:00:00"), "MODIFY_USER"))
+        assertThat(releases[2].created).isEqualTo(AtAndBy(LocalDateTime.parse("2026-11-01T10:00:00"), "CREATE_USER"))
+        assertThat(releases[2].modified).isNull()
+        assertThat(releases[3].modified).isEqualTo(AtAndBy(LocalDateTime.parse("2026-11-02T11:00:00"), "MODIFY_USER"))
+      }
+    }
+
+    // NOMIS stamps a history row with the time it was moved, which is when the next release was created
+    @Test
+    fun `should send history created audit from the booking begin date and the previous history row`() {
+      ReleaseScheduleDpsApiMockServer.getRequestBody<ResyncReleasesRequest>(
+        putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")),
+      ).apply {
+        assertThat(releases[0].created).isEqualTo(AtAndBy(LocalDateTime.parse("2026-10-01T09:00:00"), "MOVE_USER1"))
+        assertThat(releases[1].created).isEqualTo(AtAndBy(LocalDateTime.parse("2026-11-10T08:00:00"), "MOVE_USER1"))
       }
     }
 
@@ -764,11 +787,12 @@ class ReleaseScheduleMigrationIntTest(
     bookingId: Long,
     current: ReleaseDetailsResponse?,
     history: List<ReleaseDetailsHistoryResponse> = listOf(),
+    bookingBeginDate: LocalDateTime = LocalDateTime.parse("2026-10-01T09:00:00"),
   ) = BookingReleaseResponse(
     bookingId = bookingId,
     activeBooking = true,
     latestBooking = true,
-    createDatetime = LocalDateTime.parse("2026-10-01T09:00:00"),
+    bookingBeginDate = bookingBeginDate,
     releaseDetails = current,
     history = history,
   )
