@@ -10,9 +10,9 @@ import uk.gov.justice.digital.hmpps.domainbuild.model.spec
  * rule matches), or its domain's test suite. A shared spec is every test suite here; [select] narrows it by what
  * changed in it.
  */
-fun classify(path: FilePath, models: ProjectModels) = ClassifiedFile(path, impactOf(path, models))
+fun classify(path: FilePath, project: ProjectTestSuites) = ClassifiedFile(path, impactOf(path, project))
 
-private fun impactOf(path: FilePath, models: ProjectModels): Impact = when {
+private fun impactOf(path: FilePath, project: ProjectTestSuites): Impact = when {
   path.isSelectorWorkflow() -> AllTestSuites("selector workflow")
   path.isRepositoryConfiguration() -> NoTestSuites(".github: workflows and repository config")
   path.isResource() -> AllTestSuites("resources")
@@ -21,23 +21,23 @@ private fun impactOf(path: FilePath, models: ProjectModels): Impact = when {
   path.isNotUsedByTests() -> NoTestSuites("not used by the tests")
   path.isScript() -> NoTestSuites("script")
   path.isBuildConfiguration() -> AllTestSuites("build configuration")
-  else -> sourceImpact(path, models) ?: specImpact(path, models) ?: AllTestSuites("unclassified, runs everything")
+  else -> sourceImpact(path, project) ?: specImpact(path, project) ?: AllTestSuites("unclassified, runs everything")
 }
 
-private fun sourceImpact(path: FilePath, models: ProjectModels): Impact? {
-  val location = SourceLocation.of(path, models.packagePrefix) ?: return null
+private fun sourceImpact(path: FilePath, project: ProjectTestSuites): Impact? {
+  val location = SourceLocation.of(path, project.models.packagePrefix) ?: return null
   return when (val pkg = location.topLevelPackage) {
     null -> AllTestSuites("application root class")
     in sharedPackages -> AllTestSuites("shared package $pkg")
-    else -> SelectedTestSuites("domain package $pkg", models.testSuiteOfPackage(pkg))
+    else -> SelectedTestSuites("domain package $pkg", project.testSuiteOfPackage(pkg))
   }
 }
 
-private fun specImpact(path: FilePath, models: ProjectModels): Impact? {
+private fun specImpact(path: FilePath, project: ProjectTestSuites): Impact? {
   val spec = path.spec ?: return null
   return when {
     spec.isShared -> AllTestSuites("shared spec $spec")
-    models.modelOf(spec) == null -> NoTestSuites("spec $spec has no model")
-    else -> SelectedTestSuites("spec $spec", models.testSuiteOfSpec(spec) ?: TestSuite.DEFAULT)
+    project.models.modelOf(spec) == null -> NoTestSuites("spec $spec has no model")
+    else -> SelectedTestSuites("spec $spec", project.testSuiteOfSpec(spec) ?: TestSuite.DEFAULT)
   }
 }

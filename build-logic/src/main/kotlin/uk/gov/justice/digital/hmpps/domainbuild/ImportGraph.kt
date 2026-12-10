@@ -9,6 +9,7 @@ import uk.gov.justice.digital.hmpps.domainbuild.ImportTarget.WholePackage
 import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Fallback
 import uk.gov.justice.digital.hmpps.domainbuild.SelectedTestSuite.Importing
 import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedClass
+import uk.gov.justice.digital.hmpps.domainbuild.model.GeneratedPackage
 import uk.gov.justice.digital.hmpps.domainbuild.model.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.model.SpecChanges
 import uk.gov.justice.digital.hmpps.domainbuild.model.spec
@@ -28,12 +29,12 @@ class ImportGraph private constructor(
    * suite. Each test suite is listed once, with the reason for its first import. Empty for shared packages, shared
    * specs (see [importingTestSuitesOfChanges]) and any other file.
    */
-  fun importingTestSuitesOf(path: FilePath, models: ProjectModels): List<SelectedTestSuite> {
-    val location = SourceLocation.of(path, models.packagePrefix)
+  fun importingTestSuitesOf(path: FilePath, project: ProjectTestSuites): List<SelectedTestSuite> {
+    val location = SourceLocation.of(path, project.models.packagePrefix)
     val spec = path.spec
     return when {
-      location != null && path.hasExtension("kt") -> importingSuitesOfSource(path, location, models)
-      spec != null -> importingSuitesOfSpec(spec, models)
+      location != null && path.hasExtension("kt") -> importingSuitesOfSource(path, location, project)
+      spec != null -> importingSuitesOfSpec(spec, project)
       else -> emptyList()
     }.firstReasonForEachSuite()
   }
@@ -46,7 +47,7 @@ class ImportGraph private constructor(
   private fun importingSuitesOfSource(
     path: FilePath,
     location: SourceLocation,
-    models: ProjectModels,
+    project: ProjectTestSuites,
   ): List<SelectedTestSuite> {
     val pkg = location.topLevelPackage
     if (pkg == null || pkg.isShared) return emptyList()
@@ -55,17 +56,17 @@ class ImportGraph private constructor(
       .importingBecause("imports ${location.relativePath}")
     val importersOfUndeclaredNames = importersOf { it == UndeclaredName(pkg) }.importingBecause(importsPackage)
     val importersOfPackage = importersOf { it == WholePackage(pkg) }.importingBecause(importsPackage)
-    val ownTestSuite = models.testSuiteOfPackage(pkg)
+    val ownTestSuite = project.testSuiteOfPackage(pkg)
     return (importersOfFile + importersOfUndeclaredNames + importersOfPackage).filter { it.testSuite != ownTestSuite }
   }
 
-  private fun importingSuitesOfSpec(spec: Spec, models: ProjectModels): List<SelectedTestSuite> {
-    val model = models.modelOf(spec)
+  private fun importingSuitesOfSpec(spec: Spec, project: ProjectTestSuites): List<SelectedTestSuite> {
+    val model = project.models.modelOf(spec)
     if (spec.isShared || model == null) return emptyList()
     val importers = generatedCodeImports.testSuitesImporting(spec)
     return when {
       importers.isNotEmpty() -> importers.importingBecause("imports the $spec model")
-      models.testSuiteOfSpec(spec) != null -> listOf(Fallback(TestSuite.DEFAULT, "no importers of the $spec model found"))
+      project.testSuiteOfSpec(spec) != null -> listOf(Fallback(TestSuite.DEFAULT, "no importers of the $spec model found"))
       else -> emptyList()
     }
   }
@@ -123,27 +124,27 @@ class ImportGraph private constructor(
      * package names, with its test suite. Imports by files in shared packages are recorded without one: they only
      * matter for changes to a shared spec.
      */
-    fun build(sources: Map<FilePath, String>, models: ProjectModels): ImportGraph {
-      val domainPackages = domainPackagesOf(sources.keys, models)
+    fun build(sources: Map<FilePath, String>, project: ProjectTestSuites): ImportGraph {
+      val domainPackages = domainPackagesOf(sources.keys, project)
       val files = sources
         .filterKeys { it in domainPackages }
         .map { (path, content) -> KotlinSourceFile.parse(path, content) }
-      val resolver = ImportResolver(files, models.generatedPackages)
+      val resolver = ImportResolver(files, project.models.generatedPackages)
       val (sharedFiles, domainFiles) = files.partition { domainPackages.getValue(it.path).isShared }
       val imports = domainFiles.flatMap { file ->
-        val testSuite = models.testSuiteOfPackage(domainPackages.getValue(file.path))
-        file.importsBelow(models.packagePrefix).flatMap(resolver::targetsOf).map { ResolvedImport(testSuite, it) }
+        val testSuite = project.testSuiteOfPackage(domainPackages.getValue(file.path))
+        file.importsBelow(project.models.packagePrefix).flatMap(resolver::targetsOf).map { ResolvedImport(testSuite, it) }
       }
       val sharedPackageImports = sharedFiles.flatMap { file ->
-        file.importsBelow(models.packagePrefix).flatMap(resolver::targetsOf)
+        file.importsBelow(project.models.packagePrefix).flatMap(resolver::targetsOf)
       }
       return ImportGraph(imports, GeneratedCodeImports.of(imports, sharedPackageImports))
     }
 
     // the top-level package of each source file; classes in the prefix package itself are left out: they belong to no
     // domain
-    private fun domainPackagesOf(paths: Set<FilePath>, models: ProjectModels) = paths
-      .mapNotNull { path -> SourceLocation.of(path, models.packagePrefix)?.topLevelPackage?.let { path to it } }
+    private fun domainPackagesOf(paths: Set<FilePath>, project: ProjectTestSuites) = paths
+      .mapNotNull { path -> SourceLocation.of(path, project.models.packagePrefix)?.topLevelPackage?.let { path to it } }
       .toMap()
   }
 }

@@ -50,13 +50,13 @@ abstract class TestSelectionTask : DefaultTask() {
 
   protected fun planChanges(changedFiles: List<String>, runAll: Boolean): SelectionPlan {
     val paths = changedFiles.toFilePaths()
-    return selectWithSources(paths, runAll, projectModels(), ::readSources, ::changesOf)
+    return selectWithSources(paths, runAll, project(), ::readSources, ::changesOf)
   }
 
   // a list that does not exist is treated as no changes
   protected fun readChangedFiles(path: String) = projectFile(path).takeIf { it.exists() }?.readLines().orEmpty()
 
-  protected fun projectModels() = ProjectModels(domains.get(), packagePrefix.get())
+  protected fun project() = projectOf(domains.get(), packagePrefix.get())
 
   protected fun projectFile(path: String): File = layout.projectDirectory.file(path).asFile
 
@@ -107,7 +107,7 @@ abstract class SelectTestsTask : TestSelectionTask() {
   @TaskAction
   fun print() {
     when (mode.get()) {
-      OFF -> printMatrix(projectModels().allTestSuites)
+      OFF -> printMatrix(project().allTestSuites)
       SHADOW, ON -> runCatching(::printSelection).onFailure(::printEveryTestSuiteAfterFailure)
     }
   }
@@ -122,7 +122,7 @@ abstract class SelectTestsTask : TestSelectionTask() {
   private fun printEveryTestSuiteAfterFailure(failure: Throwable) {
     logger.warn("Test selection failed, running every test suite", failure)
     writeSummary("## Test selection failed, running every test suite\n\n${failure.message ?: failure}\n")
-    printMatrix(projectModels().allTestSuites)
+    printMatrix(project().allTestSuites)
   }
 
   private fun changedFiles() = changedFilesList.orNull?.let(::readChangedFiles).orEmpty()
@@ -173,7 +173,9 @@ class DomainBuildPlugin : Plugin<Project> {
     }
     // the tasks to register depend on the models, which are only known once the build script has been evaluated
     project.afterEvaluate {
-      registerModelTasks(ProjectModels(extension.domains.get(), extension.packagePrefix.get()))
+      val project = projectOf(extension.domains.get(), extension.packagePrefix.get())
+      registerModelTasks(project.models)
+      registerTestTasks(project.tests, project.models.packagePrefix)
     }
   }
 }

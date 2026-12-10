@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.domainbuild
 
 import uk.gov.justice.digital.hmpps.domainbuild.model.ModelConfiguration
+import uk.gov.justice.digital.hmpps.domainbuild.model.ProjectModels
 import java.io.Serializable
 
 /**
@@ -29,3 +30,9 @@ fun domain(
     test = testPackageName?.let { TestConfiguration(name, it, modelName = name.takeIf { url != null }) },
   )
 }
+
+/** The [domains]' models and test suites, as selection needs them, for code under [packagePrefix]. */
+fun projectOf(domains: List<Domain>, packagePrefix: String) = ProjectTestSuites(
+  tests = domains.mapNotNull { it.test },
+  models = ProjectModels(domains.mapNotNull { it.model }, packagePrefix),
+)

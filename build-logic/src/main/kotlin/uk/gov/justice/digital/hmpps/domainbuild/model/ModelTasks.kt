@@ -3,14 +3,11 @@ package uk.gov.justice.digital.hmpps.domainbuild.model
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
 import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.plugins.jvm.JvmTestSuite
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
-import org.gradle.api.tasks.testing.Test
-import org.gradle.testing.base.TestingExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
@@ -18,8 +15,6 @@ import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintFormatTask
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 import tools.jackson.databind.json.JsonMapper
-import uk.gov.justice.digital.hmpps.domainbuild.ProjectModels
-import uk.gov.justice.digital.hmpps.domainbuild.TestConfiguration
 import java.net.URI
 
 @CacheableTask
@@ -82,9 +77,6 @@ internal fun Project.registerModelTasks(projectModels: ProjectModels) {
       // GenerateTask is not safe to run in parallel so need to ensure that only one runs at once
       registerBuildModelTask(model, packagePrefix, previous = models.getOrNull(i - 1))
     }
-  }
-  pluginManager.withPlugin("java") {
-    registerTestTasks(projectModels.tests, packagePrefix)
   }
   pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
     tasks.withType(KotlinCompile::class.java).configureEach { dependsOn(buildModelTaskNames) }
@@ -153,29 +145,5 @@ private fun Project.registerBuildModelTask(
     generateModelDocumentation.set(false)
     mustRunAfter(model.toWriteJsonTaskName())
     previous?.let { mustRunAfter(it.toBuildModelTaskName()) }
-  }
-}
-
-private fun Project.registerTestTasks(tests: List<TestConfiguration>, packagePrefix: String) {
-  val testSuite = extensions.getByType(TestingExtension::class.java).suites.named("test", JvmTestSuite::class.java)
-
-  tests.forEach { test ->
-    val task = tasks.register(test.toTestTaskName(), Test::class.java) {
-      testClassesDirs = files(testSuite.map { it.sources.output.classesDirs })
-      classpath = files(testSuite.map { it.sources.runtimeClasspath })
-      group = "Run tests"
-      description = "Run tests for ${test.name}"
-      shouldRunAfter("test")
-      useJUnitPlatform()
-      filter { includeTestsMatching("$packagePrefix.${test.testPackageName}.*") }
-      maxHeapSize = "1024m"
-    }
-    tasks.named("check") { dependsOn(task) }
-  }
-
-  tasks.named("test", Test::class.java) {
-    filter {
-      tests.forEach { excludeTestsMatching("$packagePrefix.${it.testPackageName}.*") }
-    }
   }
 }

@@ -20,11 +20,11 @@ class PathRulesTest {
     domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
     domain(name = "nomis-mapping-service", packageName = "nomismappings", url = "http://localhost"),
   )
-  private val models = ProjectModels(modelList, prefix)
+  private val project = projectOf(modelList, prefix)
 
   private val unclassified = AllTestSuites("unclassified, runs everything")
 
-  private fun impact(path: String) = classify(FilePath(path.replace("<base>", base)), models).impact
+  private fun impact(path: String) = classify(FilePath(path.replace("<base>", base)), project).impact
 
   @ParameterizedTest
   @CsvSource(

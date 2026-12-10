@@ -22,15 +22,15 @@ class ImportGraphTest {
     domain(name = "court-scheduler", packageName = "courtscheduler", url = "http://localhost"),
     domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
   )
-  private val models = ProjectModels(modelList, prefix)
+  private val project = projectOf(modelList, prefix)
 
   private fun path(pkg: String, name: String, root: String = "main") = "src/$root/kotlin/$dir/$pkg/$name.kt"
 
   private fun source(pkg: String, name: String, body: String = "", root: String = "main") = path(pkg, name, root) to "package $prefix.$pkg\n\n$body"
 
-  private fun graph(vararg sources: Pair<String, String>) = ImportGraph.build(sources(*sources), models)
+  private fun graph(vararg sources: Pair<String, String>) = ImportGraph.build(sources(*sources), project)
 
-  private fun ImportGraph.importingTestSuites(path: String) = importingTestSuitesOf(FilePath(path), models).associate { it.testSuite.taskName to it }
+  private fun ImportGraph.importingTestSuites(path: String) = importingTestSuitesOf(FilePath(path), project).associate { it.testSuite.taskName to it }
 
   private val provider = source("courtsentencing", "CourtSentencingMappingApiService", "class CourtSentencingMappingApiService\nclass Sibling")
 
@@ -55,7 +55,7 @@ class ImportGraphTest {
       source("alerts", "Importer", "import $prefix.courtsentencing.*"),
     )
 
-    assertThat(graph.importingTestSuitesOf(FilePath(provider.first), models)).containsExactly(
+    assertThat(graph.importingTestSuitesOf(FilePath(provider.first), project)).containsExactly(
       Importing(TestSuite("testAlerts"), "imports package courtsentencing"),
       Importing(TestSuite("testMovements"), "imports courtsentencing/CourtSentencingMappingApiService.kt"),
     )
