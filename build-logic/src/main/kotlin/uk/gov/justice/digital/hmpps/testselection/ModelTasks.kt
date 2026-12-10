@@ -68,7 +68,9 @@ private val generatorConfigOptions = mapOf(
   "useSpringBoot3" to "true",
 )
 
-internal fun Project.registerModelTasks(models: List<ModelConfiguration>, packagePrefix: String) {
+internal fun Project.registerModelTasks(projectModels: ProjectModels) {
+  val models = projectModels.models
+  val packagePrefix = projectModels.packagePrefix
   val buildModelTaskNames = models.map { it.toBuildModelTaskName() }
   models.forEach { registerWriteJsonTask(it) }
   models.forEach { registerReadProductionVersionTask(it) }
@@ -80,7 +82,7 @@ internal fun Project.registerModelTasks(models: List<ModelConfiguration>, packag
     }
   }
   pluginManager.withPlugin("java") {
-    registerTestTasks(models, packagePrefix)
+    registerTestTasks(projectModels.tests, packagePrefix)
   }
   pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
     tasks.withType(KotlinCompile::class.java).configureEach { dependsOn(buildModelTaskNames) }
@@ -152,19 +154,18 @@ private fun Project.registerBuildModelTask(
   }
 }
 
-private fun Project.registerTestTasks(models: List<ModelConfiguration>, packagePrefix: String) {
-  val separateTestPackages = models.mapNotNull { model -> model.testPackageName?.let { model to it } }
+private fun Project.registerTestTasks(tests: List<TestConfiguration>, packagePrefix: String) {
   val testSuite = extensions.getByType(TestingExtension::class.java).suites.named("test", JvmTestSuite::class.java)
 
-  separateTestPackages.forEach { (model, testPackageName) ->
-    val task = tasks.register(model.toTestTaskName(), Test::class.java) {
+  tests.forEach { test ->
+    val task = tasks.register(test.toTestTaskName(), Test::class.java) {
       testClassesDirs = files(testSuite.map { it.sources.output.classesDirs })
       classpath = files(testSuite.map { it.sources.runtimeClasspath })
       group = "Run tests"
-      description = "Run tests for ${model.name}"
+      description = "Run tests for ${test.name}"
       shouldRunAfter("test")
       useJUnitPlatform()
-      filter { includeTestsMatching("$packagePrefix.$testPackageName.*") }
+      filter { includeTestsMatching("$packagePrefix.${test.testPackageName}.*") }
       maxHeapSize = "1024m"
     }
     tasks.named("check") { dependsOn(task) }
@@ -172,7 +173,7 @@ private fun Project.registerTestTasks(models: List<ModelConfiguration>, packageP
 
   tasks.named("test", Test::class.java) {
     filter {
-      separateTestPackages.forEach { (_, testPackageName) -> excludeTestsMatching("$packagePrefix.$testPackageName.*") }
+      tests.forEach { excludeTestsMatching("$packagePrefix.${it.testPackageName}.*") }
     }
   }
 }

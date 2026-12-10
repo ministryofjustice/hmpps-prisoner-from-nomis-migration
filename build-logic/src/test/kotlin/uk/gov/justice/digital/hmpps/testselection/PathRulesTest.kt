@@ -12,13 +12,13 @@ class PathRulesTest {
   private val prefix = "uk.gov.justice.digital.hmpps.prisonerfromnomismigration"
   private val base = "uk/gov/justice/digital/hmpps/prisonerfromnomismigration"
   private val modelList = listOf(
-    ModelConfiguration(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
-    ModelConfiguration(name = "sentencing-adjustments", packageName = "sentencing.adjustments", testPackageName = "sentencing", url = "http://localhost"),
-    ModelConfiguration(name = "visit-balance", packageName = "visit.balance", testPackageName = "visitbalances", url = "http://localhost"),
-    ModelConfiguration(name = "alerts", packageName = "alerts", testPackageName = "alerts", url = "http://localhost"),
-    ModelConfiguration(name = "property", packageName = "property", url = "http://localhost"),
-    ModelConfiguration(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
-    ModelConfiguration(name = "nomis-mapping-service", packageName = "nomismappings", url = "http://localhost"),
+    domain(name = "agency-registers", packageName = "agencyregisters", testPackageName = "agency", url = "http://localhost"),
+    domain(name = "sentencing-adjustments", packageName = "sentencing.adjustments", testPackageName = "sentencing", url = "http://localhost"),
+    domain(name = "visit-balance", packageName = "visit.balance", testPackageName = "visitbalances", url = "http://localhost"),
+    domain(name = "alerts", packageName = "alerts", testPackageName = "alerts", url = "http://localhost"),
+    domain(name = "property", packageName = "property", url = "http://localhost"),
+    domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
+    domain(name = "nomis-mapping-service", packageName = "nomismappings", url = "http://localhost"),
   )
   private val models = ProjectModels(modelList, prefix)
 

@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.testselection
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.gradle.api.Project
 import org.gradle.api.internal.project.ProjectInternal
 import org.gradle.testfixtures.ProjectBuilder
@@ -16,7 +17,7 @@ import org.gradle.api.tasks.testing.Test as TestTask
 class ModelTasksTest {
   private val project: Project = ProjectBuilder.builder().build()
 
-  private fun model(name: String, testPackageName: String? = null, hasProductionVersion: Boolean = true) = ModelConfiguration(
+  private fun model(name: String, testPackageName: String? = null, hasProductionVersion: Boolean = true) = domain(
     name = name,
     packageName = name.replace("-", "."),
     testPackageName = testPackageName,
@@ -25,11 +26,11 @@ class ModelTasksTest {
     hasProductionVersion = hasProductionVersion,
   )
 
-  private fun evaluate(vararg models: ModelConfiguration, plugins: List<String> = emptyList()) = with(project) {
+  private fun evaluate(vararg domains: Domain, plugins: List<String> = emptyList()) = with(project) {
     (listOf("java", "org.openapi.generator") + plugins).forEach { pluginManager.apply(it) }
     pluginManager.apply(SelectiveTestsPlugin::class.java)
     extensions.configure(SelectiveTestsExtension::class.java) {
-      modelConfigurations.set(models.toList())
+      this.domains.set(domains.toList())
       packagePrefix.set("com.example")
     }
     (this as ProjectInternal).evaluate()
@@ -84,6 +85,32 @@ class ModelTasksTest {
     assertThat(testAlerts.filter.includePatterns).containsExactly("com.example.alertstests.*")
     assertThat(project.tasks.names).doesNotContain("testNomisPrisoner")
     assertThat(project.tasks.getByName("check").taskDependencies.getDependencies(null)).contains(testAlerts)
+  }
+
+  @Test
+  fun `a test suite without a model gets a test task and no model tasks`() {
+    evaluate(domain(name = "appointments", packageName = "appointments", testPackageName = "appointments"), model("alerts", testPackageName = "alerts"))
+
+    val testAppointments = project.tasks.getByName("testAppointments") as TestTask
+    assertThat(testAppointments.group).isEqualTo("Run tests")
+    assertThat(testAppointments.filter.includePatterns).containsExactly("com.example.appointments.*")
+    assertThat(project.tasks.getByName("check").taskDependencies.getDependencies(null)).contains(testAppointments)
+    assertThat(project.tasks.names).doesNotContain("buildAppointmentsApiModel", "writeAppointmentsJson")
+    assertThat((project.tasks.getByName("test") as TestTask).filter.excludePatterns).contains("com.example.appointments.*")
+  }
+
+  @Test
+  fun `a project with no models still gets its test tasks`() {
+    evaluate(domain(name = "appointments", packageName = "appointments", testPackageName = "appointments"))
+
+    assertThat(project.tasks.names).contains("testAppointments")
+    assertThat(project.tasks.names).noneMatch { it.startsWith("build") && it.endsWith("ApiModel") }
+  }
+
+  @Test
+  fun `two test suites on one test package fail the build configuration`() {
+    assertThatThrownBy { evaluate(model("alerts", testPackageName = "same"), domain(name = "appointments", packageName = "appointments", testPackageName = "same")) }
+      .hasStackTraceContaining("same")
   }
 
   @Test

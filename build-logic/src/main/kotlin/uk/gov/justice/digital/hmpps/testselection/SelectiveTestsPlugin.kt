@@ -17,15 +17,15 @@ import java.io.File
 import javax.inject.Inject
 
 abstract class SelectiveTestsExtension {
-  abstract val modelConfigurations: ListProperty<ModelConfiguration>
+  abstract val domains: ListProperty<Domain>
   abstract val packagePrefix: Property<String>
 }
 
-// What both selection tasks share: the models, the base branch, and planning which test suites a list of changed files
+// What both selection tasks share: the domains, the base branch, and planning which test suites a list of changed files
 // needs.
 abstract class TestSelectionTask : DefaultTask() {
   @get:Input
-  abstract val models: ListProperty<ModelConfiguration>
+  abstract val domains: ListProperty<Domain>
 
   @get:Input
   abstract val packagePrefix: Property<String>
@@ -53,7 +53,7 @@ abstract class TestSelectionTask : DefaultTask() {
   // a list that does not exist is treated as no changes
   protected fun readChangedFiles(path: String) = projectFile(path).takeIf { it.exists() }?.readLines().orEmpty()
 
-  protected fun projectModels() = ProjectModels(models.get(), packagePrefix.get())
+  protected fun projectModels() = ProjectModels(domains.get(), packagePrefix.get())
 
   protected fun projectFile(path: String): File = layout.projectDirectory.file(path).asFile
 
@@ -149,8 +149,8 @@ abstract class ExplainSelectTestsTask : TestSelectionTask() {
 }
 
 /**
- * Registers `selectTests` and `explainSelectTests` and, once the build script has been evaluated, each model's tasks:
- * writing its spec, generating its client and, if it has a test package, its own test suite.
+ * Registers `selectTests` and `explainSelectTests` and, once the build script has been evaluated, each domain's tasks:
+ * writing its spec and generating its client if it has a model and, if it has a test package, its own test suite.
  * Configured by the `selectiveTests` extension.
  */
 class SelectiveTestsPlugin : Plugin<Project> {
@@ -159,18 +159,18 @@ class SelectiveTestsPlugin : Plugin<Project> {
     project.tasks.register("selectTests", SelectTestsTask::class.java) {
       group = "Test selection"
       description = "Prints the test tasks to run as a GitHub matrix"
-      models.set(extension.modelConfigurations)
+      domains.set(extension.domains)
       packagePrefix.set(extension.packagePrefix)
     }
     project.tasks.register("explainSelectTests", ExplainSelectTestsTask::class.java) {
       group = "Test selection"
       description = "Prints which test suites the changes on this branch (against origin/main) would need"
-      models.set(extension.modelConfigurations)
+      domains.set(extension.domains)
       packagePrefix.set(extension.packagePrefix)
     }
     // the tasks to register depend on the models, which are only known once the build script has been evaluated
     project.afterEvaluate {
-      registerModelTasks(extension.modelConfigurations.get(), extension.packagePrefix.get())
+      registerModelTasks(ProjectModels(extension.domains.get(), extension.packagePrefix.get()))
     }
   }
 }

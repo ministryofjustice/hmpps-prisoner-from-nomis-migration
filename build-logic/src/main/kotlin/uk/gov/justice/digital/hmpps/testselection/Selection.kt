@@ -116,6 +116,6 @@ private fun List<SelectedTestSuite>.notAlreadyIn(selected: List<SelectedTestSuit
 }
 
 private fun ClassifiedFile.isSpecOfModelWithoutSuite(models: ProjectModels): Boolean {
-  val model = path.spec?.let { models.modelOf(it) }
-  return model?.hasOwnTestSuite == false
+  val spec = path.spec ?: return false
+  return models.modelOf(spec) != null && models.testSuiteOfSpec(spec) == null
 }

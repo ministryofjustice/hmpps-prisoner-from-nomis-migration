@@ -61,7 +61,7 @@ class ImportGraph private constructor(
     val importers = generatedCodeImports.testSuitesImporting(spec)
     return when {
       importers.isNotEmpty() -> importers.importingBecause("imports the $spec model")
-      model.hasOwnTestSuite -> listOf(Fallback(TestSuite.DEFAULT, "no importers of the $spec model found"))
+      models.testSuiteOfSpec(spec) != null -> listOf(Fallback(TestSuite.DEFAULT, "no importers of the $spec model found"))
       else -> emptyList()
     }
   }
