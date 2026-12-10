@@ -7,6 +7,7 @@ import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.config.trackEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.MigrationContext
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.generateBatchId
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.history.DuplicateErrorResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.MigrationMessageType
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.toDpsUser
@@ -85,13 +86,14 @@ class ReleaseScheduleMigrationService(
   override suspend fun migrateNomisEntity(context: MigrationContext<PrisonNumberAndRootOffenderId>) {
     val offenderNo = context.body.prisonNumber
     val telemetry = mapOf("offenderNo" to offenderNo, "migrationId" to context.migrationId)
+    val ignoreMissingReleases = context.properties["ignoreMissingReleases"] as Boolean? ?: true
 
     runCatching {
       val dpsRequest = buildDpsRequest(offenderNo)
-        ?: run {
-          publishTelemetry("ignored", telemetry + ("reason" to "The offender has no release details to migrate"))
-          return
-        }
+      if (ignoreMissingReleases && dpsRequest.releases.isEmpty()) {
+        publishTelemetry("ignored", telemetry + ("reason" to "The offender has no release details to migrate"))
+        return
+      }
       val dpsResponse = dpsApi.resyncReleases(offenderNo, dpsRequest)
         ?: error("DPS has no person $offenderNo to resync releases for")
       val mappings = dpsResponse.toMappings(offenderNo, context.migrationId)
@@ -103,14 +105,27 @@ class ReleaseScheduleMigrationService(
     }
   }
 
-  private suspend fun buildDpsRequest(offenderNo: String): ResyncReleasesRequest? = releaseNomisApi.getOffenderReleaseDetailsOrNull(offenderNo)
+  /**
+   * Repairs a single prisoner. A prisoner with no release details in NOMIS is still resynced, so that DPS removes
+   * any releases that have moved to another prisoner.
+   */
+  suspend fun resyncPrisonerReleases(prisonerNumber: String) = migrateNomisEntity(
+    MigrationContext(
+      RELEASE_SCHEDULES,
+      generateBatchId(),
+      1,
+      PrisonNumberAndRootOffenderId(rootOffenderId = 0, prisonNumber = prisonerNumber),
+      mutableMapOf("ignoreMissingReleases" to false),
+    ),
+  )
+
+  private suspend fun buildDpsRequest(offenderNo: String): ResyncReleasesRequest = releaseNomisApi.getOffenderReleaseDetailsOrNull(offenderNo)
     ?.bookings.orEmpty()
     .let { bookings ->
       val existingDpsIds = getExistingDpsIds(bookings)
       bookings.flatMap { it.toResyncReleases(existingDpsIds[it.bookingId]) }
     }
-    .takeIf { it.isNotEmpty() }
-    ?.let { ResyncReleasesRequest(it) }
+    .let { ResyncReleasesRequest(it) }
 
   // Re-migrated releases are sent with their existing DPS id so DPS updates them rather than creating duplicates.
   private suspend fun getExistingDpsIds(bookings: List<BookingReleaseResponse>): Map<Long, UUID> = bookings

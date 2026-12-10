@@ -559,6 +559,146 @@ class ReleaseScheduleMigrationIntTest(
     }
   }
 
+  @Nested
+  inner class Repair {
+    private val prisonerNumber = "A0000KT"
+
+    private fun repairPrisoner(role: String = "ROLE_PRISONER_FROM_NOMIS__MIGRATION__RW") = webTestClient.put()
+      .uri("/migrate/release-schedule/repair/$prisonerNumber")
+      .headers(setAuthorisation(roles = listOf(role)))
+      .exchange()
+
+    private fun stubRepairDependencies() {
+      dpsApi.stubResyncReleases(prisonerNumber)
+      mappingApi.stubGetReleaseDetailsMappingsByBookingIds()
+      mappingApi.stubCreateReleaseDetailsMigrationMappings()
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class HappyPath {
+      @BeforeAll
+      fun setUp() {
+        setupMigrationTest()
+        releaseNomisApi.stubGetOffenderReleaseDetails(prisonerNumber)
+        stubRepairDependencies()
+        repairPrisoner().expectStatus().isOk
+      }
+
+      @Test
+      fun `should send the releases to the DPS resync API`() {
+        dpsApi.verify(1, putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")))
+      }
+
+      @Test
+      fun `should create mappings`() {
+        mappingApi.verify(1, putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")))
+      }
+
+      @Test
+      fun `should publish telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("release-schedule-migration-entity-repair-requested"),
+          check { assertThat(it["offenderNo"]).isEqualTo(prisonerNumber) },
+          isNull(),
+        )
+        verify(telemetryClient).trackEvent(
+          eq("release-schedule-migration-entity-migrated"),
+          check { assertThat(it["offenderNo"]).isEqualTo(prisonerNumber) },
+          isNull(),
+        )
+      }
+    }
+
+    // The prisoner may have had their releases moved to another prisoner, so DPS must be told to remove them
+    private fun verifyEmptyResyncAndNoMappings() {
+      ReleaseScheduleDpsApiMockServer.getRequestBody<ResyncReleasesRequest>(
+        putRequestedFor(urlPathEqualTo("/resync/releases/$prisonerNumber")),
+      ).apply { assertThat(releases).isEmpty() }
+      ReleaseScheduleMappingApiMockServer.getRequestBody<ReleaseDetailsMappingsDto>(
+        putRequestedFor(urlPathEqualTo("/mapping/release-schedule/migrate")),
+      ).apply {
+        assertThat(offenderNo).isEqualTo(prisonerNumber)
+        assertThat(bookings).isEmpty()
+      }
+      verify(telemetryClient).trackEvent(
+        eq("release-schedule-migration-entity-migrated"),
+        check { assertThat(it["offenderNo"]).isEqualTo(prisonerNumber) },
+        isNull(),
+      )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PrisonerNotFoundInNomis {
+      @BeforeAll
+      fun setUp() {
+        setupMigrationTest()
+        releaseNomisApi.stubGetOffenderReleaseDetails(prisonerNumber, status = HttpStatus.NOT_FOUND)
+        stubRepairDependencies()
+        repairPrisoner().expectStatus().isOk
+      }
+
+      @Test
+      fun `should resync no releases to DPS and save no mappings`() {
+        verifyEmptyResyncAndNoMappings()
+      }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PrisonerWithNoReleases {
+      @BeforeAll
+      fun setUp() {
+        setupMigrationTest()
+        releaseNomisApi.stubGetOffenderReleaseDetails(
+          prisonerNumber,
+          OffenderReleaseResponse(
+            offenderNo = prisonerNumber,
+            bookings = listOf(booking(bookingId = 12345L, current = null)),
+          ),
+        )
+        stubRepairDependencies()
+        repairPrisoner().expectStatus().isOk
+      }
+
+      @Test
+      fun `should resync no releases to DPS and save no mappings`() {
+        verifyEmptyResyncAndNoMappings()
+      }
+    }
+
+    @Nested
+    inner class Security {
+      @Test
+      fun `access allowed with repair movements role`() {
+        releaseNomisApi.stubGetOffenderReleaseDetails(prisonerNumber)
+        stubRepairDependencies()
+        repairPrisoner(role = "ROLE_PRISONER_FROM_NOMIS__REPAIR_MOVEMENTS__RW").expectStatus().isOk
+      }
+
+      @Test
+      fun `access forbidden when no role`() {
+        webTestClient.put().uri("/migrate/release-schedule/repair/$prisonerNumber")
+          .headers(setAuthorisation(roles = listOf()))
+          .exchange()
+          .expectStatus().isForbidden
+      }
+
+      @Test
+      fun `access forbidden with wrong role`() {
+        repairPrisoner(role = "ROLE_BANANAS").expectStatus().isForbidden
+      }
+
+      @Test
+      fun `access unauthorised with no auth token`() {
+        webTestClient.put().uri("/migrate/release-schedule/repair/$prisonerNumber")
+          .exchange()
+          .expectStatus().isUnauthorized
+      }
+    }
+  }
+
   private fun verifyIgnoredTelemetry(prisonerNumber: String) {
     verify(telemetryClient).trackEvent(
       eq("release-schedule-migration-entity-ignored"),
