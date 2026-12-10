@@ -28,25 +28,3 @@ fun domain(
     test = testPackageName?.let { TestConfiguration(name, it, modelName = name.takeIf { url != null }) },
   )
 }
-
-/**
- * The tests in [testPackageName] run as the test suite named after [name]. [modelName] is the model whose spec it owns,
- * if any.
- */
-data class TestConfiguration(
-  val name: String,
-  val testPackageName: String,
-  val modelName: String? = null,
-) : Serializable {
-  fun toTestTaskName(): String = "test${name.kebabToPascalCase()}"
-  val testSuite: TestSuite
-    get() = TestSuite(toTestTaskName())
-  val spec: Spec?
-    get() = modelName?.let(::Spec)
-}
-
-private val kebabSeparatorRegex = "-[a-zA-Z]".toRegex()
-
-internal fun String.kebabToPascalCase(): String = kebabSeparatorRegex.replace(this) {
-  it.value.replace("-", "").uppercase()
-}.replaceFirstChar { it.uppercase() }
