@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-01.6031.e430d67"
+    "version" : "2026-12-10.6183.1bd0339"
   },
   "servers" : [ {
     "url" : "https://prisoner-to-nomis-update-dev.hmpps.service.justice.gov.uk",
@@ -2463,6 +2463,64 @@
         }
       }
     },
+    "/legal-status/{offenderNo}/reconciliation" : {
+      "get" : {
+        "tags" : [ "Legal Status Reconciliation Resource" ],
+        "operationId" : "legalStatusReconciliation",
+        "parameters" : [ {
+          "name" : "offenderNo",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MismatchedLegalStatus"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/legal-status/{offenderNo}/history/reconciliation" : {
+      "get" : {
+        "tags" : [ "Legal Status Reconciliation Resource" ],
+        "operationId" : "legalStatusHistoryReconciliation",
+        "parameters" : [ {
+          "name" : "offenderNo",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MismatchedLegalStatusHistory"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/incidents/reconciliation/{nomisIncidentId}" : {
       "get" : {
         "tags" : [ "Incidents Update Resource" ],
@@ -4512,6 +4570,97 @@
           }
         },
         "required" : [ "createdDate", "roleReason", "roleReason2", "type" ]
+      },
+      "ImprisonmentStatusDetails" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          },
+          "comment" : {
+            "type" : [ "string", "null" ]
+          },
+          "prisonId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "prisonId", "status" ]
+      },
+      "MismatchedLegalStatus" : {
+        "type" : "object",
+        "properties" : {
+          "offenderNo" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "differences" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nomis" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ImprisonmentStatusDetails"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "dps" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ImprisonmentStatusDetails"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "differences", "offenderNo", "reason" ]
+      },
+      "MismatchedLegalStatusHistory" : {
+        "type" : "object",
+        "properties" : {
+          "offenderNo" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "nomisCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dpsCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "index" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "differences" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nomis" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ImprisonmentStatusDetails"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "dps" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ImprisonmentStatusDetails"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "differences", "dpsCount", "nomisCount", "offenderNo", "reason" ]
       },
       "IncidentReportDetail" : {
         "type" : "object",
