@@ -62,13 +62,8 @@ kotlin {
   }
 }
 
+// In alphabetical order by name, for readability
 val projectDomains = listOf(
-  domain(
-    name = "bedassignment",
-    packageName = "bedassignment",
-    testPackageName = "bedassignment",
-    url = "https://change-someones-cell-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-  ),
   domain(
     name = "activities",
     packageName = "activities",
@@ -77,11 +72,34 @@ val projectDomains = listOf(
     models = "ActivityMigrateRequest,ActivityMigrateResponse,AllocationMigrateRequest,AllocationMigrateResponse,AppointmentInstance,AppointmentMigrateRequest,NomisPayRate,NomisScheduleRule,Slot",
   ),
   domain(
+    name = "agency-registers",
+    packageName = "agencyregisters",
+    testPackageName = "agency",
+    url = "https://prison-register-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+  ),
+  domain(
     name = "alerts",
     packageName = "alerts",
     testPackageName = "alerts",
     url = "https://alerts-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
     models = "Alert,AlertCodeSummary,CreateAlert,ResyncAlert,ResyncedAlert,UpdateAlert",
+  ),
+  domain(
+    name = "appointments",
+    packageName = "appointments",
+    testPackageName = "appointments",
+  ),
+  domain(
+    name = "bedassignment",
+    packageName = "bedassignment",
+    testPackageName = "bedassignment",
+    url = "https://change-someones-cell-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+  ),
+  domain(
+    name = "calculate-release-dates",
+    packageName = "calculatereleasedates",
+    testPackageName = "calculatereleasedates",
+    url = "https://calculate-release-dates-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
     name = "casenotes",
@@ -97,12 +115,6 @@ val projectDomains = listOf(
     url = "https://hmpps-person-record-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
-    name = "csra",
-    packageName = "csra",
-    testPackageName = "csra",
-    url = "https://cell-sharing-risk-assessment-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-  ),
-  domain(
     name = "court-scheduler",
     packageName = "courtscheduler",
     url = "https://court-appearance-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
@@ -114,10 +126,22 @@ val projectDomains = listOf(
     url = "https://remand-and-sentencing-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
+    name = "csra",
+    packageName = "csra",
+    testPackageName = "csra",
+    url = "https://cell-sharing-risk-assessment-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+  ),
+  domain(
     name = "finance",
     packageName = "finance",
     testPackageName = "finance",
     url = "https://prisoner-finance-sync-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+  ),
+  domain(
+    name = "legal-status",
+    packageName = "legalstatus",
+    testPackageName = "legalstatus",
+    url = "https://legal-status-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
     name = "locations",
@@ -134,14 +158,14 @@ val projectDomains = listOf(
     models = "Address,NomisAudit,ScheduledTemporaryAbsenceRequest,SyncResponse,TapApplicationRequest,TapLocation,TapMovementRequest",
   ),
   domain(
-    name = "nomis-prisoner",
-    packageName = "nomisprisoner",
-    url = "https://nomis-prisoner-api-dev.prison.service.justice.gov.uk/v3/api-docs",
-  ),
-  domain(
     name = "nomis-mapping-service",
     packageName = "nomismappings",
     url = "https://nomis-sync-prisoner-mapping-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+  ),
+  domain(
+    name = "nomis-prisoner",
+    packageName = "nomisprisoner",
+    url = "https://nomis-prisoner-api-dev.prison.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
     name = "nomis-update",
@@ -149,10 +173,21 @@ val projectDomains = listOf(
     url = "https://prisoner-to-nomis-update-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
+    name = "officialvisits",
+    packageName = "officialvisits",
+    testPackageName = "officialvisits",
+    url = "https://official-visits-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+  ),
+  domain(
     name = "organisations",
     packageName = "organisations",
     testPackageName = "organisations",
     url = "https://organisations-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+  ),
+  domain(
+    name = "person-location",
+    packageName = "personlocation",
+    url = "https://person-location-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
     name = "personal-relationships",
@@ -165,6 +200,11 @@ val projectDomains = listOf(
     packageName = "property",
     testPackageName = "property",
     url = "https://prisoner-property-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+  ),
+  domain(
+    name = "release-schedule",
+    packageName = "releaseschedule",
+    url = "https://release-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
     name = "sentencing-adjustments",
@@ -180,49 +220,20 @@ val projectDomains = listOf(
     hasProductionVersion = false,
   ),
   domain(
+    name = "transfer-schedule",
+    packageName = "transferschedule",
+    url = "https://transfer-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+  ),
+  domain(
     name = "visit-balance",
     packageName = "visit.balance",
     testPackageName = "visitbalances",
     url = "https://hmpps-visit-allocation-api-dev.prison.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
-    name = "officialvisits",
-    packageName = "officialvisits",
-    testPackageName = "officialvisits",
-    url = "https://official-visits-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-  ),
-  domain(
-    name = "transfer-schedule",
-    packageName = "transferschedule",
-    url = "https://transfer-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-  ),
-  domain(
-    name = "release-schedule",
-    packageName = "releaseschedule",
-    url = "https://release-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-  ),
-  domain(
-    name = "agency-registers",
-    packageName = "agencyregisters",
-    testPackageName = "agency",
-    url = "https://prison-register-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-  ),
-  domain(
-    name = "calculate-release-dates",
-    packageName = "calculatereleasedates",
-    testPackageName = "calculatereleasedates",
-    url = "https://calculate-release-dates-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-  ),
-  domain(
-    name = "legal-status",
-    packageName = "legalstatus",
-    testPackageName = "legalstatus",
-    url = "https://legal-status-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-  ),
-  domain(
-    name = "person-location",
-    packageName = "personlocation",
-    url = "https://person-location-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+    name = "visits",
+    packageName = "visits",
+    testPackageName = "visits",
   ),
 )
 
