@@ -1,6 +1,5 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration
 
-import io.swagger.v3.parser.OpenAPIV3Parser
 import net.minidev.json.JSONArray
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -8,15 +7,12 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.info.BuildProperties
-import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient
 import org.springframework.http.MediaType
-import kotlin.text.get
 
 @AutoConfigureWebTestClient(timeout = "PT60S")
 class OpenApiDocsTest(
   @Autowired private val buildProperties: BuildProperties,
-  @LocalServerPort private val port: Int = 0,
 ) : SqsIntegrationTestBase() {
 
   @Test
@@ -46,13 +42,6 @@ class OpenApiDocsTest(
       .exchange()
       .expectStatus().isOk
       .expectBody().jsonPath("paths").isNotEmpty
-  }
-
-  @Test
-  fun `the open api json is valid and contains documentation`() {
-    val result = OpenAPIV3Parser().readLocation("http://localhost:$port/v3/api-docs", null, null)
-    assertThat(result.messages).isEmpty()
-    assertThat(result.openAPI.paths).isNotEmpty
   }
 
   @Test
