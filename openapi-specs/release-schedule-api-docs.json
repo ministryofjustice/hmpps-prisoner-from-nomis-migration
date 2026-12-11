@@ -6,7 +6,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-04.104.3a803ff"
+    "version" : "2026-12-10.112.b2f8cac"
   },
   "servers" : [ {
     "url" : "https://release-scheduler-api-dev.hmpps.service.justice.gov.uk",
@@ -264,7 +264,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SyncRelease"
+                  "$ref" : "#/components/schemas/SyncReleaseResponse"
                 }
               }
             }
@@ -849,6 +849,22 @@
           }
         },
         "required" : [ "id", "person", "status" ]
+      },
+      "SyncReleaseResponse" : {
+        "type" : "object",
+        "properties" : {
+          "occurredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "release" : {
+            "$ref" : "#/components/schemas/SyncRelease"
+          }
+        },
+        "required" : [ "occurredAt", "release", "username" ]
       },
       "ApprovedReleaseDate" : {
         "allOf" : [ {
