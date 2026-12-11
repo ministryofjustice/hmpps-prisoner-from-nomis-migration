@@ -334,6 +334,7 @@ class CourtSentencingDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
       appearanceTime = "10:00",
       charges = emptyList(),
       nomisAppearanceTypeCode = "1001",
+      dateToBeFixed = false,
     ),
   ) {
     stubFor(
