@@ -1467,6 +1467,7 @@ class CourtSentencingRepairResourceIntTest(
               ),
             ),
             nomisAppearanceTypeCode = "1001",
+            dateToBeFixed = false,
           ),
         )
 
@@ -1572,6 +1573,7 @@ class CourtSentencingRepairResourceIntTest(
               ),
             ),
             nomisAppearanceTypeCode = "1001",
+            dateToBeFixed = false,
           ),
         )
 
@@ -1653,6 +1655,7 @@ class CourtSentencingRepairResourceIntTest(
               ),
             ),
             nomisAppearanceTypeCode = "1001",
+            dateToBeFixed = false,
           ),
         )
 
