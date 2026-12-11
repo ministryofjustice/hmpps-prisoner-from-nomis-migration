@@ -22,5 +22,6 @@
 !**/SyncApi.kt
 !**/SyncRelease.kt
 !**/SyncReleaseRequest.kt
+!**/SyncReleaseResponse.kt
 !**/SyncUser.kt
 !**/ReconciliationRelease.kt
