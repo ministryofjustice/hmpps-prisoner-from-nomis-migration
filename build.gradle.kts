@@ -117,6 +117,7 @@ val projectDomains = listOf(
   domain(
     name = "court-scheduler",
     packageName = "courtscheduler",
+    testPackageName = "movements.court",
     url = "https://court-appearance-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
@@ -151,13 +152,6 @@ val projectDomains = listOf(
     models = "Capacity,Certification,ChangeHistory,ErrorResponse,LegacyLocation,NomisSyncLocationRequest,NonResidentialUsageDto",
   ),
   domain(
-    name = "movements",
-    packageName = "movements",
-    testPackageName = "movements",
-    url = "https://external-movements-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-    models = "Address,NomisAudit,ScheduledTemporaryAbsenceRequest,SyncResponse,TapApplicationRequest,TapLocation,TapMovementRequest",
-  ),
-  domain(
     name = "nomis-mapping-service",
     packageName = "nomismappings",
     url = "https://nomis-sync-prisoner-mapping-dev.hmpps.service.justice.gov.uk/v3/api-docs",
@@ -187,6 +181,7 @@ val projectDomains = listOf(
   domain(
     name = "person-location",
     packageName = "personlocation",
+    testPackageName = "movements.personlocation",
     url = "https://person-location-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
@@ -204,6 +199,7 @@ val projectDomains = listOf(
   domain(
     name = "release-schedule",
     packageName = "releaseschedule",
+    testPackageName = "movements.release",
     url = "https://release-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(
@@ -220,8 +216,16 @@ val projectDomains = listOf(
     hasProductionVersion = false,
   ),
   domain(
+    name = "taps",
+    packageName = "taps",
+    testPackageName = "movements.taps",
+    url = "https://external-movements-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
+    models = "Address,NomisAudit,ScheduledTemporaryAbsenceRequest,SyncResponse,TapApplicationRequest,TapLocation,TapMovementRequest",
+  ),
+  domain(
     name = "transfer-schedule",
     packageName = "transferschedule",
+    testPackageName = "movements.transfer",
     url = "https://transfer-scheduler-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
   ),
   domain(

@@ -1,14 +1,13 @@
 package uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection
 
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
-import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TopLevelPackage
 
 // Where a source file sits below the package prefix directory.
 @JvmInline
 value class SourceLocation(val relativePath: String) {
-  // the top-level package below the prefix, or null for a class in the prefix package itself
-  val topLevelPackage: TopLevelPackage?
-    get() = relativePath.substringBefore('/').takeIf { '/' in relativePath }?.let(::TopLevelPackage)
+  // the package below the prefix, such as alerts.service, or null for a class in the prefix package itself
+  val packageName: String?
+    get() = relativePath.substringBeforeLast('/', "").takeIf { it.isNotEmpty() }?.replace('/', '.')
 
   companion object {
     // null for anything that is not a source file of the application with this package prefix

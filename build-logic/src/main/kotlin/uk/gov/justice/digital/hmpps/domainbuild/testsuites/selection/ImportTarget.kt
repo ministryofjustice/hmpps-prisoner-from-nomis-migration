@@ -4,8 +4,8 @@ import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.apimodel.GeneratedClass
 import uk.gov.justice.digital.hmpps.domainbuild.apimodel.GeneratedCodeKind
 import uk.gov.justice.digital.hmpps.domainbuild.apimodel.Spec
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.DomainPackage
 import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TestSuite
-import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TopLevelPackage
 
 // An import of another file, generated code or a package below the prefix, by a file in a domain package.
 internal data class ResolvedImport(val testSuite: TestSuite, val target: ImportTarget)
@@ -15,11 +15,11 @@ internal sealed interface ImportTarget {
   data class DeclaringFiles(val paths: List<FilePath>) : ImportTarget
 
   // a wildcard import of a package
-  data class WholePackage(val pkg: TopLevelPackage) : ImportTarget
+  data class WholePackage(val pkg: DomainPackage) : ImportTarget
 
   // a name in the package that no parsed declaration matches: one the regexes missed, or one from a deleted file, so
   // it may be in any file of the package
-  data class UndeclaredName(val pkg: TopLevelPackage) : ImportTarget
+  data class UndeclaredName(val pkg: DomainPackage) : ImportTarget
 
   sealed interface ImportedGeneratedCode : ImportTarget {
     val spec: Spec

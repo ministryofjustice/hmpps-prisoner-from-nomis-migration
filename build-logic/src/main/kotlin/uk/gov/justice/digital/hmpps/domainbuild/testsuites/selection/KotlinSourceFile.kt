@@ -1,7 +1,6 @@
 package uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection
 
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
-import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TopLevelPackage
 
 /**
  * What the import analysis needs from a Kotlin source file, read with regular expressions rather than a compiler: its
@@ -56,15 +55,17 @@ class KotlinImport private constructor(qualifiedName: String, private val packag
 
   // the target below the package prefix, such as [alerts, AlertsService]
   val segments = target.removePrefix("$packagePrefix.").split('.')
-  val topLevelPackage = TopLevelPackage(segments.first())
 
   // a lower-case first segment that is either a wildcard or contains a further name, rather than a class in the prefix
   // package
-  val looksLikePackage = topLevelPackage.name.first().isLowerCase() && (segments.size > 1 || isWildcard)
+  val looksLikePackage = segments.first().first().isLowerCase() && (segments.size > 1 || isWildcard)
 
   // each split of the target into a package and a declared name, longest package first, so that Outer.Inner and
   // Object.member resolve to the file declaring Outer / Object
   val declarationCandidates get() = (segments.size - 1 downTo 1).map { i -> packageOf(segments.take(i)) to segments[i] }
+
+  // the package this import is of: all of a wildcard's segments, else all but the last
+  val packageName get() = (if (isWildcard) segments else segments.dropLast(1)).joinToString(".")
 
   private fun packageOf(packageSegments: List<String>) = "$packagePrefix.${packageSegments.joinToString(".")}"
 

@@ -7,12 +7,12 @@ import org.springframework.web.reactive.function.client.WebClient
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.awaitBodilessEntityOrLogAndRethrowBadRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.awaitBodyOrLogAndRethrowBadRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.awaitBodyOrNullWhenNotFound
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.api.SyncApi
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.model.MigrateTapRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.model.MigrateTapResponse
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.model.MoveTemporaryAbsencesRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.model.SyncResponse
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.model.SyncWriteTapMovement
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.taps.api.SyncApi
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.taps.model.MigrateTapRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.taps.model.MigrateTapResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.taps.model.MoveTemporaryAbsencesRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.taps.model.SyncResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.taps.model.SyncWriteTapMovement
 import java.util.*
 
 @Service
