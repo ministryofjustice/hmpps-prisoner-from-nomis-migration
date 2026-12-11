@@ -54,6 +54,16 @@ class TestTasksTest {
   }
 
   @Test
+  fun `a test suite of a nested test package filters on that package and test excludes it`() {
+    evaluate(modelDomain("taps", testPackageName = "movements.taps"), modelDomain("alerts", testPackageName = "alerts"))
+
+    val testTaps = project.tasks.getByName("testTaps") as TestTask
+    assertThat(testTaps.filter.includePatterns).containsExactly("com.example.movements.taps.*")
+    assertThat((project.tasks.getByName("test") as TestTask).filter.excludePatterns)
+      .containsExactlyInAnyOrder("com.example.movements.taps.*", "com.example.alerts.*")
+  }
+
+  @Test
   fun `test excludes the separate test packages`() {
     evaluate(modelDomain("alerts", testPackageName = "alerts"), modelDomain("nomis-prisoner"), modelDomain("visit-balance", testPackageName = "visitbalances"))
 

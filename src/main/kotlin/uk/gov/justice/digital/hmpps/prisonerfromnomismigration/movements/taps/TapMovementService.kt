@@ -15,9 +15,6 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.Directi
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.DirectionCode.OUT
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.ExternalMovementEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.MovementType.TAP
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.model.Location
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.model.SyncAtAndBy
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.model.SyncWriteTapMovement
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.taps.TapRetryMappingMessageTypes.RETRY_MAPPING_TAP_MOVEMENT
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.taps.TapRetryMappingMessageTypes.RETRY_UPDATE_MAPPING_TAP_MOVEMENT
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.movements.toDpsUser
@@ -27,6 +24,9 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.mod
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.InternalMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationQueueService
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationType
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.taps.model.Location
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.taps.model.SyncAtAndBy
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.taps.model.SyncWriteTapMovement
 import java.util.*
 
 private const val TELEMETRY_PREFIX: String = "${TAP_TELEMETRY_PREFIX}-external-movement"

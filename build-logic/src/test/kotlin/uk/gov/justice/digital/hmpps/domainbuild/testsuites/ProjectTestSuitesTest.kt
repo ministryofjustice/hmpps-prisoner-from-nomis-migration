@@ -7,8 +7,6 @@ import uk.gov.justice.digital.hmpps.domainbuild.Domain
 import uk.gov.justice.digital.hmpps.domainbuild.apimodel.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.domain
 import uk.gov.justice.digital.hmpps.domainbuild.suites
-import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TestSuite
-import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TopLevelPackage
 import uk.gov.justice.digital.hmpps.domainbuild.toProjectTestSuites
 
 class ProjectTestSuitesTest {
@@ -51,8 +49,8 @@ class ProjectTestSuitesTest {
     val project = project(suiteOnly("appointments", "appointments"))
 
     assertThat(project.allTestSuites).isEqualTo(suites("test", "testAppointments"))
-    assertThat(project.testSuiteOfPackage(TopLevelPackage("appointments"))).isEqualTo(TestSuite("testAppointments"))
-    assertThat(project.testSuiteOfPackage(TopLevelPackage("visits"))).isEqualTo(TestSuite.DEFAULT)
+    assertThat(project.testSuiteOfPackage(DomainPackage("appointments"))).isEqualTo(TestSuite("testAppointments"))
+    assertThat(project.testSuiteOfPackage(DomainPackage("visits"))).isEqualTo(TestSuite.DEFAULT)
   }
 
   @Test
@@ -69,5 +67,43 @@ class ProjectTestSuitesTest {
     assertThatThrownBy { project(model("a", "same"), suiteOnly("b", "same")) }
       .isInstanceOf(IllegalArgumentException::class.java)
       .hasMessageContaining("same")
+  }
+
+  @Test
+  fun `a test package inside another test package is rejected`() {
+    assertThatThrownBy { project(suiteOnly("movements", "movements"), suiteOnly("movements-taps", "movements.taps")) }
+      .isInstanceOf(IllegalArgumentException::class.java)
+      .hasMessageContaining("movements.taps")
+      .hasMessageContaining("movements")
+  }
+
+  @Test
+  fun `a domain package is the longest test package containing the package, else its top-level package`() {
+    val project = project(suiteOnly("movements-taps", "movements.taps"), suiteOnly("movements-court", "movements.court"), suiteOnly("alerts", "alerts"))
+
+    assertThat(project.domainPackageOf("movements.taps")).isEqualTo(DomainPackage("movements.taps"))
+    assertThat(project.domainPackageOf("movements.taps.nested.deeper")).isEqualTo(DomainPackage("movements.taps"))
+    assertThat(project.domainPackageOf("movements")).isEqualTo(DomainPackage("movements"))
+    assertThat(project.domainPackageOf("movements.other")).isEqualTo(DomainPackage("movements"))
+    assertThat(project.domainPackageOf("alerts.service")).isEqualTo(DomainPackage("alerts"))
+    assertThat(project.domainPackageOf("health.a.b")).isEqualTo(DomainPackage("health"))
+  }
+
+  @Test
+  fun `a test suite of a nested test package is found by its domain package`() {
+    val project = project(suiteOnly("movements-taps", "movements.taps"))
+
+    assertThat(project.testSuiteOfPackage(DomainPackage("movements.taps"))).isEqualTo(TestSuite("testMovementsTaps"))
+    assertThat(project.testSuiteOfPackage(DomainPackage("movements"))).isEqualTo(TestSuite.DEFAULT)
+  }
+
+  @Test
+  fun `the test suites below a package are those of the test packages inside it, in order`() {
+    val project = project(suiteOnly("movements-taps", "movements.taps"), suiteOnly("movements-court", "movements.court"), suiteOnly("alerts", "alerts"))
+
+    assertThat(project.testSuitesBelow(DomainPackage("movements"))).isEqualTo(suites("testMovementsCourt", "testMovementsTaps"))
+    assertThat(project.testSuitesBelow(DomainPackage("movements.taps"))).isEmpty()
+    assertThat(project.testSuitesBelow(DomainPackage("alerts"))).isEmpty()
+    assertThat(project.testSuitesBelow(DomainPackage("move"))).isEmpty()
   }
 }

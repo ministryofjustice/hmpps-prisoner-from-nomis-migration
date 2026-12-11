@@ -3,14 +3,14 @@ package uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.apimodel.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.apimodel.spec
-import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TopLevelPackage
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.DomainPackage
 
 // What this repository's paths and packages mean for its tests. The path rules (PathRules.kt) apply them in order.
 
 // the directories of the main and test Kotlin sources, relative to the project directory
 internal val kotlinSourceRoots = listOf("src/main/kotlin", "src/test/kotlin")
 
-internal val sharedPackages = topLevelPackages(
+internal val sharedPackages = setOf(
   "service",
   "helpers",
   "helper",
@@ -26,7 +26,7 @@ internal val sharedPackages = topLevelPackages(
 
 // the schemas of these specs are used by every domain, so a change to one is mapped to the test suites that import
 // what changed in it (SpecDiff.kt)
-internal val TopLevelPackage.isShared get() = this in sharedPackages
+internal val DomainPackage.isShared get() = topLevelPackage in sharedPackages
 
 internal val sharedSpecs = specs("nomis-prisoner", "nomis-mapping-service")
 
@@ -65,7 +65,5 @@ private fun FilePath.isBuildDirectory() = isUnder("gradle/", "build-logic/")
 private fun FilePath.isGradleWrapper() = isRootFile && fileName.startsWith("gradlew")
 
 private fun filePaths(vararg values: String) = values.map(::FilePath).toSet()
-
-private fun topLevelPackages(vararg names: String) = names.map(::TopLevelPackage).toSet()
 
 private fun specs(vararg names: String) = names.map(::Spec).toSet()

@@ -8,6 +8,7 @@ import uk.gov.justice.digital.hmpps.domainbuild.apimodel.spec
 class ProjectTestSuites(val tests: List<TestConfiguration>, val models: ProjectModels) {
   init {
     requireOneSuitePerTestPackage()
+    requireNoNestedTestPackages()
   }
 
   val packagePrefix: String get() = models.packagePrefix
@@ -15,7 +16,20 @@ class ProjectTestSuites(val tests: List<TestConfiguration>, val models: ProjectM
   // test first, then the test suite of every domain with its own test package
   val allTestSuites: List<TestSuite> = listOf(TestSuite.DEFAULT) + tests.map { it.testSuite }.sorted()
 
-  fun testSuiteOfPackage(pkg: TopLevelPackage): TestSuite = tests.firstOrNull { it.testPackageName == pkg.name }?.testSuite ?: TestSuite.DEFAULT
+  /** The longest test package that is, or contains, [packageName] (relative to the prefix), else its top-level package. */
+  fun domainPackageOf(packageName: String): DomainPackage = tests
+    .map { it.testPackageName }
+    .filter { packageName == it || packageName.startsWith("$it.") }
+    .maxByOrNull { it.length }
+    .let { DomainPackage(it ?: packageName.substringBefore('.')) }
+
+  fun testSuiteOfPackage(pkg: DomainPackage): TestSuite = tests.firstOrNull { it.testPackageName == pkg.name }?.testSuite ?: TestSuite.DEFAULT
+
+  // the test suites of the test packages inside [pkg], for a package such as movements that has none of its own
+  fun testSuitesBelow(pkg: DomainPackage): List<TestSuite> = tests
+    .filter { it.testPackageName.startsWith("${pkg.name}.") }
+    .map { it.testSuite }
+    .sorted()
 
   // null when the spec's model, if it has one, has no test suite of its own
   fun testSuiteOfSpec(spec: Spec): TestSuite? = tests.firstOrNull { it.spec == spec }?.testSuite
@@ -23,5 +37,13 @@ class ProjectTestSuites(val tests: List<TestConfiguration>, val models: ProjectM
   private fun requireOneSuitePerTestPackage() {
     val duplicates = tests.groupBy { it.testPackageName }.filterValues { it.size > 1 }.keys
     require(duplicates.isEmpty()) { "more than one test suite for the test packages: ${duplicates.joinToString()}" }
+  }
+
+  private fun requireNoNestedTestPackages() {
+    val packages = tests.map { it.testPackageName }
+    packages.forEach { inner ->
+      val outer = packages.firstOrNull { inner.startsWith("$it.") }
+      require(outer == null) { "test package $inner is inside the test package $outer, so tests in both would overlap" }
+    }
   }
 }

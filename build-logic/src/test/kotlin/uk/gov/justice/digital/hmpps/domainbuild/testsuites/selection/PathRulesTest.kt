@@ -5,6 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.domain
+import uk.gov.justice.digital.hmpps.domainbuild.modelDomain
 import uk.gov.justice.digital.hmpps.domainbuild.suites
 import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TestSuite
 import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.Impact.AllTestSuites
@@ -25,6 +26,8 @@ class PathRulesTest {
     domain(name = "property", packageName = "property", url = "http://localhost"),
     domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost"),
     domain(name = "nomis-mapping-service", packageName = "nomismappings", url = "http://localhost"),
+    modelDomain("taps", testPackageName = "movements.taps"),
+    modelDomain("court-scheduler", testPackageName = "movements.court"),
   )
   private val suites = modelList.toProjectTestSuites(prefix)
 
@@ -100,6 +103,8 @@ class PathRulesTest {
     "src/main/kotlin/<base>/sentencing/Thing.kt,testSentencingAdjustments",
     "src/main/kotlin/<base>/visitbalances/Thing.kt,testVisitBalance",
     "src/main/kotlin/<base>/health/Thing.kt,test",
+    "src/main/kotlin/<base>/movements/taps/TapService.kt,testTaps",
+    "src/test/kotlin/<base>/movements/court/nested/CourtTest.kt,testCourtScheduler",
     "openapi-specs/alerts-api-docs.json,testAlerts",
     "openapi-generator-ignore-alerts,testAlerts",
     "openapi-specs/agency-registers-api-docs.json,testAgencyRegisters",
@@ -114,7 +119,18 @@ class PathRulesTest {
 
   @ParameterizedTest
   @CsvSource(
-    "something-new.txt",
+    "src/main/kotlin/<base>/movements/MovementHelpers.kt",
+    "src/test/kotlin/<base>/movements/MovementsIntegrationTestBase.kt",
+    "src/main/kotlin/<base>/movements/release/Thing.kt",
+  )
+  fun `a file in a package with test suites below it but none of its own affects all of them`(path: String) {
+    assertThat(impact(path)).isInstanceOfSatisfying(SelectedTestSuites::class.java) {
+      assertThat(it.testSuites).containsExactly(Own(TestSuite("testCourtScheduler")), Own(TestSuite("testTaps")))
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource(
     "src/main/kotlin/org/openapitools/client/infrastructure/ApiClient.kt",
     "src/main/kotlin/other/Thing.kt",
     "dps-gradle-spring-boot-suppressions.xml",

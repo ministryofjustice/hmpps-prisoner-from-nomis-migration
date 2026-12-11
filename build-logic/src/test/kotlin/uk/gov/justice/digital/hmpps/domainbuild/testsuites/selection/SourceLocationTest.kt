@@ -3,7 +3,6 @@ package uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
-import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TopLevelPackage
 import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.SourceLocation
 
 class SourceLocationTest {
@@ -27,8 +26,9 @@ class SourceLocationTest {
   }
 
   @Test
-  fun `the top-level package is the first directory below the prefix, and null for the prefix package itself`() {
-    assertThat(SourceLocation("alerts/service/AlertService.kt").topLevelPackage).isEqualTo(TopLevelPackage("alerts"))
-    assertThat(SourceLocation("App.kt").topLevelPackage).isNull()
+  fun `the package is the directories below the prefix, and null for the prefix package itself`() {
+    assertThat(SourceLocation("alerts/service/AlertService.kt").packageName).isEqualTo("alerts.service")
+    assertThat(SourceLocation("alerts/AlertService.kt").packageName).isEqualTo("alerts")
+    assertThat(SourceLocation("App.kt").packageName).isNull()
   }
 }

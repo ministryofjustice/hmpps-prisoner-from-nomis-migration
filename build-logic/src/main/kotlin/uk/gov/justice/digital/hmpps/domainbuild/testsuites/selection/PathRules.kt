@@ -7,6 +7,7 @@ import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TestSuite
 import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.Impact.AllTestSuites
 import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.Impact.NoTestSuites
 import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.Impact.SelectedTestSuites
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.SelectedTestSuite.Own
 
 /**
  * Works out a changed file's [Impact] from its path alone: no test suite, every test suite (including for a path no
@@ -29,9 +30,12 @@ private fun impactOf(path: FilePath, suites: ProjectTestSuites): Impact = when {
 
 private fun sourceImpact(path: FilePath, suites: ProjectTestSuites): Impact? {
   val location = SourceLocation.of(path, suites.packagePrefix) ?: return null
-  return when (val pkg = location.topLevelPackage) {
-    null -> AllTestSuites("application root class")
-    in sharedPackages -> AllTestSuites("shared package $pkg")
+  val packageName = location.packageName ?: return AllTestSuites("application root class")
+  val pkg = suites.domainPackageOf(packageName)
+  val suitesBelow = suites.testSuitesBelow(pkg)
+  return when {
+    pkg.isShared -> AllTestSuites("shared package $pkg")
+    suitesBelow.isNotEmpty() -> SelectedTestSuites("package $pkg has test suites below it", suitesBelow.map(::Own))
     else -> SelectedTestSuites("domain package $pkg", suites.testSuiteOfPackage(pkg))
   }
 }
