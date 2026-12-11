@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-09.1349.8405b6a"
+    "version" : "2026-12-10.1352.2d67f8f"
   },
   "servers" : [ {
     "url" : "https://prisoner-finance-sync-api-dev.hmpps.service.justice.gov.uk/",
@@ -637,7 +637,7 @@
           "name" : "Idempotency-Key",
           "in" : "header",
           "description" : "An Idempotency Key to ensure that write-offs are not repeated",
-          "required" : false,
+          "required" : true,
           "schema" : {
             "type" : "string",
             "format" : "uuid"
@@ -2889,6 +2889,13 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "synchronizedTransactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "requestTypeIdentifier" : {
+            "type" : [ "string", "null" ]
+          },
           "requestId" : {
             "type" : "string",
             "format" : "uuid"
@@ -2906,13 +2913,6 @@
           "legacyTransactionId" : {
             "type" : [ "integer", "null" ],
             "format" : "int64"
-          },
-          "synchronizedTransactionId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "requestTypeIdentifier" : {
-            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "id", "requestId", "synchronizedTransactionId", "timestamp" ]
