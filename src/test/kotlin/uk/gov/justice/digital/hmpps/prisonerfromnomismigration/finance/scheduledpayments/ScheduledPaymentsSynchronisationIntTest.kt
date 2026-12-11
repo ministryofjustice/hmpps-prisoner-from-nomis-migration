@@ -15,9 +15,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.check
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
@@ -350,13 +352,85 @@ class ScheduledPaymentsSynchronisationIntTest(
       }
 
       @Nested
-      inner class WithEndDate {
+      inner class WithEndDateOnMigrationDate {
+        @BeforeEach
+        fun setUp() {
+          nomisApiMock.stubGetScheduledPayment(
+            scheduledPaymentId,
+            prisonNumber,
+            scheduledPayment(prisonNumber).copy(endDate = LocalDate.parse("2026-12-10")),
+          )
+          sendScheduledPaymentEvent("OFFENDER_SCHEDULED_PAYMENTS-UPDATED")
+            .also { waitForAnyProcessingToComplete("finance-scheduled-payments-synchronisation-updated-success") }
+        }
+
+        @Test
+        fun `will retrieve the scheduled payment from NOMIS`() {
+          nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/finance/scheduled-payments/$scheduledPaymentId")))
+        }
+
+        @Test
+        fun `will not call the mapping service or DPS`() {
+          mappingApiMock.verify(0, getRequestedFor(anyUrl()))
+          financeApi.verify(0, postRequestedFor(anyUrl()))
+        }
+
+        @Test
+        fun `will track skipped telemetry`() {
+          verify(telemetryClient).trackEvent(
+            eq("finance-scheduled-payments-synchronisation-updated-skipped-end-date-invalid"),
+            check {
+              assertThat(it["prisonNumber"]).isEqualTo(prisonNumber)
+              assertThat(it["nomisScheduledPaymentId"]).isEqualTo(scheduledPaymentId.toString())
+              assertThat(it["endDate"]).isEqualTo("2026-12-10")
+              assertThat(it).doesNotContainKey("dpsScheduledPaymentId")
+            },
+            isNull(),
+          )
+        }
+      }
+
+      @Nested
+      inner class WithEndDateBeforeMigrationDate {
         @BeforeEach
         fun setUp() {
           nomisApiMock.stubGetScheduledPayment(
             scheduledPaymentId,
             prisonNumber,
             scheduledPayment(prisonNumber).copy(endDate = LocalDate.parse("2024-08-06")),
+          )
+          sendScheduledPaymentEvent("OFFENDER_SCHEDULED_PAYMENTS-UPDATED")
+            .also { waitForAnyProcessingToComplete("finance-scheduled-payments-synchronisation-updated-success") }
+        }
+
+        @Test
+        fun `will not call the mapping service or DPS`() {
+          mappingApiMock.verify(0, getRequestedFor(anyUrl()))
+          financeApi.verify(0, postRequestedFor(anyUrl()))
+        }
+
+        @Test
+        fun `will track skipped telemetry`() {
+          verify(telemetryClient).trackEvent(
+            eq("finance-scheduled-payments-synchronisation-updated-skipped-end-date-invalid"),
+            check {
+              assertThat(it["prisonNumber"]).isEqualTo(prisonNumber)
+              assertThat(it["nomisScheduledPaymentId"]).isEqualTo(scheduledPaymentId.toString())
+              assertThat(it["endDate"]).isEqualTo("2024-08-06")
+            },
+            isNull(),
+          )
+        }
+      }
+
+      @Nested
+      inner class WithEndDateAfterMigrationDate {
+        @BeforeEach
+        fun setUp() {
+          nomisApiMock.stubGetScheduledPayment(
+            scheduledPaymentId,
+            prisonNumber,
+            scheduledPayment(prisonNumber).copy(endDate = LocalDate.parse("2026-12-11")),
           )
           sendScheduledPaymentEvent("OFFENDER_SCHEDULED_PAYMENTS-UPDATED")
             .also { waitForAnyProcessingToComplete("finance-scheduled-payments-synchronisation-updated-success") }
@@ -372,9 +446,18 @@ class ScheduledPaymentsSynchronisationIntTest(
           financeApi.verify(
             postRequestedFor(urlPathEqualTo("/sync/subscriptions/$dpsScheduledPaymentId/update"))
               .withRequestBodyJsonPath("startDate", equalTo("2024-06-18"))
-              .withRequestBodyJsonPath("endDate", equalTo("2024-08-06"))
+              .withRequestBodyJsonPath("endDate", equalTo("2026-12-11"))
               .withRequestBodyJsonPath("comment", equalTo("This is a comment"))
               .withRequestBodyJsonPath("updatedBy", equalTo("KE23456")),
+          )
+        }
+
+        @Test
+        fun `will not track skipped telemetry`() {
+          verify(telemetryClient, never()).trackEvent(
+            eq("finance-scheduled-payments-synchronisation-updated-skipped-end-date-invalid"),
+            any(),
+            isNull(),
           )
         }
 
@@ -432,6 +515,15 @@ class ScheduledPaymentsSynchronisationIntTest(
 
       @Nested
       inner class Failures {
+        @BeforeEach
+        fun setUp() {
+          nomisApiMock.stubGetScheduledPayment(
+            scheduledPaymentId,
+            prisonNumber,
+            scheduledPayment(prisonNumber).copy(endDate = null),
+          )
+        }
+
         @Nested
         inner class WhenMappingIsMissing {
           @BeforeEach
@@ -449,7 +541,7 @@ class ScheduledPaymentsSynchronisationIntTest(
           @Test
           fun `will retry and send the event to the DLQ without updating DPS`() {
             mappingApiMock.verify(2, getRequestedFor(urlPathEqualTo("/mapping/scheduled-payments/nomis-id/$scheduledPaymentId")))
-            nomisApiMock.verify(0, getRequestedFor(anyUrl()))
+            nomisApiMock.verify(2, getRequestedFor(urlPathEqualTo("/finance/scheduled-payments/$scheduledPaymentId")))
             financeApi.verify(0, postRequestedFor(anyUrl()))
             await untilAsserted {
               assertThat(financeOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
@@ -474,7 +566,7 @@ class ScheduledPaymentsSynchronisationIntTest(
           @Test
           fun `will retry and send the event to the DLQ without updating DPS`() {
             mappingApiMock.verify(2, getRequestedFor(urlPathEqualTo("/mapping/scheduled-payments/nomis-id/$scheduledPaymentId")))
-            nomisApiMock.verify(0, getRequestedFor(anyUrl()))
+            nomisApiMock.verify(2, getRequestedFor(urlPathEqualTo("/finance/scheduled-payments/$scheduledPaymentId")))
             financeApi.verify(0, postRequestedFor(anyUrl()))
             await untilAsserted {
               assertThat(financeOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
@@ -489,7 +581,7 @@ class ScheduledPaymentsSynchronisationIntTest(
             nomisApiMock.stubGetScheduledPayment(
               scheduledPaymentId,
               prisonNumber,
-              scheduledPayment(prisonNumber).copy(endDate = LocalDate.parse("2024-08-06")),
+              scheduledPayment(prisonNumber).copy(endDate = LocalDate.parse("2026-12-11")),
             )
             financeApi.stubFor(
               post("/sync/subscriptions/$dpsScheduledPaymentId/update")
@@ -509,7 +601,7 @@ class ScheduledPaymentsSynchronisationIntTest(
             financeApi.verify(
               2,
               postRequestedFor(urlPathEqualTo("/sync/subscriptions/$dpsScheduledPaymentId/update"))
-                .withRequestBodyJsonPath("endDate", equalTo("2024-08-06")),
+                .withRequestBodyJsonPath("endDate", equalTo("2026-12-11")),
             )
             await untilAsserted {
               assertThat(financeOffenderEventsQueue.countAllMessagesOnDLQQueue()).isEqualTo(1)
