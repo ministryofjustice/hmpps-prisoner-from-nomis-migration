@@ -68,12 +68,12 @@ class FinanceDpsApiService(@Qualifier("financeApiWebClient") private val webClie
     .awaitOrLogAndRethrowBadRequest()
 
   suspend fun repayAdvance(advanceUuid: UUID, request: SyncCreateAdvanceRepayRequest) {
-    advancesApi.postAdvanceRepay(advanceUuid, request)
+    advancesApi.postAdvanceRepay(advanceId = advanceUuid, syncCreateAdvanceRepayRequest = request)
       .awaitOrLogAndRethrowBadRequest()
   }
 
   suspend fun writeOffAdvance(advanceUuid: UUID, request: SyncCreateAdvanceWriteOffRequest, idempotencyKey: UUID) {
-    advancesApi.postAdvanceWriteOff(advanceUuid, request, idempotencyKey)
+    advancesApi.postAdvanceWriteOff(advanceId = advanceUuid, idempotencyKey = idempotencyKey, syncCreateAdvanceWriteOffRequest = request)
       .awaitOrLogAndRethrowBadRequest()
   }
 
