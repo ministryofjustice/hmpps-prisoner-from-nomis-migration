@@ -76,7 +76,7 @@ class StaffSynchronisationIntTest(
                 eventType = "STAFF_MEMBERS-INSERTED",
                 staffId = nomisStaffId,
               ),
-            ).also { waitForAnyProcessingToComplete() }
+            ).also { waitForAnyProcessingToComplete("staff-synchronisation-created-success") }
           }
 
           @Test
@@ -147,7 +147,7 @@ class StaffSynchronisationIntTest(
                 eventType = "STAFF_MEMBERS-UPDATED",
                 staffId = nomisStaffId,
               ),
-            ).also { waitForAnyProcessingToComplete() }
+            ).also { waitForAnyProcessingToComplete("staff-synchronisation-updated-success") }
           }
 
           @Test
@@ -216,7 +216,7 @@ class StaffSynchronisationIntTest(
               eventType = "STAFF_MEMBERS-DELETED",
               staffId = nomisStaffId,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("staff-synchronisation-deleted-success") }
         }
 
         @Nested
@@ -295,7 +295,7 @@ class StaffSynchronisationIntTest(
               staffId = nomisStaffId,
               username = username,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("staffuseraccount-synchronisation-created-success") }
         }
 
         @Nested
@@ -370,7 +370,7 @@ class StaffSynchronisationIntTest(
               staffId = nomisStaffId,
               username = username,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("staffuseraccount-synchronisation-updated-success") }
         }
 
         @Nested
@@ -445,7 +445,7 @@ class StaffSynchronisationIntTest(
               staffId = nomisStaffId,
               username = username,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("staffuseraccount-synchronisation-deleted-success") }
         }
 
         @Nested
@@ -519,7 +519,7 @@ class StaffSynchronisationIntTest(
               staffId = nomisStaffId,
               username = username,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("staffuseraccount-synchronisation-locked-success") }
         }
 
         @Nested
@@ -593,7 +593,7 @@ class StaffSynchronisationIntTest(
               staffId = nomisStaffId,
               username = username,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("staffuseraccount-synchronisation-unlocked-success") }
         }
 
         @Nested
@@ -675,7 +675,7 @@ class StaffSynchronisationIntTest(
               staffId = nomisStaffId,
               internetAddressId = nomisInternetAddressStaffId,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("staffinternetaddress-synchronisation-created-success") }
         }
 
         @Nested
@@ -750,7 +750,7 @@ class StaffSynchronisationIntTest(
               staffId = nomisStaffId,
               internetAddressId = nomisInternetAddressStaffId,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("staffinternetaddress-synchronisation-updated-success") }
         }
 
         @Nested
@@ -825,7 +825,7 @@ class StaffSynchronisationIntTest(
               staffId = nomisStaffId,
               internetAddressId = nomisInternetAddressStaffId,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("staffinternetaddress-synchronisation-deleted-success") }
         }
 
         @Nested
@@ -899,7 +899,7 @@ class StaffSynchronisationIntTest(
               username = username,
               caseloadId = caseloadId,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("useraccessiblecaseload-synchronisation-created-success") }
         }
 
         @Nested
@@ -978,7 +978,7 @@ class StaffSynchronisationIntTest(
               username = username,
               caseloadId = caseloadId,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("useraccessiblecaseload-synchronisation-deleted-success") }
         }
 
         @Nested
@@ -1068,7 +1068,7 @@ class StaffSynchronisationIntTest(
               caseloadId = caseloadId,
               roleId = roleId,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("usercaseloadrole-synchronisation-created-success") }
         }
 
         @Nested
@@ -1151,7 +1151,7 @@ class StaffSynchronisationIntTest(
               caseloadId = caseloadId,
               roleId = roleId,
             ),
-          ).also { waitForAnyProcessingToComplete() }
+          ).also { waitForAnyProcessingToComplete("usercaseloadrole-synchronisation-deleted-success") }
         }
 
         @Nested
@@ -1240,7 +1240,7 @@ class StaffSynchronisationIntTest(
                 username = username,
                 caseloadId = caseloadId,
               ),
-            ).also { waitForAnyProcessingToComplete() }
+            ).also { waitForAnyProcessingToComplete("laaadministrator-synchronisation-created-success") }
           }
 
           @Test
@@ -1315,7 +1315,7 @@ class StaffSynchronisationIntTest(
                 username = username,
                 caseloadId = caseloadId,
               ),
-            ).also { waitForAnyProcessingToComplete() }
+            ).also { waitForAnyProcessingToComplete("laaadministrator-synchronisation-updated-success") }
           }
 
           @Test
@@ -1398,7 +1398,7 @@ class StaffSynchronisationIntTest(
                 username = username,
                 caseloadId = caseloadId,
               ),
-            ).also { waitForAnyProcessingToComplete() }
+            ).also { waitForAnyProcessingToComplete("laageneraluser-synchronisation-created-success") }
           }
 
           @Test
@@ -1473,7 +1473,7 @@ class StaffSynchronisationIntTest(
                 username = username,
                 caseloadId = caseloadId,
               ),
-            ).also { waitForAnyProcessingToComplete() }
+            ).also { waitForAnyProcessingToComplete("laageneraluser-synchronisation-updated-success") }
           }
 
           @Test
@@ -1548,7 +1548,7 @@ class StaffSynchronisationIntTest(
                 username = username,
                 caseloadId = caseloadId,
               ),
-            ).also { waitForAnyProcessingToComplete() }
+            ).also { waitForAnyProcessingToComplete("laageneraluser-synchronisation-deleted-success") }
           }
 
           @Test

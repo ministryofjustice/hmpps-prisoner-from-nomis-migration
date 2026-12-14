@@ -1,11 +1,16 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff
 
 import com.microsoft.applicationinsights.TelemetryClient
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.trackEvent
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.valuesAsStrings
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.SynchronisationMessageType
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.AdminCaseload
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.MemberCaseload
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.Role
@@ -13,6 +18,10 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.mod
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffAccountCaseload
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffEmail
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.StaffResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.persistence.repository.StaffIdBufferRepository
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.InternalMessage
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationQueueService
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationType
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserAccount
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserCaseload
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.NomisUserCaseloadAdministrator
@@ -26,8 +35,15 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.staff.model.Priso
 class StaffSynchronisationService(
   private val nomisApiService: StaffNomisApiService,
   private val dpsApiService: StaffDpsApiService,
+  private val queueService: SynchronisationQueueService,
+  private val staffIdBufferRepository: StaffIdBufferRepository,
+  @Value($$"${staff.synchronisation.forwardingDelaySeconds}")
+  private val forwardingDelaySeconds: Int,
   override val telemetryClient: TelemetryClient,
 ) : TelemetryEnabled {
+  private companion object {
+    val log: Logger = LoggerFactory.getLogger(this::class.java)
+  }
 
   suspend fun resynchroniseStaff(staffId: Long) {
     val nomisStaff = nomisApiService.getStaffDetailsById(staffId)
@@ -115,14 +131,55 @@ class StaffSynchronisationService(
     if (event.originatesInDpsOrHasMissingAudit) {
       telemetryClient.trackEvent("$telemetryName-skipped", telemetry)
     } else {
-      nomisApiService.getStaffDetailsById(event.staffId).also {
-        track(telemetryName, telemetry) {
-          dpsApiService.syncUpdateStaff(event.staffId, it.toUpdateStaffRequest())
-        }
-      }
+      staffIdCheck(event.staffId, telemetryName, telemetry)
+    }
+  }
+
+  private suspend fun staffIdCheck(
+    staffId: Long,
+    telemetryName: String,
+    telemetry: MutableMap<String, Any>,
+  ) {
+    if (staffIdBufferRepository.existsById(staffId)) {
+      log.debug("Skipping synchronisation of staff $staffId as id already recorded")
+      telemetryClient.trackEvent("$telemetryName-ignored", telemetry)
+      return
+    }
+
+    if (staffIdBufferRepository.addId(staffId) == 0) {
+      log.debug("Skipping synchronisation of staff $staffId as failed to record id")
+      telemetryClient.trackEvent("$telemetryName-ignored", telemetry)
+      return
+    }
+
+    try {
+      queueService.sendMessage(
+        messageType = SynchronisationMessageType.PERFORM_STAFF_SYNC.name,
+        synchronisationType = SynchronisationType.STAFF,
+        message = StaffSyncRequest(staffId, telemetryName),
+        telemetryAttributes = telemetry.valuesAsStrings(),
+        delaySeconds = forwardingDelaySeconds,
+      )
+    } catch (e: Exception) {
+      log.error("Unexpected error from queuing staff sync for $staffId", e)
+      staffIdBufferRepository.deleteById(staffId)
+      throw e
+    }
+  }
+
+  suspend fun staffSyncRequested(message: InternalMessage<StaffSyncRequest>) {
+    val (staffId, telemetryName) = message.body
+    val telemetry: MutableMap<String, Any> = message.telemetryAttributes.toMutableMap()
+    // Remove first so any events arriving during this sync queue a fresh sync
+    staffIdBufferRepository.deleteById(staffId)
+    track(telemetryName, telemetry) {
+      val nomisStaff = nomisApiService.getStaffDetailsById(staffId)
+      dpsApiService.syncUpdateStaff(staffId, nomisStaff.toUpdateStaffRequest())
     }
   }
 }
+
+data class StaffSyncRequest(val staffId: Long, val telemetryName: String)
 
 fun StaffResponse.toCreateStaffRequest() = PrisonUserMigrationRequest(
   legacyStaffId = id,

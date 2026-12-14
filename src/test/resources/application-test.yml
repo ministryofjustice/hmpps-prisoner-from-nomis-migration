@@ -115,6 +115,8 @@ prisonerbalance:
   page:
     size: 10
 staff:
+  synchronisation:
+    forwardingDelaySeconds: 0
   complete-check:
     delay-seconds: 0
     retry-seconds: 0

@@ -300,6 +300,8 @@ personalrelationships:
     count: 9
 
 staff:
+  synchronisation:
+    forwardingDelaySeconds: 2
   complete-check:
     delay-seconds: 10
     count: 9
