@@ -21,7 +21,6 @@ fun modelDomain(name: String, testPackageName: String? = null, hasProductionVers
   packageName = name.replace("-", "."),
   testPackageName = testPackageName,
   url = "http://localhost/$name",
-  models = "ModelA,ModelB",
   hasProductionVersion = hasProductionVersion,
 )
 

@@ -8,7 +8,6 @@ data class ModelConfiguration(
   val name: String,
   val packageName: String,
   val url: String,
-  val models: String = "",
   val hasProductionVersion: Boolean = true,
 ) : Serializable {
   fun toBuildModelTaskName(): String = "build${name.kebabToPascalCase()}ApiModel"

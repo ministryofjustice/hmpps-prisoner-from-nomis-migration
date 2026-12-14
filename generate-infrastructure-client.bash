@@ -1,5 +1,5 @@
 #!/bin/bash
-IGNORE_FILE=openapi-generator-ignore-nomis-prisoner
+IGNORE_FILE=openapi-ignores/nomis-prisoner
 INFRA_DIR=src/main/kotlin/org/openapitools/client/infrastructure
 # enable generation of infrastructure client
 grep -v '/client/infrastructure' $IGNORE_FILE > temp && mv temp $IGNORE_FILE

@@ -112,7 +112,7 @@ class SelectTestsBehaviourTest : FixtureProjectTest() {
 
     @Test
     fun `on selects a spec without its own test suite by the test suites importing its models`() {
-      changed("openapi-generator-ignore-person-location")
+      changed("openapi-ignores/person-location")
 
       assertThat(selectTestsOn()).isEqualTo("""{"tests":["test"]}""")
     }
@@ -352,7 +352,7 @@ class SelectTestsBehaviourTest : FixtureProjectTest() {
         "openapi-specs/agency-registers-api-docs.json",
         "openapi-specs/person-location-api-docs.json",
         "openapi-specs/unknown-api-docs.json",
-        "openapi-generator-ignore-person-location",
+        "openapi-ignores/person-location",
         "unknown.txt",
       )
 
@@ -391,7 +391,7 @@ class SelectTestsBehaviourTest : FixtureProjectTest() {
         openapi-specs/agency-registers-api-docs.json                                                                  spec agency-registers                     testAgencyRegisters, test (no importers of the agency-registers model found)
         openapi-specs/person-location-api-docs.json                                                                   spec person-location                      test (imports the person-location model)
         openapi-specs/unknown-api-docs.json                                                                           spec unknown has no model                 none
-        openapi-generator-ignore-person-location                                                                      spec person-location                      test (imports the person-location model)
+        openapi-ignores/person-location                                                                               spec person-location                      test (imports the person-location model)
         unknown.txt                                                                                                   unclassified, runs everything             all
         """.trimIndent(),
       )

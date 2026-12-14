@@ -136,11 +136,7 @@ private fun Project.registerBuildModelTask(
     apiPackage.set(model.generatedApiPackage(packagePrefix))
     configOptions.set(generatorConfigOptions)
     val ignoreFile = file(model.spec.ignoreFile.value)
-    if (ignoreFile.exists()) {
-      ignoreFileOverride.set(ignoreFile)
-    } else {
-      globalProperties.set(mapOf("models" to model.models))
-    }
+    if (ignoreFile.exists()) ignoreFileOverride.set(ignoreFile)
     generateModelTests.set(false)
     generateModelDocumentation.set(false)
     mustRunAfter(model.toWriteJsonTaskName())

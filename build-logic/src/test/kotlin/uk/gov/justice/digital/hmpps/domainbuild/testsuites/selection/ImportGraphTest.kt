@@ -175,7 +175,7 @@ class ImportGraphTest {
     )
 
     assertThat(graph.importingTestSuites("openapi-specs/court-scheduler-api-docs.json")).containsOnlyKeys("testMovements")
-    assertThat(graph.importingTestSuites("openapi-generator-ignore-court-scheduler")).containsOnlyKeys("testMovements")
+    assertThat(graph.importingTestSuites("openapi-ignores/court-scheduler")).containsOnlyKeys("testMovements")
     assertThat(graph.importingTestSuites("openapi-specs/sentencing-adjustments-api-docs.json")).containsOnlyKeys("testSentencingAdjustments")
     assertThat(graph.importingTestSuites("openapi-specs/agency-registers-api-docs.json")).containsOnlyKeys("testAgencyRegisters", "test")
   }

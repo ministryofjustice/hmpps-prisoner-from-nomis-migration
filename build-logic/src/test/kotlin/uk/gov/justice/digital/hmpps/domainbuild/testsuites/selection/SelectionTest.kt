@@ -169,7 +169,7 @@ class SelectionTest {
 
     @Test
     fun `the generator ignore file of a shared spec runs everything`() {
-      assertThat(planWith("openapi-generator-ignore-nomis-prisoner", changed).selectedTestSuites).isEqualTo(allTestSuites)
+      assertThat(planWith("openapi-ignores/nomis-prisoner", changed).selectedTestSuites).isEqualTo(allTestSuites)
     }
   }
 }

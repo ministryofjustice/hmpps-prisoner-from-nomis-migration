@@ -98,7 +98,7 @@ operation also changes when what it inherits does: the spec's `security` or secu
 The test suites that import a changed schema's generated model, or the generated api of a changed operation's tag, are
 selected. If a shared package imports one, or nothing does, `test` is selected. Calls written as `.uri(...)` paths aren't
 mapped to operations. If the old version can't be read or either spec can't be parsed, everything runs, and so it does for
-a change to a shared spec's `openapi-generator-ignore-` file.
+a change to a shared spec's `openapi-ignores/` file.
 
 Anything the rules in `build-logic` don't recognise, or that is shared by all domains, selects every test suite.
 In CI the mode comes from the `TEST_SELECTION` repository variable (`off`, `shadow` or `on`, default `shadow`), and the

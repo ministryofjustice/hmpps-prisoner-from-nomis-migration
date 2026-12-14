@@ -69,7 +69,6 @@ val projectDomains = listOf(
     packageName = "activities",
     testPackageName = "activities",
     url = "https://activities-api-dev.prison.service.justice.gov.uk/v3/api-docs",
-    models = "ActivityMigrateRequest,ActivityMigrateResponse,AllocationMigrateRequest,AllocationMigrateResponse,AppointmentInstance,AppointmentMigrateRequest,NomisPayRate,NomisScheduleRule,Slot",
   ),
   domain(
     name = "agency-registers",
@@ -82,7 +81,6 @@ val projectDomains = listOf(
     packageName = "alerts",
     testPackageName = "alerts",
     url = "https://alerts-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-    models = "Alert,AlertCodeSummary,CreateAlert,ResyncAlert,ResyncedAlert,UpdateAlert",
   ),
   domain(
     name = "appointments",
@@ -106,7 +104,6 @@ val projectDomains = listOf(
     packageName = "casenotes",
     testPackageName = "casenotes",
     url = "https://dev.offender-case-notes.service.justice.gov.uk/v3/api-docs",
-    models = "Author,ErrorResponse,MoveCaseNotesRequest,SyncCaseNoteAmendmentRequest,SyncCaseNoteRequest,SyncResult",
   ),
   domain(
     name = "core-person",
@@ -149,7 +146,6 @@ val projectDomains = listOf(
     packageName = "locations",
     testPackageName = "locations",
     url = "https://locations-inside-prison-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-    models = "Capacity,Certification,ChangeHistory,ErrorResponse,LegacyLocation,NomisSyncLocationRequest,NonResidentialUsageDto",
   ),
   domain(
     name = "nomis-mapping-service",
@@ -220,7 +216,6 @@ val projectDomains = listOf(
     packageName = "taps",
     testPackageName = "movements.taps",
     url = "https://external-movements-api-dev.hmpps.service.justice.gov.uk/v3/api-docs",
-    models = "Address,NomisAudit,ScheduledTemporaryAbsenceRequest,SyncResponse,TapApplicationRequest,TapLocation,TapMovementRequest",
   ),
   domain(
     name = "transfer-schedule",

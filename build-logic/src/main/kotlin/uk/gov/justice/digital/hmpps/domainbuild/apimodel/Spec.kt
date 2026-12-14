@@ -2,13 +2,13 @@ package uk.gov.justice.digital.hmpps.domainbuild.apimodel
 
 import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 
-// A model's OpenAPI spec, named as in openapi-specs/<name>-api-docs.json and openapi-generator-ignore-<name>.
+// A model's OpenAPI spec, named as in openapi-specs/<name>-api-docs.json and openapi-ignores/<name>.
 @JvmInline
 value class Spec(val name: String) {
   val specFile get() = FilePath("openapi-specs/$name-api-docs.json")
 
-  // when it exists, it replaces the model's list of models to generate
-  val ignoreFile get() = FilePath("openapi-generator-ignore-$name")
+  // when it exists, it selects which files to generate; otherwise everything is generated
+  val ignoreFile get() = FilePath("openapi-ignores/$name")
 
   override fun toString() = name
 
@@ -25,4 +25,4 @@ value class Spec(val name: String) {
 val FilePath.spec get() = Spec.of(this)
 
 private val specFileRegex = "openapi-specs/(.+)-api-docs\\.json".toRegex()
-private val ignoreFileRegex = "openapi-generator-ignore-(.+)".toRegex()
+private val ignoreFileRegex = "openapi-ignores/(.+)".toRegex()
