@@ -7,6 +7,7 @@ import org.springframework.core.ParameterizedTypeReference
 import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.config.trackEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.csra.model.CsraSyncRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.csra.model.SyncResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.PrisonerBookingMovedDomainEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.PrisonerMergeDomainEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
@@ -18,10 +19,12 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.histo
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.SynchronisationMessageType
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.SynchronisationMessageType.RETRY_SYNCHRONISATION_MAPPING
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.CsraMappingDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.CsraGetDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.InternalMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationQueueService
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationType
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.Telemetry
+import java.time.LocalDateTime
 import java.util.UUID
 
 private const val TELEMETRY_PREFIX = "csra-synchronisation"
@@ -74,20 +77,7 @@ class CsraSyncService(
         telemetry["nomis-exists"] = "true"
         if (mapping == null) {
           telemetry["mapping-exists"] = "false"
-          csraDpsApiService.sync(event.offenderIdDisplay, CsraSyncRequest(nomisCsra.toDPSCsra()))
-            .apply {
-              if (!this.created) {
-                throw IllegalStateException("Csra ${event.bookingId} already exists in DPS")
-                // probably redundant as this just depends on sending a UUID
-              }
-              telemetry["dpsCsraId"] = this.csraReviewId.toString()
-              tryToCreateMapping(event, this.csraReviewId.toString(), telemetry)
-                .also { mappingCreateResult ->
-                  if (mappingCreateResult == MappingResponse.MAPPING_FAILED) {
-                    telemetry["mapping"] = "initial-failure"
-                  }
-                }
-            }
+          doCreate(event, nomisCsra, telemetry)
         } else {
           // CSRA has been replaced: Do an update to overwrite the old CSRA in DPS
           telemetry["mapping-exists"] = "true"
@@ -100,6 +90,25 @@ class CsraSyncService(
       }
     }
   }
+
+  private suspend fun doCreate(
+    event: AssessmentEvent,
+    nomisCsra: CsraGetDto,
+    telemetry: MutableMap<String, Any>,
+  ): SyncResult = csraDpsApiService.sync(event.offenderIdDisplay, CsraSyncRequest(nomisCsra.toDPSCsra()))
+    .apply {
+      if (!this.created) {
+        throw IllegalStateException("Csra ${event.bookingId} already exists in DPS")
+// probably redundant as this just depends on sending a UUID
+      }
+      telemetry["dpsCsraId"] = this.csraReviewId.toString()
+      tryToCreateMapping(event, this.csraReviewId.toString(), telemetry)
+        .also { mappingCreateResult ->
+          if (mappingCreateResult == MappingResponse.MAPPING_FAILED) {
+            telemetry["mapping"] = "initial-failure"
+          }
+        }
+    }
 
   suspend fun update(event: AssessmentEvent) {
     val telemetryName = "$TELEMETRY_PREFIX-updated"
@@ -189,6 +198,28 @@ class CsraSyncService(
     )
     track(telemetryName, telemetry) {
       csraMappingApiService.updateMappingsByNomisId(removedNomsNumber, nomsNumber)
+
+      // Also find any csras that have been copied to the new booking and sync them to DPS
+
+      // get from nomis for this booking id and where audit module name is 'MERGE', and no mapping exists
+      val mergeCsras = csraNomisApiService.getCsras(nomsNumber).csras
+        .filter { it.bookingId == bookingId && it.auditModuleName == "MERGE" }
+        .filter { csraMappingApiService.getMappingByNomisIdOrNull(it.bookingId, it.sequence) == null }
+      mergeCsras.forEach {
+        doCreate(
+          AssessmentEvent(
+            eventType = "prison-offender-events.prisoner.merged",
+            eventDatetime = LocalDateTime.now(),
+            offenderIdDisplay = nomsNumber,
+            bookingId = it.bookingId,
+            assessmentSeq = it.sequence,
+          ),
+          nomisCsra = it,
+          telemetry = telemetry,
+        )
+        telemetry["merge-csra-${it.sequence}-dpsCsraId"] = telemetry["dpsCsraId"]!!
+      }
+      telemetry.remove("dpsCsraId")
     }
   }
 
