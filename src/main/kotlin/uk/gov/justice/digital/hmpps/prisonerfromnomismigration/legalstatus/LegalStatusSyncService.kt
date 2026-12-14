@@ -4,6 +4,9 @@ import com.microsoft.applicationinsights.TelemetryClient
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.NomisBookingDeletedEvent
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.PrisonerBookingMovedDomainEvent
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.PrisonerMergeDomainEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.EventAudited
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
@@ -94,6 +97,35 @@ class LegalStatusSyncService(
   }.onFailure { e ->
     telemetryClient.trackEvent("$TELEMETRY_PREFIX-mapping-deleted-failed", telemetry)
     log.warn("Unable to delete mapping for imprisonment status booking ${event.bookingId}, sequence ${event.imprisonmentStatusSeq}. Please delete manually", e)
+  }
+
+  // TODO SDIT-4691 implement prisoner merge
+  fun prisonerMerged(event: PrisonerMergeDomainEvent) {
+    log.info(
+      "Received prisoner merged event for offenderNo {}, removedOffenderNo {}, bookingId {}",
+      event.additionalInformation.nomsNumber,
+      event.additionalInformation.removedNomsNumber,
+      event.additionalInformation.bookingId,
+    )
+  }
+
+  // TODO SDIT-4692 implement booking moved
+  fun prisonerBookingMoved(event: PrisonerBookingMovedDomainEvent) {
+    log.info(
+      "Received prisoner booking moved event for bookingId {} from {} to {}",
+      event.additionalInformation.bookingId,
+      event.additionalInformation.movedFromNomsNumber,
+      event.additionalInformation.movedToNomsNumber,
+    )
+  }
+
+  // TODO implement booking deleted
+  fun bookingDeleted(event: NomisBookingDeletedEvent) {
+    log.info(
+      "Received booking deleted event for bookingId {}, offenderNo {}",
+      event.bookingId,
+      event.offenderIdDisplay,
+    )
   }
 
   suspend fun retryCreateMapping(retryMessage: InternalMessage<ImprisonmentStatusMappingDto>) {

@@ -36,6 +36,9 @@ class LegalStatusEventListener(
               "OFFENDER_IMPRISON-STATUSES_INSERTED" -> syncService.imprisonmentStatusInserted(sqsMessage.Message.fromJson())
               "OFFENDER_IMPRISON-STATUSES_UPDATED" -> syncService.imprisonmentStatusUpdated(sqsMessage.Message.fromJson())
               "OFFENDER_IMPRISON-STATUSES_DELETED" -> syncService.imprisonmentStatusDeleted(sqsMessage.Message.fromJson())
+              "prison-offender-events.prisoner.merged" -> syncService.prisonerMerged(sqsMessage.Message.fromJson())
+              "prison-offender-events.prisoner.booking.moved" -> syncService.prisonerBookingMoved(sqsMessage.Message.fromJson())
+              "BOOKING-DELETED" -> syncService.bookingDeleted(sqsMessage.Message.fromJson())
               else -> log.info("Received a message I wasn't expecting {}", eventType)
             }
           } else {
