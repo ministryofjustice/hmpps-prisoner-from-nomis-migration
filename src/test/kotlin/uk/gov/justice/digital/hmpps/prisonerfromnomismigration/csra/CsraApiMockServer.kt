@@ -2,8 +2,10 @@ package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.csra
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.jsonResponse
+import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
 import com.github.tomakehurst.wiremock.client.WireMock.ok
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.put
@@ -78,11 +80,36 @@ class CsraApiMockServer : WireMockServer(WIREMOCK_PORT) {
     )
   }
 
+  fun stubSyncCsraCreate(offenderId: String, sequence: Int, dpsId: String) {
+    csraApi.stubFor(
+      post("/nomis-sync/sync/$offenderId")
+        .withRequestBody(matchingJsonPath("review.nomisSequence", equalTo(sequence.toString())))
+        .willReturn(
+          jsonResponse(
+            SyncResult(created = true, csraReviewId = UUID.fromString(dpsId)),
+            201,
+          ),
+        ),
+    )
+  }
+
   fun stubSyncCsraCreateError(offenderId: String) {
     csraApi.stubFor(
       post("/nomis-sync/sync/$offenderId").willReturn(status(500)),
     )
   }
+
+//   fun stubPost(
+//     offenderId: String,
+//    sequence: Int,
+//    dpsId: String,
+//  ) {
+//    csraApi.stubFor(
+//      post("/nomis-sync/sync/$offenderId")
+//        .withRequestBody(matchingJsonPath("review.nomisSequence", equalTo(sequence.toString())))
+//        .willReturn(jsonResponse(SyncResult(created = true, csraReviewId = UUID.fromString(dpsId)), 201)),
+//    )
+//  }
 
   fun stubSyncCsraUpdate(offenderId: String, dpsId: String) {
     csraApi.stubFor(

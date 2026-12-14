@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-11.2498.85d1ca4"
+    "version" : "2026-12-14.2500.671323e"
   },
   "servers" : [ {
     "url" : "https://nomis-prisoner-api-dev.prison.service.justice.gov.uk",
@@ -44045,6 +44045,11 @@
             "description" : "The user who created the CSRA",
             "example" : "NQP56Y"
           },
+          "auditModuleName" : {
+            "type" : [ "string", "null" ],
+            "description" : "The screen, api etc which created or updated the CSRA",
+            "example" : "OCDNOQUE"
+          },
           "reviewLevel" : {
             "description" : "The review CSRA level",
             "oneOf" : [ {
@@ -49742,13 +49747,13 @@
             "type" : [ "integer", "null" ],
             "format" : "int64"
           },
-          "txnEntrySeq" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
           "txnId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "txnEntrySeq" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "txnEntryDate" : {
             "type" : "string",
