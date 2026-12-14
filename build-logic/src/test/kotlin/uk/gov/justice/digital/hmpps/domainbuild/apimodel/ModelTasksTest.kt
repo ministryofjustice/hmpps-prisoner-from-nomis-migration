@@ -71,7 +71,7 @@ class ModelTasksTest {
 
   @Test
   fun `generate tasks use the package prefix, run one at a time and honour ignore file overrides`() {
-    project.file("openapi-generator-ignore-visit-balance").writeText("")
+    project.file("openapi-ignores/visit-balance").apply { parentFile.mkdirs() }.writeText("")
     evaluate(modelDomain("alerts"), modelDomain("visit-balance"))
 
     val alerts = project.tasks.getByName("buildAlertsApiModel") as GenerateTask
@@ -83,9 +83,9 @@ class ModelTasksTest {
     assertThat(visitBalance.mustRunAfter.getDependencies(visitBalance))
       .containsExactlyInAnyOrder(project.tasks.getByName("writeVisitBalanceJson"), alerts)
 
-    assertThat(alerts.globalProperties.get()).isEqualTo(mapOf("models" to "ModelA,ModelB"))
+    assertThat(alerts.globalProperties.get()).isEmpty()
     assertThat(alerts.ignoreFileOverride.isPresent).isFalse()
-    assertThat(visitBalance.ignoreFileOverride.get().asFile).isEqualTo(project.file("openapi-generator-ignore-visit-balance"))
+    assertThat(visitBalance.ignoreFileOverride.get().asFile).isEqualTo(project.file("openapi-ignores/visit-balance"))
     assertThat(visitBalance.globalProperties.get()).isEmpty()
   }
 

@@ -12,10 +12,10 @@ import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TestSuite
 class DomainTest {
   @Test
   fun `a url alone declares a model and no test suite`() {
-    val domain = domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost", models = "A,B", hasProductionVersion = false)
+    val domain = domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost", hasProductionVersion = false)
 
     assertThat(domain.model).isEqualTo(
-      ModelConfiguration(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost", models = "A,B", hasProductionVersion = false),
+      ModelConfiguration(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost", hasProductionVersion = false),
     )
     assertThat(domain.test).isNull()
   }

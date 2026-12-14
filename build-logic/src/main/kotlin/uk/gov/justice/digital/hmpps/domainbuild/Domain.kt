@@ -21,14 +21,13 @@ fun domain(
   packageName: String,
   testPackageName: String? = null,
   url: String? = null,
-  models: String = "",
   hasProductionVersion: Boolean = true,
 ): Domain {
   require(url != null || testPackageName != null) {
     "domain $name has neither a url nor a testPackageName, so it does nothing"
   }
   return Domain(
-    model = url?.let { ModelConfiguration(name, packageName, it, models, hasProductionVersion) },
+    model = url?.let { ModelConfiguration(name, packageName, it, hasProductionVersion) },
     test = testPackageName?.let { TestConfiguration(name, it, modelName = name.takeIf { url != null }) },
   )
 }

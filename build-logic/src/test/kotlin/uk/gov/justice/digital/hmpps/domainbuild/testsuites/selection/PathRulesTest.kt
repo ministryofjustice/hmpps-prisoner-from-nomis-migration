@@ -53,7 +53,7 @@ class PathRulesTest {
     ".gitignore",
     "docker-compose-test.yml",
     "openapi-specs/nomis-sync-api-docs.json",
-    "openapi-generator-ignore-nomis-sync",
+    "openapi-ignores/nomis-sync",
   )
   fun `paths that cannot affect the tests`(path: String) {
     assertThat(impact(path)).isInstanceOf(NoTestSuites::class.java)
@@ -88,8 +88,8 @@ class PathRulesTest {
     "build-logic/build.gradle.kts",
     "openapi-specs/nomis-prisoner-api-docs.json",
     "openapi-specs/nomis-mapping-service-api-docs.json",
-    "openapi-generator-ignore-nomis-prisoner",
-    "openapi-generator-ignore-nomis-mapping-service",
+    "openapi-ignores/nomis-prisoner",
+    "openapi-ignores/nomis-mapping-service",
   )
   fun `paths that affect every test suite`(path: String) {
     assertThat(impact(path)).isInstanceOf(AllTestSuites::class.java).isNotEqualTo(unclassified)
@@ -106,9 +106,9 @@ class PathRulesTest {
     "src/main/kotlin/<base>/movements/taps/TapService.kt,testTaps",
     "src/test/kotlin/<base>/movements/court/nested/CourtTest.kt,testCourtScheduler",
     "openapi-specs/alerts-api-docs.json,testAlerts",
-    "openapi-generator-ignore-alerts,testAlerts",
+    "openapi-ignores/alerts,testAlerts",
     "openapi-specs/agency-registers-api-docs.json,testAgencyRegisters",
-    "openapi-generator-ignore-visit-balance,testVisitBalance",
+    "openapi-ignores/visit-balance,testVisitBalance",
     "openapi-specs/property-api-docs.json,test",
   )
   fun `paths that affect one test suite`(path: String, task: String) {

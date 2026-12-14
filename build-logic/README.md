@@ -49,7 +49,7 @@ knows both.
 | source location | Where a Kotlin source file sits below the package prefix directory, such as `alerts/AlertsService.kt` (`SourceLocation`). |
 | domain, domain package | A business area (`Domain`, declared with `domain(...)` as a model, an own test suite, or both) and its top-level package. A domain's tests are in its own test suite, or in `test`. |
 | shared package | A top-level package used by every domain, such as `service` (`sharedPackages`). A change to it runs everything, and its imports aren't followed, except to find what a change to a shared spec affects. |
-| spec | A model's OpenAPI specification, `openapi-specs/<name>-api-docs.json`, with its optional `openapi-generator-ignore-<name>` (`Spec`). |
+| spec | A model's OpenAPI specification, `openapi-specs/<name>-api-docs.json`, with its optional `openapi-ignores/<name>` (`Spec`), which selects the files to generate. |
 | shared spec | A spec whose generated code every domain uses (`sharedSpecs`). A change to it selects the test suites that use what changed in it, found by `SpecDiff.kt`; everything runs if that can't be worked out, or if its generator ignore file changes. |
 | spec changes | The schemas (including those referring to a changed one) and operations of a spec that changed or were removed, ignoring descriptions and examples (`SpecChanges`). A schema is generated as a model class and an operation's tag as an api class (`GeneratedClass`). |
 | generated package | A package of code generated from a spec (`GeneratedPackage`). |
