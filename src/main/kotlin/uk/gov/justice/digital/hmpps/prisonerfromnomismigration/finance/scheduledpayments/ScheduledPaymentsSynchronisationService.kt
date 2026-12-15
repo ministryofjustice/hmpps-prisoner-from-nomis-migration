@@ -23,7 +23,6 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.InternalM
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.NotFoundException
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationQueueService
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.SynchronisationType
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -40,7 +39,6 @@ class ScheduledPaymentsSynchronisationService(
 
   private companion object {
     val log: Logger = LoggerFactory.getLogger(this::class.java)
-    val migrationDate: LocalDate = LocalDate.parse("2026-12-10")
   }
 
   suspend fun scheduledPaymentInserted(event: ScheduledPaymentEvent) {
@@ -83,24 +81,19 @@ class ScheduledPaymentsSynchronisationService(
       return
     }
     track("$TELEMETRY_PREFIX-updated", telemetry) {
+      val mapping = mappingService.getByNomisId(nomisId)
+      telemetry["dpsScheduledPaymentId"] = mapping.dpsId
       val nomisScheduledPayment = nomisApiService.getScheduledPayment(nomisId)
-      if (nomisScheduledPayment.endDate != null && nomisScheduledPayment.endDate <= migrationDate) {
-        telemetry["endDate"] = nomisScheduledPayment.endDate
-        telemetryClient.trackEvent("$TELEMETRY_PREFIX-updated-skipped-end-date-invalid", telemetry)
-      } else {
-        val mapping = mappingService.getByNomisId(nomisId)
-        telemetry["dpsScheduledPaymentId"] = mapping.dpsId
 
-        dpsApiService.updateScheduledPayment(
-          UUID.fromString(mapping.dpsId),
-          SyncUpdateSubscriptionRequest(
-            startDate = nomisScheduledPayment.startDate,
-            endDate = nomisScheduledPayment.endDate,
-            comment = nomisScheduledPayment.comment,
-            updatedBy = nomisScheduledPayment.lastModifiedBy ?: nomisScheduledPayment.createdBy,
-          ),
-        )
-      }
+      dpsApiService.updateScheduledPayment(
+        UUID.fromString(mapping.dpsId),
+        SyncUpdateSubscriptionRequest(
+          startDate = nomisScheduledPayment.startDate,
+          endDate = nomisScheduledPayment.endDate,
+          comment = nomisScheduledPayment.comment,
+          updatedBy = nomisScheduledPayment.lastModifiedBy ?: nomisScheduledPayment.createdBy,
+        ),
+      )
     }
   }
 
