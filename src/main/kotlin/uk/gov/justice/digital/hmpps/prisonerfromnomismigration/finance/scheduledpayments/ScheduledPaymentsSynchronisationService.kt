@@ -111,6 +111,23 @@ class ScheduledPaymentsSynchronisationService(
     )
   }
 
+  suspend fun resynchroniseUpdateScheduledPayment(scheduledPaymentId: Long) {
+    val mapping = mappingService.getByNomisIdOrNull(scheduledPaymentId)
+      ?: throw NotFoundException("mapping for scheduledPaymentId $scheduledPaymentId not found")
+    val nomisScheduledPayment = nomisApiService.getScheduledPaymentOrNull(scheduledPaymentId)
+      ?: throw NotFoundException("scheduledPaymentId $scheduledPaymentId not found")
+
+    dpsApiService.updateScheduledPayment(
+      UUID.fromString(mapping.dpsId),
+      SyncUpdateSubscriptionRequest(
+        startDate = nomisScheduledPayment.startDate,
+        endDate = nomisScheduledPayment.endDate,
+        comment = nomisScheduledPayment.comment,
+        updatedBy = nomisScheduledPayment.lastModifiedBy ?: nomisScheduledPayment.createdBy,
+      ),
+    )
+  }
+
   private suspend fun tryToCreateMapping(
     mapping: ScheduledPaymentMappingDto,
     telemetry: Map<String, Any>,
