@@ -88,13 +88,15 @@ internal class LegalStatusEventListenerTest(@Autowired private val jsonMapper: J
   fun `will call prisonerBookingMoved for a booking moved event`() {
     listener.onMessage(bookingMovedDomainEvent(bookingId = 12345, movedToNomsNumber = "A1234KT", movedFromNomsNumber = "A1000KT")).get()
 
-    verify(syncService).prisonerBookingMoved(
-      check {
-        assertThat(it.additionalInformation.bookingId).isEqualTo(12345)
-        assertThat(it.additionalInformation.movedToNomsNumber).isEqualTo("A1234KT")
-        assertThat(it.additionalInformation.movedFromNomsNumber).isEqualTo("A1000KT")
-      },
-    )
+    runBlocking {
+      verify(syncService).prisonerBookingMoved(
+        check {
+          assertThat(it.additionalInformation.bookingId).isEqualTo(12345)
+          assertThat(it.additionalInformation.movedToNomsNumber).isEqualTo("A1234KT")
+          assertThat(it.additionalInformation.movedFromNomsNumber).isEqualTo("A1000KT")
+        },
+      )
+    }
   }
 
   @Test
@@ -119,12 +121,14 @@ internal class LegalStatusEventListenerTest(@Autowired private val jsonMapper: J
   fun `will call bookingDeleted for a booking deleted event`() {
     listener.onMessage(bookingDeletedEvent(bookingId = 12345, offenderNo = "A1234KT")).get()
 
-    verify(syncService).bookingDeleted(
-      check {
-        assertThat(it.bookingId).isEqualTo(12345)
-        assertThat(it.offenderIdDisplay).isEqualTo("A1234KT")
-      },
-    )
+    runBlocking {
+      verify(syncService).bookingDeleted(
+        check {
+          assertThat(it.bookingId).isEqualTo(12345)
+          assertThat(it.offenderIdDisplay).isEqualTo("A1234KT")
+        },
+      )
+    }
   }
 
   @Test
