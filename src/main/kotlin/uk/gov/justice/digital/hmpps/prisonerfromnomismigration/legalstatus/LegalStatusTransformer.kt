@@ -24,6 +24,23 @@ fun ImprisonmentStatusResponse.toMigrationRequest() = SyncMigrationCreateImpriso
   comment = comment,
 )
 
+fun List<ImprisonmentStatusResponse>.toCreateImprisonmentStatusesRequest() = SyncMigrationCreateImprisonmentStatusesRequest(
+  imprisonmentStatuses = map { it.toCreateImprisonmentStatusesRequest() },
+)
+
+fun ImprisonmentStatusResponse.toCreateImprisonmentStatusesRequest() = SyncMigrationCreateImprisonmentStatusRequest(
+  nomisBookingId = bookingId,
+  nomisSequenceNumber = sequence,
+  prisonNumber = offenderNo,
+  prisonId = prisonId,
+  status = status.code,
+  createdBy = createdBy,
+  createdAt = createdAt,
+  updatedBy = updatedBy ?: createdBy,
+  updatedAt = updatedAt ?: createdAt,
+  comment = comment,
+)
+
 fun ImprisonmentStatusResponse.toSyncCreateRequest() = SyncCreateImprisonmentStatusRequest(
   prisonNumber = offenderNo,
   prisonId = prisonId,
