@@ -14,9 +14,9 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.springframework.beans.factory.annotation.Autowired
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.NomisIdentifierId
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddressesAndContactsRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAliasesAndIdentifiersRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonContact
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddressesAndContactsRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAliasesAndIdentifiersRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonContact
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressUsageMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressesAndContactsResponseBody
@@ -360,7 +360,7 @@ class CorePersonDataRepairResourceIntTest(
 
       @Test
       fun `will add existing CPR ids to the request sent to CPR`() {
-        val request: PrisonAddressesAndContactsRequest =
+        val request: SyncPrisonAddressesAndContactsRequest =
           CorePersonCprApiExtension.getRequestBody(WireMock.postRequestedFor(WireMock.urlPathEqualTo("/syscon-sync/addresses-contacts/$prisonNumber")))
 
         with(request.addresses.first()) {
@@ -376,10 +376,10 @@ class CorePersonDataRepairResourceIntTest(
           }
         }
         val phoneContact = request.contacts.first { it.nomisContactId == 30000L }
-        assertThat(phoneContact.type).isEqualTo(PrisonContact.Type.MOBILE)
+        assertThat(phoneContact.type).isEqualTo(SyncPrisonContact.Type.MOBILE)
         assertThat(phoneContact.cprContactId).isEqualTo("cpr-phone-30000")
         val emailContact = request.contacts.first { it.nomisContactId == 40000L }
-        assertThat(emailContact.type).isEqualTo(PrisonContact.Type.EMAIL)
+        assertThat(emailContact.type).isEqualTo(SyncPrisonContact.Type.EMAIL)
         assertThat(emailContact.cprContactId).isEqualTo("cpr-email-40000")
       }
 
@@ -428,7 +428,7 @@ class CorePersonDataRepairResourceIntTest(
 
       @Test
       fun `will send the request to CPR without any CPR ids`() {
-        val request: PrisonAddressesAndContactsRequest =
+        val request: SyncPrisonAddressesAndContactsRequest =
           CorePersonCprApiExtension.getRequestBody(WireMock.postRequestedFor(WireMock.urlPathEqualTo("/syscon-sync/addresses-contacts/$prisonNumber")))
 
         with(request.addresses.single()) {
@@ -600,7 +600,7 @@ class CorePersonDataRepairResourceIntTest(
 
       @Test
       fun `will not send any CPR ids when there are no existing mappings`() {
-        val request: PrisonAliasesAndIdentifiersRequest =
+        val request: SyncPrisonAliasesAndIdentifiersRequest =
           CorePersonCprApiExtension.getRequestBody(WireMock.postRequestedFor(WireMock.urlPathEqualTo("/syscon-sync/aliases-identifiers/$prisonNumber")))
 
         assertThat(request.aliases.map { it.cprAliasId }).containsOnlyNulls()
@@ -778,7 +778,7 @@ class CorePersonDataRepairResourceIntTest(
 
       @Test
       fun `will add existing CPR ids to the request sent to CPR`() {
-        val request: PrisonAliasesAndIdentifiersRequest =
+        val request: SyncPrisonAliasesAndIdentifiersRequest =
           CorePersonCprApiExtension.getRequestBody(WireMock.postRequestedFor(WireMock.urlPathEqualTo("/syscon-sync/aliases-identifiers/$prisonNumber")))
 
         val alias = request.aliases.single { it.nomisOffenderId == 10000L }

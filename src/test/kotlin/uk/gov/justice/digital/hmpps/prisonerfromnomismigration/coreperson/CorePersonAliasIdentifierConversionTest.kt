@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAlias
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAlias
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.CodeDescription
 
 class CorePersonAliasIdentifierConversionTest {
@@ -100,7 +100,7 @@ class CorePersonAliasIdentifierConversionTest {
     @ParameterizedTest
     @CsvSource("IOM,IMN", "ROM,ROU", "GBR,GBR")
     fun `will map NOMIS country to CPR country`(nomisCode: String, cprCode: String) {
-      assertThat(alias.copy(birthCountry = CodeDescription(nomisCode, nomisCode)).toPrisonAlias().birthCountry).isEqualTo(PrisonAlias.BirthCountry.valueOf(cprCode))
+      assertThat(alias.copy(birthCountry = CodeDescription(nomisCode, nomisCode)).toPrisonAlias().birthCountry).isEqualTo(SyncPrisonAlias.BirthCountry.valueOf(cprCode))
     }
   }
 

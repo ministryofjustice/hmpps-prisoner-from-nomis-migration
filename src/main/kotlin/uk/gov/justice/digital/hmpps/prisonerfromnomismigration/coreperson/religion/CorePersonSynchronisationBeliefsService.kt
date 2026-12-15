@@ -9,9 +9,9 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.CorePe
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.CorePersonNomisApiService
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.CorePersonSynchronisationMessageType.RETRY_SYNCHRONISATION_RELIGION_MAPPING
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.OffenderBeliefEvent
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonReligionHistory
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonReligionRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonReligionUpdateRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonReligionHistory
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonReligionRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonReligionUpdateRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconReligionResponseBody
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
@@ -93,7 +93,7 @@ class CorePersonSynchronisationBeliefsService(
     }
   }
 
-  suspend fun createBelief(telemetry: Telemetry, prisonerReligionHistory: PrisonReligionHistory, offenderIdDisplay: String, offenderBeliefId: Long) = track("$TELEMETRY_PREFIX-created", telemetry) {
+  suspend fun createBelief(telemetry: Telemetry, prisonerReligionHistory: SyncPrisonReligionHistory, offenderIdDisplay: String, offenderBeliefId: Long) = track("$TELEMETRY_PREFIX-created", telemetry) {
     prisonerReligionHistory.apply {
       corePersonCprApiService.syncCreateOffenderBelief(
         prisonNumber = offenderIdDisplay,
@@ -141,19 +141,19 @@ class CorePersonSynchronisationBeliefsService(
     mappingType = ReligionsMigrationMappingDto.MappingType.NOMIS_CREATED,
   )
 
-  suspend fun getNomisOffenderBelief(event: OffenderBeliefEvent): PrisonReligionHistory = getNomisOffenderBeliefs(event).first { it.nomisReligionId == event.offenderBeliefId.toString() }
+  suspend fun getNomisOffenderBelief(event: OffenderBeliefEvent): SyncPrisonReligionHistory = getNomisOffenderBeliefs(event).first { it.nomisReligionId == event.offenderBeliefId.toString() }
 
-  suspend fun getNomisOffenderBeliefs(event: OffenderBeliefEvent): List<PrisonReligionHistory> = corePersonNomisApiService.getOffenderReligions(event.offenderIdDisplay).mapIndexed { i, r ->
+  suspend fun getNomisOffenderBeliefs(event: OffenderBeliefEvent): List<SyncPrisonReligionHistory> = corePersonNomisApiService.getOffenderReligions(event.offenderIdDisplay).mapIndexed { i, r ->
     r.toPrisonReligionHistory(i == 0)
   }
 
-  suspend fun OffenderBelief.toPrisonReligionHistory(current: Boolean): PrisonReligionHistory = PrisonReligionHistory(
+  suspend fun OffenderBelief.toPrisonReligionHistory(current: Boolean): SyncPrisonReligionHistory = SyncPrisonReligionHistory(
     nomisReligionId = beliefId.toString(),
     current = current,
     comments = comments,
     startDate = startDate,
     endDate = endDate,
-    religionCode = PrisonReligionHistory.ReligionCode.valueOf(belief.code),
+    religionCode = SyncPrisonReligionHistory.ReligionCode.valueOf(belief.code),
     changeReasonKnown = changeReason ?: false,
     createDateTime = audit.createDatetime,
     createUserId = audit.createUsername,
@@ -161,9 +161,9 @@ class CorePersonSynchronisationBeliefsService(
     modifyUserId = audit.modifyUserId,
   )
 
-  suspend fun List<OffenderBelief>.toPrisonReligionUpdateRequest(offenderBeliefId: Long): PrisonReligionUpdateRequest = first { it.beliefId == offenderBeliefId }
+  suspend fun List<OffenderBelief>.toPrisonReligionUpdateRequest(offenderBeliefId: Long): SyncPrisonReligionUpdateRequest = first { it.beliefId == offenderBeliefId }
     .let {
-      PrisonReligionUpdateRequest(
+      SyncPrisonReligionUpdateRequest(
         comments = it.comments,
         // for an update we must have the modified by fields set
         modifyDateTime = it.audit.modifyDatetime!!,
@@ -217,12 +217,12 @@ class CorePersonSynchronisationBeliefsService(
   }
 }
 
-fun List<OffenderBelief>.toMigrateReligionsRequest(): PrisonReligionRequest = PrisonReligionRequest(
+fun List<OffenderBelief>.toMigrateReligionsRequest(): SyncPrisonReligionRequest = SyncPrisonReligionRequest(
   religions = mapIndexed { i, r ->
-    PrisonReligionHistory(
+    SyncPrisonReligionHistory(
       nomisReligionId = r.beliefId.toString(),
       current = i == 0,
-      religionCode = PrisonReligionHistory.ReligionCode.valueOf(r.belief.code),
+      religionCode = SyncPrisonReligionHistory.ReligionCode.valueOf(r.belief.code),
       startDate = r.startDate,
       endDate = r.endDate,
       comments = r.comments,

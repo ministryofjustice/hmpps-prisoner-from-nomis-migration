@@ -2,7 +2,7 @@ package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson
 
 import com.microsoft.applicationinsights.TelemetryClient
 import org.springframework.stereotype.Service
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonMerge
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonMerge
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.NomisBookingDeletedEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.NomisBookingReassignedEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.NomisBookingUpsertEvent
@@ -100,7 +100,7 @@ class CorePersonSynchronisationService(
     corePersonCprApiService.syncPrimaryName(prisonNumber, cprAliasId)
   }
 
-  private suspend fun constructPrisonMerge(prisonNumber: String, removedPrisonNumber: String): PrisonMerge {
+  private suspend fun constructPrisonMerge(prisonNumber: String, removedPrisonNumber: String): SyncPrisonMerge {
     val nomisAddressesAndContacts = corePersonNomisApiService.getCorePersonAddressesAndContacts(nomisPrisonNumber = prisonNumber)
     val addressesRequest = nomisAddressesAndContacts.toMappingsByNomisIdsRequest()
 
@@ -116,7 +116,7 @@ class CorePersonSynchronisationService(
         addressUsages = addressesRequest.addressUsages,
       ),
     )
-    return PrisonMerge(
+    return SyncPrisonMerge(
       removedPrisonNumber,
       nomisAddressesAndContacts.toMigrateAddressesAndContactsRequest(
         CorePersonAddressContactMappingsResult(

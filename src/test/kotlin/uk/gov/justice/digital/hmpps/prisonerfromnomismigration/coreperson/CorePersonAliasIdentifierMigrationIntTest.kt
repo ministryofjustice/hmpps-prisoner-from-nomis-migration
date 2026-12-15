@@ -27,9 +27,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.test.web.reactive.server.returnResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.NomisIdentifierId
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAlias
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAliasesAndIdentifiersRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonIdentifier
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAlias
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAliasesAndIdentifiersRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAliasMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconIdentifierMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.MigrationResult
@@ -190,24 +190,24 @@ class CorePersonAliasIdentifierMigrationIntTest(
 
       @Test
       fun `will transform and migrate aliases and identifiers into CPR`() {
-        val migrationRequest: PrisonAliasesAndIdentifiersRequest =
+        val migrationRequest: SyncPrisonAliasesAndIdentifiersRequest =
           CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/aliases-identifiers/$nomisPrisonNumber")))
 
         assertThat(migrationRequest.aliases).hasSize(2)
         with(migrationRequest.aliases.first()) {
           assertThat(nomisOffenderId).isEqualTo(10000L)
           assertThat(isPrimary).isTrue()
-          assertThat(titleCode).isEqualTo(PrisonAlias.TitleCode.MR)
+          assertThat(titleCode).isEqualTo(SyncPrisonAlias.TitleCode.MR)
           assertThat(firstName).isEqualTo("JOHN")
           assertThat(middleNames).isEqualTo("FRED JAMES")
           assertThat(lastName).isEqualTo("SMITH")
           assertThat(dateOfBirth).isEqualTo(LocalDate.parse("1980-01-01"))
-          assertThat(sexCode).isEqualTo(PrisonAlias.SexCode.M)
+          assertThat(sexCode).isEqualTo(SyncPrisonAlias.SexCode.M)
           assertThat(birthPlace).isEqualTo("LONDON")
-          assertThat(birthCountry).isEqualTo(PrisonAlias.BirthCountry.IMN)
-          assertThat(ethnicity).isEqualTo(PrisonAlias.Ethnicity.A1)
-          assertThat(suffix).isEqualTo(PrisonAlias.Suffix.Junior)
-          assertThat(nameType).isEqualTo(PrisonAlias.NameType.CN)
+          assertThat(birthCountry).isEqualTo(SyncPrisonAlias.BirthCountry.IMN)
+          assertThat(ethnicity).isEqualTo(SyncPrisonAlias.Ethnicity.A1)
+          assertThat(suffix).isEqualTo(SyncPrisonAlias.Suffix.Junior)
+          assertThat(nameType).isEqualTo(SyncPrisonAlias.NameType.CN)
           assertThat(createDateTime).isEqualTo(LocalDateTime.parse("2020-01-01T10:00:00"))
           assertThat(createUserId).isEqualTo("SYSTEM")
           assertThat(modifyDateTime).isEqualTo(LocalDateTime.parse("2021-01-01T10:00:00"))
@@ -388,7 +388,7 @@ class CorePersonAliasIdentifierMigrationIntTest(
 
       @Test
       fun `will only migrate aliases and identifiers into CPR once`() {
-        val migrationRequests: List<PrisonAliasesAndIdentifiersRequest> =
+        val migrationRequests: List<SyncPrisonAliasesAndIdentifiersRequest> =
           CorePersonCprApiExtension.getRequestBodies(postRequestedFor(urlPathEqualTo("/syscon-sync/aliases-identifiers/$nomisPrisonNumber")))
 
         assertThat(migrationRequests).hasSize(1)
@@ -487,7 +487,7 @@ class CorePersonAliasIdentifierMigrationIntTest(
 
       @Test
       fun `will transform and migrate prisoner into CPR`() {
-        val migrationRequest: PrisonAliasesAndIdentifiersRequest =
+        val migrationRequest: SyncPrisonAliasesAndIdentifiersRequest =
           CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/aliases-identifiers/$nomisPrisonNumber")))
 
         assertThat(migrationRequest.aliases).hasSize(2)

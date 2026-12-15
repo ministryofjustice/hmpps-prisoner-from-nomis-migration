@@ -26,10 +26,10 @@ import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.NomisIdentifierId
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAlias
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonContact
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonIdentifier
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonMerge
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAlias
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonContact
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonMerge
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressUsageMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressesAndContactsResponseBody
@@ -365,7 +365,7 @@ class CorePersonSynchronisationIntTest(
 
       @Test
       fun `will add existing CPR ids to the merge request`() {
-        val request: PrisonMerge =
+        val request: SyncPrisonMerge =
           CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/person/$offenderNo/merge")))
         assertThat(request.fromPrisonNumber).isEqualTo(removedOffenderNo)
         with(request.toPrisonAddressesAndContactsRequest) {
@@ -383,17 +383,17 @@ class CorePersonSynchronisationIntTest(
             }
           }
           val phoneContact = contacts.first { it.nomisContactId == 30000L }
-          assertThat(phoneContact.type).isEqualTo(PrisonContact.Type.MOBILE)
+          assertThat(phoneContact.type).isEqualTo(SyncPrisonContact.Type.MOBILE)
           assertThat(phoneContact.cprContactId).isEqualTo("cpr-phone-30000")
           val emailContact = contacts.first { it.nomisContactId == 40000L }
-          assertThat(emailContact.type).isEqualTo(PrisonContact.Type.EMAIL)
+          assertThat(emailContact.type).isEqualTo(SyncPrisonContact.Type.EMAIL)
           assertThat(emailContact.cprContactId).isEqualTo("cpr-email-40000")
         }
       }
 
       @Test
       fun `will send the NOMIS addresses and contacts to the merge request`() {
-        val request: PrisonMerge =
+        val request: SyncPrisonMerge =
           CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/person/$offenderNo/merge")))
         with(request.toPrisonAddressesAndContactsRequest) {
           assertThat(addresses.size).isEqualTo(1)
@@ -406,7 +406,7 @@ class CorePersonSynchronisationIntTest(
             }
             with(contacts.single()) {
               assertThat(nomisContactId).isEqualTo(20000L)
-              assertThat(type).isEqualTo(PrisonContact.Type.HOME)
+              assertThat(type).isEqualTo(SyncPrisonContact.Type.HOME)
               assertThat(value).isEqualTo("0114 123 4567")
             }
             assertThat(subBuildingName).isEqualTo("Flat 2")
@@ -416,17 +416,17 @@ class CorePersonSynchronisationIntTest(
             assertThat(postcode).isEqualTo("S1 1AA")
           }
           assertThat(contacts[0].nomisContactId).isEqualTo(30000L)
-          assertThat(contacts[0].type).isEqualTo(PrisonContact.Type.MOBILE)
+          assertThat(contacts[0].type).isEqualTo(SyncPrisonContact.Type.MOBILE)
           assertThat(contacts[0].value).isEqualTo("07700 900123")
           assertThat(contacts[1].nomisContactId).isEqualTo(40000L)
-          assertThat(contacts[1].type).isEqualTo(PrisonContact.Type.EMAIL)
+          assertThat(contacts[1].type).isEqualTo(SyncPrisonContact.Type.EMAIL)
           assertThat(contacts[1].value).isEqualTo("test@example.com")
         }
       }
 
       @Test
       fun `will add existing CPR alias and identifier ids to the merge request`() {
-        val request: PrisonMerge =
+        val request: SyncPrisonMerge =
           CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/person/$offenderNo/merge")))
         with(request.toPrisonAliasesAndIdentifiersRequest.aliases.single()) {
           assertThat(nomisOffenderId).isEqualTo(1L)
@@ -441,17 +441,17 @@ class CorePersonSynchronisationIntTest(
 
       @Test
       fun `will send the NOMIS aliases and identifiers to the merge request`() {
-        val request: PrisonMerge =
+        val request: SyncPrisonMerge =
           CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/person/$offenderNo/merge")))
         with(request.toPrisonAliasesAndIdentifiersRequest.aliases.single()) {
           assertThat(isPrimary).isTrue()
-          assertThat(titleCode).isEqualTo(PrisonAlias.TitleCode.MR)
+          assertThat(titleCode).isEqualTo(SyncPrisonAlias.TitleCode.MR)
           assertThat(firstName).isEqualTo("JOHN")
           assertThat(middleNames).isEqualTo("FRED JAMES")
           assertThat(lastName).isEqualTo("SMITH")
           assertThat(dateOfBirth).isEqualTo(LocalDate.parse("1980-01-01"))
           assertThat(birthPlace).isEqualTo("LONDON")
-          assertThat(sexCode).isEqualTo(PrisonAlias.SexCode.M)
+          assertThat(sexCode).isEqualTo(SyncPrisonAlias.SexCode.M)
           with(identifiers.single()) {
             assertThat(type).isEqualTo(PrisonIdentifier.Type.PNC)
             assertThat(value).isEqualTo("20/0071818T")
@@ -490,7 +490,7 @@ class CorePersonSynchronisationIntTest(
 
       @Test
       fun `will send the merge request without any CPR ids`() {
-        val request: PrisonMerge =
+        val request: SyncPrisonMerge =
           CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/person/$offenderNo/merge")))
 
         val toPrisonAddressesAndContactsRequest = request.toPrisonAddressesAndContactsRequest

@@ -18,18 +18,18 @@ import org.springframework.http.HttpStatus.BAD_REQUEST
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.CorePersonCprApiExtension.Companion.cprCorePersonServer
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.NomisIdentifierId
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddress
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddressUsage
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddressesAndContactsRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAlias
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAliasesAndIdentifiersRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonContact
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonIdentifier
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonIdentifiersRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonMerge
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonReligionHistory
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonReligionRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonReligionUpdateRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddress
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddressUsage
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddressesAndContactsRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAlias
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAliasesAndIdentifiersRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonContact
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonIdentifiersRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonMerge
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonReligionHistory
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonReligionRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonReligionUpdateRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressUsageMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAliasMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconIdentifierMapping
@@ -277,7 +277,7 @@ class CorePersonCprApiServiceTest(@Autowired private val apiService: CorePersonC
     fun `will call the migrate endpoint`() = runTest {
       cprCorePersonServer.stubMigrateCorePersonReligion("A1234BC")
 
-      apiService.migrateCorePersonReligion("A1234BC", PrisonReligionRequest(religions = listOf(prisonReligionRequest())))
+      apiService.migrateCorePersonReligion("A1234BC", SyncPrisonReligionRequest(religions = listOf(prisonReligionRequest())))
 
       cprCorePersonServer.verify(
         postRequestedFor(urlPathEqualTo("/syscon-sync/religion/A1234BC"))
@@ -290,7 +290,7 @@ class CorePersonCprApiServiceTest(@Autowired private val apiService: CorePersonC
     fun `will return the mappings`() = runTest {
       cprCorePersonServer.stubMigrateCorePersonReligion("A1234BC", nomisId = 1, cprId = "cpr-religion-1")
 
-      val response = apiService.migrateCorePersonReligion("A1234BC", PrisonReligionRequest(religions = listOf(prisonReligionRequest())))
+      val response = apiService.migrateCorePersonReligion("A1234BC", SyncPrisonReligionRequest(religions = listOf(prisonReligionRequest())))
 
       assertThat(response.prisonNumber).isEqualTo("A1234BC")
       assertThat(response.religionMappings.single().nomisReligionId).isEqualTo("1")
@@ -598,7 +598,7 @@ class CorePersonCprApiServiceTest(@Autowired private val apiService: CorePersonC
     fun `will call the sync endpoint`() = runTest {
       cprCorePersonServer.stubProcessPrisonMerge("A1234BC")
 
-      val response = apiService.processPrisonMerge("A1234BC", PrisonMerge(fromPrisonNumber = "B2345CD", toPrisonAddressesAndContactsRequest = PrisonAddressesAndContactsRequest(addresses = emptyList(), contacts = emptyList()), toPrisonAliasesAndIdentifiersRequest = PrisonAliasesAndIdentifiersRequest(aliases = emptyList())))
+      val response = apiService.processPrisonMerge("A1234BC", SyncPrisonMerge(fromPrisonNumber = "B2345CD", toPrisonAddressesAndContactsRequest = SyncPrisonAddressesAndContactsRequest(addresses = emptyList(), contacts = emptyList()), toPrisonAliasesAndIdentifiersRequest = SyncPrisonAliasesAndIdentifiersRequest(aliases = emptyList())))
 
       cprCorePersonServer.verify(
         postRequestedFor(urlPathEqualTo("/syscon-sync/person/A1234BC/merge"))
@@ -634,9 +634,9 @@ class CorePersonCprApiServiceTest(@Autowired private val apiService: CorePersonC
     }
   }
 
-  fun prisonReligionRequest() = PrisonReligionHistory(
+  fun prisonReligionRequest() = SyncPrisonReligionHistory(
     nomisReligionId = "1",
-    religionCode = PrisonReligionHistory.ReligionCode.BAPT,
+    religionCode = SyncPrisonReligionHistory.ReligionCode.BAPT,
     current = true,
     changeReasonKnown = true,
     comments = "This is a comment",
@@ -648,9 +648,9 @@ class CorePersonCprApiServiceTest(@Autowired private val apiService: CorePersonC
     modifyUserId = "FRED_ADM",
   )
 
-  fun prisonAliasesRequest() = PrisonAliasesAndIdentifiersRequest(
+  fun prisonAliasesRequest() = SyncPrisonAliasesAndIdentifiersRequest(
     aliases = listOf(
-      PrisonAlias(
+      SyncPrisonAlias(
         nomisOffenderId = 12345,
         isPrimary = true,
         firstName = "JOHN",
@@ -672,7 +672,7 @@ class CorePersonCprApiServiceTest(@Autowired private val apiService: CorePersonC
     ),
   )
 
-  fun prisonIdentifiersRequest() = PrisonIdentifiersRequest(
+  fun prisonIdentifiersRequest() = SyncPrisonIdentifiersRequest(
     identifiers = listOf(
       PrisonIdentifier(
         nomisIdentifierId = NomisIdentifierId(nomisOffenderId = 12345, nomisSequence = 1),
@@ -686,14 +686,14 @@ class CorePersonCprApiServiceTest(@Autowired private val apiService: CorePersonC
     ),
   )
 
-  fun prisonAddressesRequest() = PrisonAddressesAndContactsRequest(
+  fun prisonAddressesRequest() = SyncPrisonAddressesAndContactsRequest(
     addresses = listOf(
       prisonAddress(),
     ),
     contacts = emptyList(),
   )
 
-  fun prisonAddress() = PrisonAddress(
+  fun prisonAddress() = SyncPrisonAddress(
     nomisAddressId = 12345,
     isPrimary = true,
     addressUsage = emptyList(),
@@ -703,15 +703,15 @@ class CorePersonCprApiServiceTest(@Autowired private val apiService: CorePersonC
     createUserId = "joebiggs",
   )
 
-  fun prisonReligionUpdateRequest() = PrisonReligionUpdateRequest(
+  fun prisonReligionUpdateRequest() = SyncPrisonReligionUpdateRequest(
     comments = "This is a comment",
     modifyDateTime = LocalDateTime.parse("2020-11-01T04:05:00"),
     modifyUserId = "FRED_ADM",
   )
 
-  fun prisonPhoneRequest() = PrisonContact(
+  fun prisonPhoneRequest() = SyncPrisonContact(
     nomisContactId = 12345,
-    type = PrisonContact.Type.MOBILE,
+    type = SyncPrisonContact.Type.MOBILE,
     value = "07700 900123",
     extension = "123",
     createDateTime = LocalDateTime.parse("2019-11-01T04:05:00"),
@@ -721,9 +721,9 @@ class CorePersonCprApiServiceTest(@Autowired private val apiService: CorePersonC
   )
 }
 
-private fun prisonAddressUsage() = PrisonAddressUsage(
+private fun prisonAddressUsage() = SyncPrisonAddressUsage(
   nomisAddressUsageId = 12345,
-  addressUsageCode = PrisonAddressUsage.AddressUsageCode.CURFEW,
+  addressUsageCode = SyncPrisonAddressUsage.AddressUsageCode.CURFEW,
   isActive = true,
   createDateTime = LocalDateTime.parse("2024-01-01T10:00:00"),
   createUserId = "SYSTEM",

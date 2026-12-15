@@ -25,8 +25,8 @@ import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.test.web.reactive.server.returnResult
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddressesAndContactsRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonContact
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddressesAndContactsRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonContact
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressUsageMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconContactMapping
@@ -218,7 +218,7 @@ class CorePersonMigrationIntTest(
 
       @Test
       fun `will transform and migrate addresses and contacts into CPR`() {
-        val migrationRequest: PrisonAddressesAndContactsRequest =
+        val migrationRequest: SyncPrisonAddressesAndContactsRequest =
           CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/addresses-contacts/$nomisPrisonNumber")))
 
         assertThat(migrationRequest.addresses).hasSize(1)
@@ -231,7 +231,7 @@ class CorePersonMigrationIntTest(
           }
           with(contacts.single()) {
             assertThat(nomisContactId).isEqualTo(20000L)
-            assertThat(type).isEqualTo(PrisonContact.Type.HOME)
+            assertThat(type).isEqualTo(SyncPrisonContact.Type.HOME)
             assertThat(value).isEqualTo("0114 123 4567")
           }
           assertThat(subBuildingName).isEqualTo("Flat 2")
@@ -242,10 +242,10 @@ class CorePersonMigrationIntTest(
         }
         assertThat(migrationRequest.contacts).hasSize(2)
         assertThat(migrationRequest.contacts!![0].nomisContactId).isEqualTo(30000L)
-        assertThat(migrationRequest.contacts[0].type).isEqualTo(PrisonContact.Type.MOBILE)
+        assertThat(migrationRequest.contacts[0].type).isEqualTo(SyncPrisonContact.Type.MOBILE)
         assertThat(migrationRequest.contacts[0].value).isEqualTo("07700 900123")
         assertThat(migrationRequest.contacts[1].nomisContactId).isEqualTo(40000L)
-        assertThat(migrationRequest.contacts[1].type).isEqualTo(PrisonContact.Type.EMAIL)
+        assertThat(migrationRequest.contacts[1].type).isEqualTo(SyncPrisonContact.Type.EMAIL)
         assertThat(migrationRequest.contacts[1].value).isEqualTo("test@example.com")
       }
 
@@ -327,7 +327,7 @@ class CorePersonMigrationIntTest(
 
       @Test
       fun `will transform and migrate the address CPR`() {
-        val migrationRequests = CorePersonCprApiExtension.getRequestBodies<PrisonAddressesAndContactsRequest>(
+        val migrationRequests = CorePersonCprApiExtension.getRequestBodies<SyncPrisonAddressesAndContactsRequest>(
           postRequestedFor(
             urlPathEqualTo("/syscon-sync/addresses-contacts/$nomisPrisonNumber"),
           ),
@@ -464,7 +464,7 @@ class CorePersonMigrationIntTest(
 
       @Test
       fun `will transform and migrate addresses and contacts into CPR`() {
-        val migrationRequest: PrisonAddressesAndContactsRequest =
+        val migrationRequest: SyncPrisonAddressesAndContactsRequest =
           CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/addresses-contacts/$nomisPrisonNumber")))
 
         assertThat(migrationRequest.addresses).hasSize(1)
@@ -571,7 +571,7 @@ class CorePersonMigrationIntTest(
 
       @Test
       fun `will transform and migrate prisoners into CPR`() {
-        val migrationRequest: PrisonAddressesAndContactsRequest =
+        val migrationRequest: SyncPrisonAddressesAndContactsRequest =
           CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/addresses-contacts/$nomisPrisonNumber")))
 
         assertThat(migrationRequest.contacts).hasSize(2)

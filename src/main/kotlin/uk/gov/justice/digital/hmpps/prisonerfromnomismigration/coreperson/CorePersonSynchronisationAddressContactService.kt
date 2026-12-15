@@ -5,7 +5,7 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.config.trackEvent
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddressesAndContactsRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddressesAndContactsRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.ParentEntityNotFoundRetry
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
@@ -39,7 +39,7 @@ class CorePersonSynchronisationAddressContactService(
   private companion object {
     private val log: Logger = LoggerFactory.getLogger(this::class.java)
   }
-  private suspend fun prisonAddressesAndContactsRequest(prisonNumber: String): PrisonAddressesAndContactsRequest {
+  private suspend fun prisonAddressesAndContactsRequest(prisonNumber: String): SyncPrisonAddressesAndContactsRequest {
     val nomisAddressesAndContacts = corePersonNomisApiService.getCorePersonAddressesAndContacts(nomisPrisonNumber = prisonNumber)
     val existingMappings = corePersonAddressContactMappingService.getMappingsFromNomisIds(nomisAddressesAndContacts.toMappingsByNomisIdsRequest())
     return nomisAddressesAndContacts.toMigrateAddressesAndContactsRequest(existingMappings)
