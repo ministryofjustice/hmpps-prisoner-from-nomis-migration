@@ -1,11 +1,13 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus
 
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.containing
 import com.github.tomakehurst.wiremock.client.WireMock.delete
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder
+import com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
@@ -96,6 +98,19 @@ class LegalStatusMappingApiMockServer(private val jsonMapper: JsonMapper) {
 
   fun stubCreateMappingsFailureFollowedBySuccess() {
     mappingApi.stubMappingCreateFailureFollowedBySuccess(url = "/mapping/legal-status/batch")
+  }
+
+  // fails only the first batch containing the given DPS id, all other batches succeed
+  fun stubCreateMappingsFailureForDpsIdFollowedBySuccess(dpsId: UUID) {
+    stubCreateMappings()
+    mappingApi.stubFor(
+      post(urlPathEqualTo("/mapping/legal-status/batch"))
+        .withRequestBody(containing(dpsId.toString()))
+        .inScenario("Retry create batch for DPS id")
+        .whenScenarioStateIs(STARTED)
+        .willReturn(aResponse().withHeader("Content-Type", "application/json").withStatus(500))
+        .willSetStateTo("Batch create succeeds"),
+    )
   }
 
   fun stubDeleteByNomisId(nomisBookingId: Long = 12345L, nomisSequenceNumber: Int = 1, status: HttpStatus = HttpStatus.NO_CONTENT) {

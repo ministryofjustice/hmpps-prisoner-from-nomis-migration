@@ -24,6 +24,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.springframework.http.HttpStatus.NOT_FOUND
 import software.amazon.awssdk.services.sqs.SqsAsyncClient
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.bookingDeletedEvent
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.bookingMovedDomainEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.mergeDomainEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.LegalStatusDpsApiExtension.Companion.dpsLegalStatusServer
@@ -939,6 +941,495 @@ class LegalStatusSyncIntTest(
             check {
               assertThat(it["duplicateNomisBookingId"]).isEqualTo(bookingId.toString())
               assertThat(it["duplicateNomisSequenceNumber"]).isEqualTo(nomisSequence.toString())
+              assertThat(it["duplicateDpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
+              assertThat(it["existingDpsImprisonmentStatusId"]).isEqualTo("00000000-0000-0000-0000-000000000001")
+            },
+            isNull(),
+          )
+        }
+      }
+    }
+  }
+
+  @Nested
+  @DisplayName("prison-offender-events.prisoner.booking.moved")
+  inner class PrisonerBookingMoved {
+    private val movedFromOffenderNo = "A1000KT"
+    private val movedToOffenderNo = offenderNo
+    private val remainingBookingId = 99999L
+    private val nomisSequence = 1L
+    private val movedFromDpsImprisonmentStatusId: UUID = UUID.fromString("00000000-0000-0000-0000-000000000002")
+
+    @BeforeEach
+    fun setUp() {
+      nomisApiMock.stubGetImprisonmentStatuses(
+        offenderNo = movedFromOffenderNo,
+        response = listOf(
+          imprisonmentStatusResponse(bookingId = remainingBookingId, sequence = nomisSequence, offenderNo = movedFromOffenderNo),
+        ),
+      )
+      nomisApiMock.stubGetImprisonmentStatuses(
+        offenderNo = movedToOffenderNo,
+        response = listOf(
+          imprisonmentStatusResponse(bookingId = bookingId, sequence = nomisSequence, offenderNo = movedToOffenderNo),
+        ),
+      )
+    }
+
+    private fun stubDpsCreateForBothPrisoners() {
+      dpsApiMock.stubMigrateImprisonmentStatuses(
+        movedFromOffenderNo,
+        syncMigrationBulkCreateImprisonmentStatusesResponse(
+          nomisBookingId = remainingBookingId,
+          nomisSequenceNumber = nomisSequence,
+          dpsId = movedFromDpsImprisonmentStatusId,
+        ),
+      )
+      dpsApiMock.stubMigrateImprisonmentStatuses(
+        movedToOffenderNo,
+        syncMigrationBulkCreateImprisonmentStatusesResponse(
+          nomisBookingId = bookingId,
+          nomisSequenceNumber = nomisSequence,
+          dpsId = dpsImprisonmentStatusId,
+        ),
+      )
+    }
+
+    private fun sendBookingMovedEvent() = legalStatusOffenderEventsQueue.sendMessage(
+      bookingMovedDomainEvent(bookingId = bookingId, movedToNomsNumber = movedToOffenderNo, movedFromNomsNumber = movedFromOffenderNo),
+    )
+
+    @Nested
+    inner class HappyPath {
+      @BeforeEach
+      fun setUp() {
+        stubDpsCreateForBothPrisoners()
+        mappingApiMock.stubCreateMappings()
+
+        sendBookingMovedEvent().also { waitForAnyProcessingToComplete("legalstatus-synchronisation-booking-moved-success") }
+      }
+
+      @Test
+      fun `will retrieve the NOMIS imprisonment statuses for both prisoners`() {
+        nomisApi.verify(getRequestedFor(urlPathEqualTo("/prisoners/$movedFromOffenderNo/imprisonment-statuses")))
+        nomisApi.verify(getRequestedFor(urlPathEqualTo("/prisoners/$movedToOffenderNo/imprisonment-statuses")))
+      }
+
+      @Test
+      fun `will send the moved from prisoner's remaining imprisonment statuses to DPS`() {
+        val request: SyncMigrationCreateImprisonmentStatusesRequest =
+          getRequestBody(postRequestedFor(urlPathEqualTo("/sync/migration/$movedFromOffenderNo")))
+        with(request.imprisonmentStatuses.single()) {
+          assertThat(nomisBookingId).isEqualTo(remainingBookingId)
+          assertThat(nomisSequenceNumber).isEqualTo(nomisSequence)
+          assertThat(prisonNumber).isEqualTo(movedFromOffenderNo)
+        }
+      }
+
+      @Test
+      fun `will send the moved to prisoner's imprisonment statuses to DPS`() {
+        val request: SyncMigrationCreateImprisonmentStatusesRequest =
+          getRequestBody(postRequestedFor(urlPathEqualTo("/sync/migration/$movedToOffenderNo")))
+        with(request.imprisonmentStatuses.single()) {
+          assertThat(nomisBookingId).isEqualTo(bookingId)
+          assertThat(nomisSequenceNumber).isEqualTo(nomisSequence)
+          assertThat(prisonNumber).isEqualTo(movedToOffenderNo)
+        }
+      }
+
+      @Test
+      fun `will create the mappings for both prisoners`() {
+        mappingApiMock.verify(
+          postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch"))
+            .withRequestBodyJsonPath("$[0].dpsId", movedFromDpsImprisonmentStatusId.toString())
+            .withRequestBodyJsonPath("$[0].nomisBookingId", remainingBookingId)
+            .withRequestBodyJsonPath("$[0].mappingType", "NOMIS_CREATED"),
+        )
+        mappingApiMock.verify(
+          postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch"))
+            .withRequestBodyJsonPath("$[0].dpsId", dpsImprisonmentStatusId.toString())
+            .withRequestBodyJsonPath("$[0].nomisBookingId", bookingId)
+            .withRequestBodyJsonPath("$[0].mappingType", "NOMIS_CREATED"),
+        )
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("legalstatus-synchronisation-booking-moved-success"),
+          check {
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["movedFromOffenderNo"]).isEqualTo(movedFromOffenderNo)
+            assertThat(it["movedToOffenderNo"]).isEqualTo(movedToOffenderNo)
+            assertThat(it["movedFromImprisonmentStatusCount"]).isEqualTo("1")
+            assertThat(it["movedToImprisonmentStatusCount"]).isEqualTo("1")
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    inner class DpsFailure {
+      @BeforeEach
+      fun setUp() {
+        dpsApiMock.stubMigrateImprisonmentStatuses(movedFromOffenderNo, status = 500)
+
+        sendBookingMovedEvent()
+        await untilCallTo { dlqClient.countAllMessagesOnQueue(dlqUrl).get() } matches { it == 1 }
+      }
+
+      @Test
+      fun `will track telemetry for the failure`() {
+        verify(telemetryClient, atLeastOnce()).trackEvent(
+          eq("legalstatus-synchronisation-booking-moved-error"),
+          check {
+            assertThat(it["movedFromOffenderNo"]).isEqualTo(movedFromOffenderNo)
+            assertThat(it["movedToOffenderNo"]).isEqualTo(movedToOffenderNo)
+            assertThat(it["error"]).startsWith("500 Internal Server Error")
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will not create any mappings`() {
+        mappingApiMock.verify(0, postRequestedFor(anyUrl()))
+      }
+    }
+
+    @Nested
+    inner class MappingFailures {
+      @BeforeEach
+      fun setUp() {
+        stubDpsCreateForBothPrisoners()
+      }
+
+      @Nested
+      inner class FailureAndRecovery {
+        @BeforeEach
+        fun setUp() {
+          mappingApiMock.stubCreateMappingsFailureForDpsIdFollowedBySuccess(dpsImprisonmentStatusId)
+
+          sendBookingMovedEvent().also { waitForAnyProcessingToComplete("legalstatus-synchronisation-booking-moved-success") }
+        }
+
+        @Test
+        fun `will repeat the whole booking moved sync including the DPS calls`() {
+          dpsApiMock.verify(2, postRequestedFor(urlPathEqualTo("/sync/migration/$movedFromOffenderNo")))
+          dpsApiMock.verify(2, postRequestedFor(urlPathEqualTo("/sync/migration/$movedToOffenderNo")))
+        }
+
+        @Test
+        fun `will eventually create the mappings`() {
+          mappingApiMock.verify(4, postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch")))
+        }
+
+        @Test
+        fun `will track telemetry for the failure and the success`() {
+          verify(telemetryClient).trackEvent(
+            eq("legalstatus-synchronisation-booking-moved-error"),
+            check {
+              assertThat(it["movedFromOffenderNo"]).isEqualTo(movedFromOffenderNo)
+              assertThat(it["movedToOffenderNo"]).isEqualTo(movedToOffenderNo)
+            },
+            isNull(),
+          )
+          verify(telemetryClient).trackEvent(
+            eq("legalstatus-synchronisation-booking-moved-success"),
+            check {
+              assertThat(it["movedFromImprisonmentStatusCount"]).isEqualTo("1")
+              assertThat(it["movedToImprisonmentStatusCount"]).isEqualTo("1")
+            },
+            isNull(),
+          )
+        }
+      }
+
+      @Nested
+      inner class DuplicateDetected {
+        @BeforeEach
+        fun setUp() {
+          mappingApiMock.stubCreateMappingsConflict(
+            DuplicateMappingErrorResponse(
+              moreInfo = DuplicateErrorContentObject(
+                duplicate = imprisonmentStatusMapping(
+                  nomisBookingId = bookingId,
+                  nomisSequenceNumber = nomisSequence.toInt(),
+                  dpsId = dpsImprisonmentStatusId,
+                ),
+                existing = imprisonmentStatusMapping(
+                  nomisBookingId = bookingId,
+                  nomisSequenceNumber = nomisSequence.toInt(),
+                  dpsId = UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                ),
+              ),
+              errorCode = 1409,
+              status = DuplicateMappingErrorResponse.Status._409_CONFLICT,
+              userMessage = "Duplicate mapping",
+            ),
+          )
+
+          sendBookingMovedEvent().also { waitForAnyProcessingToComplete("legalstatus-synchronisation-booking-moved-success") }
+        }
+
+        @Test
+        fun `will update DPS only once for each prisoner`() {
+          dpsApiMock.verify(1, postRequestedFor(urlPathEqualTo("/sync/migration/$movedFromOffenderNo")))
+          dpsApiMock.verify(1, postRequestedFor(urlPathEqualTo("/sync/migration/$movedToOffenderNo")))
+        }
+
+        @Test
+        fun `will not retry the mappings`() {
+          mappingApiMock.verify(2, postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch")))
+        }
+
+        @Test
+        fun `will track duplicate telemetry`() {
+          verify(telemetryClient, atLeastOnce()).trackEvent(
+            eq("from-nomis-sync-legalstatus-duplicate"),
+            check {
+              assertThat(it["duplicateNomisBookingId"]).isEqualTo(bookingId.toString())
+              assertThat(it["existingDpsImprisonmentStatusId"]).isEqualTo("00000000-0000-0000-0000-000000000001")
+            },
+            isNull(),
+          )
+        }
+      }
+    }
+  }
+
+  @Nested
+  @DisplayName("BOOKING-DELETED")
+  inner class BookingDeleted {
+    private val remainingBookingId = 99999L
+    private val nomisSequence = 1L
+
+    @BeforeEach
+    fun setUp() {
+      nomisApiMock.stubGetImprisonmentStatuses(
+        offenderNo = offenderNo,
+        response = listOf(
+          imprisonmentStatusResponse(bookingId = remainingBookingId, sequence = nomisSequence, offenderNo = offenderNo),
+        ),
+      )
+    }
+
+    private fun stubDpsCreate() = dpsApiMock.stubMigrateImprisonmentStatuses(
+      offenderNo,
+      syncMigrationBulkCreateImprisonmentStatusesResponse(
+        nomisBookingId = remainingBookingId,
+        nomisSequenceNumber = nomisSequence,
+        dpsId = dpsImprisonmentStatusId,
+      ),
+    )
+
+    private fun sendBookingDeletedEvent() = legalStatusOffenderEventsQueue.sendMessage(
+      bookingDeletedEvent(bookingId = bookingId, offenderNo = offenderNo),
+    )
+
+    @Nested
+    inner class HappyPath {
+      @BeforeEach
+      fun setUp() {
+        stubDpsCreate()
+        mappingApiMock.stubCreateMappings()
+
+        sendBookingDeletedEvent().also { waitForAnyProcessingToComplete("legalstatus-synchronisation-booking-deleted-success") }
+      }
+
+      @Test
+      fun `will retrieve the NOMIS imprisonment statuses for the prisoner`() {
+        nomisApi.verify(getRequestedFor(urlPathEqualTo("/prisoners/$offenderNo/imprisonment-statuses")))
+      }
+
+      @Test
+      fun `will send the prisoner's remaining imprisonment statuses to DPS once`() {
+        dpsApiMock.verify(1, postRequestedFor(urlPathEqualTo("/sync/migration/$offenderNo")))
+        val request: SyncMigrationCreateImprisonmentStatusesRequest =
+          getRequestBody(postRequestedFor(urlPathEqualTo("/sync/migration/$offenderNo")))
+        with(request.imprisonmentStatuses.single()) {
+          assertThat(nomisBookingId).isEqualTo(remainingBookingId)
+          assertThat(nomisSequenceNumber).isEqualTo(nomisSequence)
+          assertThat(prisonNumber).isEqualTo(offenderNo)
+        }
+      }
+
+      @Test
+      fun `will create the mappings`() {
+        mappingApiMock.verify(
+          postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch"))
+            .withRequestBodyJsonPath("$[0].dpsId", dpsImprisonmentStatusId.toString())
+            .withRequestBodyJsonPath("$[0].nomisBookingId", remainingBookingId)
+            .withRequestBodyJsonPath("$[0].nomisSequenceNumber", nomisSequence)
+            .withRequestBodyJsonPath("$[0].mappingType", "NOMIS_CREATED"),
+        )
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("legalstatus-synchronisation-booking-deleted-success"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["imprisonmentStatusCount"]).isEqualTo("1")
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    inner class NoRemainingImprisonmentStatuses {
+      @BeforeEach
+      fun setUp() {
+        nomisApiMock.stubGetImprisonmentStatuses(offenderNo = offenderNo, response = emptyList())
+        dpsApiMock.stubMigrateImprisonmentStatuses(
+          offenderNo,
+          SyncMigrationBulkCreateImprisonmentStatusesResponse(createdImprisonmentStatusIds = emptyList()),
+        )
+        mappingApiMock.stubCreateMappings()
+
+        sendBookingDeletedEvent().also { waitForAnyProcessingToComplete("legalstatus-synchronisation-booking-deleted-success") }
+      }
+
+      @Test
+      fun `will send an empty list to DPS to remove all imprisonment statuses`() {
+        dpsApiMock.verify(
+          postRequestedFor(urlPathEqualTo("/sync/migration/$offenderNo"))
+            .withRequestBodyJsonPath("imprisonmentStatuses.size()", "0"),
+        )
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("legalstatus-synchronisation-booking-deleted-success"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["imprisonmentStatusCount"]).isEqualTo("0")
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
+    inner class DpsFailure {
+      @BeforeEach
+      fun setUp() {
+        dpsApiMock.stubMigrateImprisonmentStatuses(offenderNo, status = 500)
+
+        sendBookingDeletedEvent()
+        await untilCallTo { dlqClient.countAllMessagesOnQueue(dlqUrl).get() } matches { it == 1 }
+      }
+
+      @Test
+      fun `will track telemetry for the failure`() {
+        verify(telemetryClient, atLeastOnce()).trackEvent(
+          eq("legalstatus-synchronisation-booking-deleted-error"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["error"]).startsWith("500 Internal Server Error")
+          },
+          isNull(),
+        )
+      }
+
+      @Test
+      fun `will not create any mappings`() {
+        mappingApiMock.verify(0, postRequestedFor(anyUrl()))
+      }
+    }
+
+    @Nested
+    inner class MappingFailures {
+      @BeforeEach
+      fun setUp() {
+        stubDpsCreate()
+      }
+
+      @Nested
+      inner class FailureAndRecovery {
+        @BeforeEach
+        fun setUp() {
+          mappingApiMock.stubCreateMappingsFailureFollowedBySuccess()
+
+          sendBookingDeletedEvent().also { waitForAnyProcessingToComplete("legalstatus-synchronisation-booking-deleted-success") }
+        }
+
+        @Test
+        fun `will repeat the whole sync including the DPS call`() {
+          dpsApiMock.verify(2, postRequestedFor(urlPathEqualTo("/sync/migration/$offenderNo")))
+        }
+
+        @Test
+        fun `will eventually create the mappings`() {
+          mappingApiMock.verify(2, postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch")))
+        }
+
+        @Test
+        fun `will track telemetry for the failure and the success`() {
+          verify(telemetryClient).trackEvent(
+            eq("legalstatus-synchronisation-booking-deleted-error"),
+            check { assertThat(it["offenderNo"]).isEqualTo(offenderNo) },
+            isNull(),
+          )
+          verify(telemetryClient).trackEvent(
+            eq("legalstatus-synchronisation-booking-deleted-success"),
+            check {
+              assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+              assertThat(it["imprisonmentStatusCount"]).isEqualTo("1")
+            },
+            isNull(),
+          )
+        }
+      }
+
+      @Nested
+      inner class DuplicateDetected {
+        @BeforeEach
+        fun setUp() {
+          mappingApiMock.stubCreateMappingsConflict(
+            DuplicateMappingErrorResponse(
+              moreInfo = DuplicateErrorContentObject(
+                duplicate = imprisonmentStatusMapping(
+                  nomisBookingId = remainingBookingId,
+                  nomisSequenceNumber = nomisSequence.toInt(),
+                  dpsId = dpsImprisonmentStatusId,
+                ),
+                existing = imprisonmentStatusMapping(
+                  nomisBookingId = remainingBookingId,
+                  nomisSequenceNumber = nomisSequence.toInt(),
+                  dpsId = UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                ),
+              ),
+              errorCode = 1409,
+              status = DuplicateMappingErrorResponse.Status._409_CONFLICT,
+              userMessage = "Duplicate mapping",
+            ),
+          )
+
+          sendBookingDeletedEvent().also { waitForAnyProcessingToComplete("legalstatus-synchronisation-booking-deleted-success") }
+        }
+
+        @Test
+        fun `will update DPS only once`() {
+          dpsApiMock.verify(1, postRequestedFor(urlPathEqualTo("/sync/migration/$offenderNo")))
+        }
+
+        @Test
+        fun `will not retry the mappings`() {
+          mappingApiMock.verify(1, postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch")))
+        }
+
+        @Test
+        fun `will track duplicate telemetry`() {
+          verify(telemetryClient).trackEvent(
+            eq("from-nomis-sync-legalstatus-duplicate"),
+            check {
+              assertThat(it["duplicateNomisBookingId"]).isEqualTo(remainingBookingId.toString())
               assertThat(it["duplicateDpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
               assertThat(it["existingDpsImprisonmentStatusId"]).isEqualTo("00000000-0000-0000-0000-000000000001")
             },

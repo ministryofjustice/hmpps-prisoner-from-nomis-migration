@@ -119,23 +119,28 @@ class LegalStatusSyncService(
     }
   }
 
-  // TODO SDIT-4692 implement booking moved
-  fun prisonerBookingMoved(event: PrisonerBookingMovedDomainEvent) {
-    log.info(
-      "Received prisoner booking moved event for bookingId {} from {} to {}",
-      event.additionalInformation.bookingId,
-      event.additionalInformation.movedFromNomsNumber,
-      event.additionalInformation.movedToNomsNumber,
+  suspend fun prisonerBookingMoved(event: PrisonerBookingMovedDomainEvent) {
+    val movedFromOffenderNo = event.additionalInformation.movedFromNomsNumber
+    val movedToOffenderNo = event.additionalInformation.movedToNomsNumber
+    val telemetry = telemetryOf(
+      "bookingId" to event.additionalInformation.bookingId,
+      "movedFromOffenderNo" to movedFromOffenderNo,
+      "movedToOffenderNo" to movedToOffenderNo,
     )
+    track("$TELEMETRY_PREFIX-booking-moved", telemetry) {
+      telemetry["movedFromImprisonmentStatusCount"] = synchronisePrisonerImprisonmentStatuses(movedFromOffenderNo)
+      telemetry["movedToImprisonmentStatusCount"] = synchronisePrisonerImprisonmentStatuses(movedToOffenderNo)
+    }
   }
 
-  // TODO implement booking deleted
-  fun bookingDeleted(event: NomisBookingDeletedEvent) {
-    log.info(
-      "Received booking deleted event for bookingId {}, offenderNo {}",
-      event.bookingId,
-      event.offenderIdDisplay,
+  suspend fun bookingDeleted(event: NomisBookingDeletedEvent) {
+    val telemetry = telemetryOf(
+      "bookingId" to event.bookingId,
+      "offenderNo" to event.offenderIdDisplay,
     )
+    track("$TELEMETRY_PREFIX-booking-deleted", telemetry) {
+      telemetry["imprisonmentStatusCount"] = synchronisePrisonerImprisonmentStatuses(event.offenderIdDisplay)
+    }
   }
 
   // sync version of LegalStatusMigrationService.migrateNomisEntity, used by merge, booking moved and booking deleted
