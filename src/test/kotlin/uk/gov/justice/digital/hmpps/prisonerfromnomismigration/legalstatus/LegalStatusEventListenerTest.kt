@@ -73,13 +73,15 @@ internal class LegalStatusEventListenerTest(@Autowired private val jsonMapper: J
   fun `will call prisonerMerged for a prisoner merged event`() {
     listener.onMessage(mergeDomainEvent(bookingId = 12345, offenderNo = "A1234KT", removedOffenderNo = "A1000KT")).get()
 
-    verify(syncService).prisonerMerged(
-      check {
-        assertThat(it.additionalInformation.bookingId).isEqualTo(12345)
-        assertThat(it.additionalInformation.nomsNumber).isEqualTo("A1234KT")
-        assertThat(it.additionalInformation.removedNomsNumber).isEqualTo("A1000KT")
-      },
-    )
+    runBlocking {
+      verify(syncService).prisonerMerged(
+        check {
+          assertThat(it.additionalInformation.bookingId).isEqualTo(12345)
+          assertThat(it.additionalInformation.nomsNumber).isEqualTo("A1234KT")
+          assertThat(it.additionalInformation.removedNomsNumber).isEqualTo("A1000KT")
+        },
+      )
+    }
   }
 
   @Test

@@ -37,4 +37,12 @@ class LegalStatusDpsApiService(@Qualifier("legalStatusDpsApiWebClient") private 
   suspend fun migrateImprisonmentStatuses(prisonNumber: String, request: SyncMigrationCreateImprisonmentStatusesRequest): SyncMigrationBulkCreateImprisonmentStatusesResponse = migrationApi.prepare(migrationApi.syncMigrationCreateImprisonmentStatusesRequestConfig(prisonNumber, request))
     .retrieve()
     .awaitBodyOrLogAndRethrowBadRequest()
+
+  // version of the create by prison number that is used by merge, booking move and booking deletion
+  suspend fun createImprisonmentStatuses(
+    prisonNumber: String,
+    request: SyncMigrationCreateImprisonmentStatusesRequest,
+  ): SyncMigrationBulkCreateImprisonmentStatusesResponse = migrationApi.prepare(migrationApi.syncMigrationCreateImprisonmentStatusesRequestConfig(prisonNumber, request))
+    .retrieve()
+    .awaitBodyOrLogAndRethrowBadRequest()
 }

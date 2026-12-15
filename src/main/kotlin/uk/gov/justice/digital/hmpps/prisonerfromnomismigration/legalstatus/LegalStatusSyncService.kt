@@ -8,11 +8,13 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.NomisBooking
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.PrisonerBookingMovedDomainEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.PrisonerMergeDomainEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.EventAudited
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.SuccessOrDuplicate
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.trackEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.valuesAsStrings
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.model.SyncMigrationCreateImprisonmentStatusesRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.SynchronisationMessageType.RETRY_SYNCHRONISATION_MAPPING
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ImprisonmentStatusMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.service.InternalMessage
@@ -99,14 +101,22 @@ class LegalStatusSyncService(
     log.warn("Unable to delete mapping for imprisonment status booking ${event.bookingId}, sequence ${event.imprisonmentStatusSeq}. Please delete manually", e)
   }
 
-  // TODO SDIT-4691 implement prisoner merge
-  fun prisonerMerged(event: PrisonerMergeDomainEvent) {
-    log.info(
-      "Received prisoner merged event for offenderNo {}, removedOffenderNo {}, bookingId {}",
-      event.additionalInformation.nomsNumber,
-      event.additionalInformation.removedNomsNumber,
-      event.additionalInformation.bookingId,
+  suspend fun prisonerMerged(event: PrisonerMergeDomainEvent) {
+    val offenderNo = event.additionalInformation.nomsNumber
+    val removedOffenderNo = event.additionalInformation.removedNomsNumber
+    val telemetry = telemetryOf(
+      "offenderNo" to offenderNo,
+      "removedOffenderNo" to removedOffenderNo,
+      "bookingId" to event.additionalInformation.bookingId,
     )
+    track("$TELEMETRY_PREFIX-merge", telemetry) {
+      // the removed prisoner no longer exists in NOMIS so send an empty list to remove all their imprisonment statuses
+      dpsApiService.createImprisonmentStatuses(
+        removedOffenderNo,
+        SyncMigrationCreateImprisonmentStatusesRequest(imprisonmentStatuses = emptyList()),
+      )
+      telemetry["imprisonmentStatusCount"] = synchronisePrisonerImprisonmentStatuses(offenderNo)
+    }
   }
 
   // TODO SDIT-4692 implement booking moved
@@ -128,9 +138,32 @@ class LegalStatusSyncService(
     )
   }
 
+  // sync version of LegalStatusMigrationService.migrateNomisEntity, used by merge, booking moved and booking deleted
+  // returns the number of imprisonment statuses synchronised
+  suspend fun synchronisePrisonerImprisonmentStatuses(offenderNo: String): Int {
+    val imprisonmentStatuses = nomisApiService.getImprisonmentStatuses(offenderNo)
+    val response =
+      dpsApiService.createImprisonmentStatuses(offenderNo, imprisonmentStatuses.toCreateImprisonmentStatusesRequest())
+    val mappings = response.createdImprisonmentStatusIds.map {
+      ImprisonmentStatusMappingDto(
+        dpsId = it.dpsId,
+        nomisBookingId = it.nomisBookingId,
+        nomisSequenceNumber = it.nomisSequenceNumber.toInt(),
+        mappingType = ImprisonmentStatusMappingDto.MappingType.NOMIS_CREATED,
+      )
+    }
+    // if fails this will force a retry of the whole batch, which is acceptable as it is all idempotent
+    createMappings(mappings)
+    return mappings.size
+  }
+
   suspend fun retryCreateMapping(retryMessage: InternalMessage<ImprisonmentStatusMappingDto>) {
     createMapping(retryMessage.body)
     telemetryClient.trackEvent("$TELEMETRY_PREFIX-mapping-created", retryMessage.telemetryAttributes)
+  }
+
+  private suspend fun createMappings(mappings: List<ImprisonmentStatusMappingDto>) {
+    mappingApiService.createMappings(mappings).takeIf { it.isError }?.also { trackDuplicate(it) }
   }
 
   private suspend fun tryToCreateMapping(mapping: ImprisonmentStatusMappingDto, telemetry: Map<String, Any>) {
@@ -148,23 +181,25 @@ class LegalStatusSyncService(
   }
 
   private suspend fun createMapping(mapping: ImprisonmentStatusMappingDto) {
-    mappingApiService.createMapping(mapping).takeIf { it.isError }?.also {
-      with(it.errorResponse!!.moreInfo) {
-        telemetryClient.trackEvent(
-          "from-nomis-sync-legalstatus-duplicate",
-          telemetryOf(
-            "duplicateNomisBookingId" to duplicate.nomisBookingId,
-            "duplicateNomisSequenceNumber" to duplicate.nomisSequenceNumber,
-            "duplicateDpsImprisonmentStatusId" to duplicate.dpsId,
-          ).apply {
-            existing?.let {
-              put("existingNomisBookingId", it.nomisBookingId)
-              put("existingNomisSequenceNumber", it.nomisSequenceNumber)
-              put("existingDpsImprisonmentStatusId", it.dpsId)
-            }
-          },
-        )
-      }
+    mappingApiService.createMapping(mapping).takeIf { it.isError }?.also { trackDuplicate(it) }
+  }
+
+  private fun trackDuplicate(result: SuccessOrDuplicate<ImprisonmentStatusMappingDto>) {
+    with(result.errorResponse!!.moreInfo) {
+      telemetryClient.trackEvent(
+        "from-nomis-sync-legalstatus-duplicate",
+        telemetryOf(
+          "duplicateNomisBookingId" to duplicate.nomisBookingId,
+          "duplicateNomisSequenceNumber" to duplicate.nomisSequenceNumber,
+          "duplicateDpsImprisonmentStatusId" to duplicate.dpsId,
+        ).apply {
+          existing?.let {
+            put("existingNomisBookingId", it.nomisBookingId)
+            put("existingNomisSequenceNumber", it.nomisSequenceNumber)
+            put("existingDpsImprisonmentStatusId", it.dpsId)
+          }
+        },
+      )
     }
   }
 }
