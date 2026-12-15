@@ -13,4 +13,16 @@ class DomainBuildBehaviourTest : FixtureProjectTest() {
 
     assertThat(runner("selectTests").buildAndFail().output).contains("Cannot add task 'writeAgencyRegistersJson' as a task with that name already exists")
   }
+
+  @Test
+  fun `checkTestSuites passes when every test can be selected, and fails naming a test that can't, with the configuration cache`() {
+    runner("checkTestSuites", "--configuration-cache").build()
+
+    val unselectableTest = addTestInPackageWithTestSuitesBelowIt()
+
+    repeat(2) {
+      assertThat(runner("checkTestSuites", "--configuration-cache").buildAndFail().output)
+        .contains("$unselectableTest: run by test, but a change to it selects testMovementsTaps")
+    }
+  }
 }

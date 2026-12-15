@@ -64,6 +64,15 @@ class TestTasksTest {
   }
 
   @Test
+  fun `check and every test task depend on checkTestSuites`() {
+    evaluate(modelDomain("alerts", testPackageName = "alerts"))
+
+    listOf("check", "test", "testAlerts").forEach {
+      assertThat(project.tasks.getByName(it).taskDependencies.getDependencies(null)).describedAs(it).contains(project.tasks.getByName("checkTestSuites"))
+    }
+  }
+
+  @Test
   fun `test excludes the separate test packages`() {
     evaluate(modelDomain("alerts", testPackageName = "alerts"), modelDomain("nomis-prisoner"), modelDomain("visit-balance", testPackageName = "visitbalances"))
 

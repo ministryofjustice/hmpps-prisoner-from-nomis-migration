@@ -2,7 +2,8 @@
 
 The `uk.gov.justice.digital.hmpps.domain-build` plugin. For each domain declared with `domain(...)` it creates the
 tasks for its API client model, if it has one (`apimodel/ModelTasks.kt`), and its own test suite, if it has one
-(`testsuites/TestTasks.kt`). It also works out which test suites a change needs (`selectTests` and `explainSelectTests`). How to
+(`testsuites/TestTasks.kt`). It also works out which test suites a change needs (`selectTests` and `explainSelectTests`), and checks that a change to
+any test selects the test suite that runs it (`checkTestSuites`, which `check` and every test task depend on). How to
 use them is in the [main README](../README.md#generating-api-client-models); this page is for changing the code.
 
 The `domain(...)` entries are data and live in the root `build.gradle.kts`; everything that processes them lives
@@ -27,15 +28,17 @@ knows both.
 
 1. `testsuites/selection/SelectTestsTask.kt`: the task reads the changed files (from `--changed-files` or git) and the mode.
 2. `Selection.kt`, `selectWithSources`: builds the import graph (`ImportGraph.kt`) from the Kotlin sources, each read by
-   `KotlinSourceFile.kt`. If that fails, everything runs.
+   `KotlinSourceFile.kt`. If that fails, everything runs. From the same sources it finds the unselectable tests
+   (`UnselectableTests.kt`).
 3. `Selection.kt`, `select`: classifies each changed file by its path (`PathRules.kt`), narrows a changed shared spec to
    the test suites using what changed in it (`SpecDiff.kt`, with the old version from `GitDiff.kt`), then adds the test suites that
    import it from the graph. Everything runs if `--run-all` is set, there are no changed files, or a file affects every
    test suite. What this repository's paths and packages mean, such as the shared packages, is in `SelectionPolicy.kt`.
 4. `SelectionPlan.kt`: the result. `SelectionReport.kt` prints it as a GitHub matrix, a markdown summary (shadow and on mode)
    or a text table (`explainSelectTests`).
-5. Any other failure in `selectTests` in shadow or on mode (not `explainSelectTests`) prints every test suite and writes a
-   warning to the summary file.
+5. In shadow or on mode without `--run-all`, `selectTests` then fails if there are unselectable tests. Any other failure
+   in `selectTests` in shadow or on mode (not `explainSelectTests`) prints every test suite and writes a warning to the
+   summary file.
 
 ## Glossary
 
@@ -58,5 +61,7 @@ knows both.
 | importing test suite | A test suite selected only because it imports the changed file or spec, with the reason (a `SelectedTestSuite.Importing`, with a `reason`). |
 | import graph | Each import of the application's code by a file in a domain package, with the importing file's test suite (`ImportGraph`), built from the imports in `src/main/kotlin` and `src/test/kotlin`. Queried for the test suites importing a changed file, other than the file's own. |
 | import target | What an import names (`ImportTarget.kt`): the files declaring it (`DeclaringFiles`); else a generated class of a spec (`ImportedGeneratedClass`), or for a wildcard import the whole generated package (`ImportedGeneratedPackage`); else its top-level package, as a wildcard import (`WholePackage`) or a name no parsed declaration matches, such as one from a deleted file or one the regexes missed (`UndeclaredName`), which any changed file in the package selects. |
-| selection plan | The selected test suites, every test suite, the classified files and, when everything runs, why (`SelectionPlan`). |
+| selection plan | The selected test suites, every test suite, the classified files, when everything runs, why, and the unselectable tests (`SelectionPlan`). |
+| running test suite | The test suite whose task filter runs a test class, from its declared package (`ProjectTestSuites.testSuiteRunning`). |
+| unselectable test | A test file whose running test suite a change to it would not select, such as one directly in `movements` (`UnselectableTest`). `checkTestSuites` and `selectTests` fail on one. |
 | mode | `off` prints every test suite; `shadow` prints every test suite and writes what it would run; `on` prints only the selected test suites and writes what it runs (`SelectionMode`). |

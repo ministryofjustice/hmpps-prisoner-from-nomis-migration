@@ -17,7 +17,8 @@ typealias ReadSpecChanges = (Spec) -> SpecChanges?
 /**
  * Plans the test suites [changedFiles] need, using an import graph built from the sources [readSources] returns and
  * the changes [readSpecChanges] finds in changed shared specs. If the graph can't be built, or has no imports at all
- * (a sign the parsing failed), everything runs rather than risking a missed test suite.
+ * (a sign the parsing failed), everything runs rather than risking a missed test suite. The plan also has the
+ * [UnselectableTest]s in the sources, none if they can't be read.
  */
 fun selectWithSources(
   changedFiles: List<FilePath>,
@@ -26,8 +27,10 @@ fun selectWithSources(
   readSources: () -> Map<FilePath, String>,
   readSpecChanges: ReadSpecChanges,
 ): SelectionPlan {
-  val graph = runCatching { buildGraphWithImports(readSources(), suites) }
-  return select(changedFiles, runAll, suites, graph, readSpecChanges)
+  val sources = runCatching(readSources)
+  val graph = sources.mapCatching { buildGraphWithImports(it, suites) }
+  val unselectableTests = sources.map { findUnselectableTests(it, suites) }.getOrDefault(emptyList())
+  return select(changedFiles, runAll, suites, graph, readSpecChanges).copy(unselectableTests = unselectableTests)
 }
 
 private fun buildGraphWithImports(sources: Map<FilePath, String>, suites: ProjectTestSuites) = ImportGraph.build(sources, suites)

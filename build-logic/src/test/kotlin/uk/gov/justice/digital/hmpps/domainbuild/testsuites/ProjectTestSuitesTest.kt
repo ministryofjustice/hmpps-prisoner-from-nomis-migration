@@ -98,6 +98,19 @@ class ProjectTestSuitesTest {
   }
 
   @Test
+  fun `the test suite running a package is that of the longest test package containing it, else test`() {
+    val project = project(suiteOnly("movements-taps", "movements.taps"), suiteOnly("alerts", "alerts"))
+
+    assertThat(project.testSuiteRunning("prefix.alerts")).isEqualTo(TestSuite("testAlerts"))
+    assertThat(project.testSuiteRunning("prefix.movements.taps.nested")).isEqualTo(TestSuite("testMovementsTaps"))
+    assertThat(project.testSuiteRunning("prefix.movements")).isEqualTo(TestSuite.DEFAULT)
+    assertThat(project.testSuiteRunning("prefix.movements.court")).isEqualTo(TestSuite.DEFAULT)
+    assertThat(project.testSuiteRunning("other.alerts")).isEqualTo(TestSuite.DEFAULT)
+    assertThat(project.testSuiteRunning("prefix")).isEqualTo(TestSuite.DEFAULT)
+    assertThat(project.testSuiteRunning(null)).isEqualTo(TestSuite.DEFAULT)
+  }
+
+  @Test
   fun `the test suites below a package are those of the test packages inside it, in order`() {
     val project = project(suiteOnly("movements-taps", "movements.taps"), suiteOnly("movements-court", "movements.court"), suiteOnly("alerts", "alerts"))
 
