@@ -22,9 +22,9 @@ import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.NomisIdentifierId
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAlias
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonIdentifier
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonIdentifiersRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAlias
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonIdentifiersRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAliasMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconIdentifierMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.countAllMessagesOnDLQQueue
@@ -137,7 +137,7 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
 
       @Test
       fun `will replace all the identifiers in CPR`() {
-        val request: PrisonIdentifiersRequest = CorePersonCprApiExtension.getRequestBody(putRequestedFor(urlPathEqualTo(replaceIdentifiersUrl)))
+        val request: SyncPrisonIdentifiersRequest = CorePersonCprApiExtension.getRequestBody(putRequestedFor(urlPathEqualTo(replaceIdentifiersUrl)))
         assertThat(request.identifiers).hasSize(2)
         with(request.identifiers[0]) {
           assertThat(nomisIdentifierId).isEqualTo(NomisIdentifierId(offenderId, 1))
@@ -202,7 +202,7 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
 
       @Test
       fun `will pass the existing CPR identifier ids to CPR`() {
-        val request: PrisonIdentifiersRequest = CorePersonCprApiExtension.getRequestBody(putRequestedFor(urlPathEqualTo(replaceIdentifiersUrl)))
+        val request: SyncPrisonIdentifiersRequest = CorePersonCprApiExtension.getRequestBody(putRequestedFor(urlPathEqualTo(replaceIdentifiersUrl)))
         assertThat(request.identifiers.map { it.nomisIdentifierId!!.nomisSequence to it.cprIdentifierId }).containsExactly(
           1 to "cpr-identifier-1",
           2 to null,
@@ -242,7 +242,7 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
 
       @Test
       fun `will replace the identifiers in CPR with an empty list`() {
-        val request: PrisonIdentifiersRequest = CorePersonCprApiExtension.getRequestBody(putRequestedFor(urlPathEqualTo(replaceIdentifiersUrl)))
+        val request: SyncPrisonIdentifiersRequest = CorePersonCprApiExtension.getRequestBody(putRequestedFor(urlPathEqualTo(replaceIdentifiersUrl)))
         assertThat(request.identifiers).isEmpty()
       }
 
@@ -600,17 +600,17 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
 
       @Test
       fun `will create the alias in CPR without any identifiers`() {
-        val request: PrisonAlias = CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo(createAliasUrl)))
+        val request: SyncPrisonAlias = CorePersonCprApiExtension.getRequestBody(postRequestedFor(urlPathEqualTo(createAliasUrl)))
         with(request) {
           assertThat(nomisOffenderId).isEqualTo(offenderId)
           assertThat(cprAliasId).isNull()
           assertThat(isPrimary).isTrue()
-          assertThat(titleCode).isEqualTo(PrisonAlias.TitleCode.MR)
+          assertThat(titleCode).isEqualTo(SyncPrisonAlias.TitleCode.MR)
           assertThat(firstName).isEqualTo("JOHN")
           assertThat(middleNames).isEqualTo("FRED JAMES")
           assertThat(lastName).isEqualTo("SMITH")
           assertThat(dateOfBirth).isEqualTo(LocalDate.parse("1980-01-01"))
-          assertThat(sexCode).isEqualTo(PrisonAlias.SexCode.M)
+          assertThat(sexCode).isEqualTo(SyncPrisonAlias.SexCode.M)
           assertThat(birthPlace).isEqualTo("LONDON")
           assertThat(createDateTime).isEqualTo(LocalDateTime.parse("2020-01-01T10:00:00"))
           assertThat(createUserId).isEqualTo("SYSTEM")
@@ -875,7 +875,7 @@ class CorePersonSynchronisationAliasIdentifierIntTest(
 
       @Test
       fun `will update the alias in CPR without any identifiers`() {
-        val request: PrisonAlias = CorePersonCprApiExtension.getRequestBody(putRequestedFor(urlPathEqualTo(updateAliasUrl)))
+        val request: SyncPrisonAlias = CorePersonCprApiExtension.getRequestBody(putRequestedFor(urlPathEqualTo(updateAliasUrl)))
         with(request) {
           assertThat(nomisOffenderId).isEqualTo(offenderId)
           assertThat(cprAliasId).isEqualTo(this@OffenderUpdated.cprAliasId)

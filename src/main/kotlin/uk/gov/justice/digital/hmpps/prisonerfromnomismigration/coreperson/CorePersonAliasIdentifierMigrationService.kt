@@ -6,9 +6,9 @@ import org.springframework.stereotype.Service
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.NomisIdentifierId
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAlias
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAliasesAndIdentifiersRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonIdentifier
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAlias
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAliasesAndIdentifiersRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAliasesAndIdentifiersResponseBody
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.MigrationContext
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.trackEvent
@@ -102,7 +102,7 @@ class CorePersonAliasIdentifierMigrationService(
   override fun parseContextMapping(json: String): MigrationMessage<*, CorePersonAliasIdentifierMappingsDto> = jsonMapper.readValue(json)
 }
 
-internal fun List<CoreOffender>.toMigrateAliasesAndIdentifiersRequest(existingMappings: CorePersonAliasIdentifierMappingsResult = emptyAliasIdentifierMappingsResult()): PrisonAliasesAndIdentifiersRequest = PrisonAliasesAndIdentifiersRequest(aliases = map { it.toPrisonAlias(existingMappings) })
+internal fun List<CoreOffender>.toMigrateAliasesAndIdentifiersRequest(existingMappings: CorePersonAliasIdentifierMappingsResult = emptyAliasIdentifierMappingsResult()): SyncPrisonAliasesAndIdentifiersRequest = SyncPrisonAliasesAndIdentifiersRequest(aliases = map { it.toPrisonAlias(existingMappings) })
 
 internal fun emptyAliasIdentifierMappingsResult(): CorePersonAliasIdentifierMappingsResult = CorePersonAliasIdentifierMappingsResult(aliases = emptyList(), identifiers = emptyList())
 
@@ -111,21 +111,21 @@ internal fun List<CoreOffender>.toMappingsByNomisIdsRequest(): CorePersonAliasId
   identifiers = flatMap { alias -> alias.identifiers.map { IdentifierByNomisIdRequest(nomisId = it.offenderId, nomisSequence = it.sequence.toInt()) } },
 )
 
-internal fun CoreOffender.toPrisonAlias(existingMappings: CorePersonAliasIdentifierMappingsResult = emptyAliasIdentifierMappingsResult()): PrisonAlias = PrisonAlias(
+internal fun CoreOffender.toPrisonAlias(existingMappings: CorePersonAliasIdentifierMappingsResult = emptyAliasIdentifierMappingsResult()): SyncPrisonAlias = SyncPrisonAlias(
   nomisOffenderId = offenderId,
   cprAliasId = existingMappings.aliases.firstOrNull { it.nomisOffenderId == offenderId }?.cprId,
   isPrimary = workingName,
-  titleCode = title?.let { PrisonAlias.TitleCode.entries.fromCode(it.code.mapTitleCode(), "title") },
+  titleCode = title?.let { SyncPrisonAlias.TitleCode.entries.fromCode(it.code.mapTitleCode(), "title") },
   firstName = firstName,
   middleNames = listOfNotNull(middleName1, middleName2).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null },
   lastName = lastName,
   dateOfBirth = dateOfBirth,
-  sexCode = sex?.let { PrisonAlias.SexCode.entries.fromCode(it.code.mapSexCode(), "sex") },
+  sexCode = sex?.let { SyncPrisonAlias.SexCode.entries.fromCode(it.code.mapSexCode(), "sex") },
   birthPlace = birthPlace,
-  birthCountry = birthCountry?.let { PrisonAlias.BirthCountry.entries.fromCode(it.code.mapBirthCountryCode(), "birth country") },
-  ethnicity = ethnicity?.let { PrisonAlias.Ethnicity.entries.fromCode(it.code.mapEthnicityCode(), "ethnicity") },
-  suffix = suffix?.let { PrisonAlias.Suffix.entries.fromCode(it.code.mapSuffixCode(), "suffix") },
-  nameType = nameType?.let { PrisonAlias.NameType.entries.fromCode(it.code.mapNameTypeCode(), "name type") },
+  birthCountry = birthCountry?.let { SyncPrisonAlias.BirthCountry.entries.fromCode(it.code.mapBirthCountryCode(), "birth country") },
+  ethnicity = ethnicity?.let { SyncPrisonAlias.Ethnicity.entries.fromCode(it.code.mapEthnicityCode(), "ethnicity") },
+  suffix = suffix?.let { SyncPrisonAlias.Suffix.entries.fromCode(it.code.mapSuffixCode(), "suffix") },
+  nameType = nameType?.let { SyncPrisonAlias.NameType.entries.fromCode(it.code.mapNameTypeCode(), "name type") },
   identifiers = identifiers.map { it.toPrisonIdentifier(existingMappings) },
   createDateTime = createdDateTime,
   createUserId = createdByUsername,
@@ -190,12 +190,12 @@ private inline fun <reified E> List<E>.fromCode(code: String, description: Strin
   ?: throw IllegalArgumentException("Unable to map NOMIS $description code '$code' to ${E::class.simpleName}")
 
 private fun Enum<*>.jsonValue(): String = when (this) {
-  is PrisonAlias.TitleCode -> value
-  is PrisonAlias.SexCode -> value
-  is PrisonAlias.BirthCountry -> value
-  is PrisonAlias.Ethnicity -> value
-  is PrisonAlias.Suffix -> value
-  is PrisonAlias.NameType -> value
+  is SyncPrisonAlias.TitleCode -> value
+  is SyncPrisonAlias.SexCode -> value
+  is SyncPrisonAlias.BirthCountry -> value
+  is SyncPrisonAlias.Ethnicity -> value
+  is SyncPrisonAlias.Suffix -> value
+  is SyncPrisonAlias.NameType -> value
   is PrisonIdentifier.Type -> value
   else -> name
 }

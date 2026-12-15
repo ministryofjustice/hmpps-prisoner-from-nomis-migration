@@ -5,7 +5,7 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.config.trackEvent
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonIdentifiersRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonIdentifiersRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.TelemetryEnabled
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.telemetryOf
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.track
@@ -197,7 +197,7 @@ class CorePersonSynchronisationAliasIdentifierService(
       val response = corePersonCprApiService.syncReplaceIdentifiers(
         prisonNumber = event.offenderIdDisplay,
         cprAliasId = cprAliasId,
-        request = PrisonIdentifiersRequest(identifiers = nomisIdentifiers.map { it.toPrisonIdentifier(existingMappings) }),
+        request = SyncPrisonIdentifiersRequest(identifiers = nomisIdentifiers.map { it.toPrisonIdentifier(existingMappings) }),
       )
       val mappings = response.identifiersMappings.map {
         OffenderIdentifierMappingDto(

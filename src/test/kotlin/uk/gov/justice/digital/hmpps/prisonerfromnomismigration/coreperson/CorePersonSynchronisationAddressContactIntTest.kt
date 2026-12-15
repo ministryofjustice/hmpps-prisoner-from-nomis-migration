@@ -22,9 +22,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.CorePersonCprApiExtension.Companion.getRequestBody
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.CorePersonCprApiMockServer.Companion.syncCorePersonAddressUsageResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.CorePersonCprApiMockServer.Companion.syncCorePersonEmailResponse
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddress
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddressUsage
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonContact
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddress
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddressUsage
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonContact
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressUsageMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.countAllMessagesOnDLQQueue
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.integration.sendMessage
@@ -111,7 +111,7 @@ class CorePersonSynchronisationAddressContactIntTest(
       fun `will create the address in CPR`() {
         val addressRequestPattern = postRequestedFor(urlPathEqualTo("/syscon-sync/person/$prisonNumber/address"))
         corePersonCprApiMockServer.verify(addressRequestPattern)
-        val request: PrisonAddress = getRequestBody(addressRequestPattern)
+        val request: SyncPrisonAddress = getRequestBody(addressRequestPattern)
         assertThat(request.nomisAddressId).isEqualTo(addressId)
       }
 
@@ -374,7 +374,7 @@ class CorePersonSynchronisationAddressContactIntTest(
         nomisApi.verify(getRequestedFor(urlPathEqualTo("/core-person/$ownerId/address/$addressId")))
         val updateRequestPattern = putRequestedFor(urlPathEqualTo("/syscon-sync/person/$prisonNumber/address/$cprAddressId"))
         corePersonCprApiMockServer.verify(updateRequestPattern)
-        val request: PrisonAddress = getRequestBody(updateRequestPattern)
+        val request: SyncPrisonAddress = getRequestBody(updateRequestPattern)
         assertThat(request.nomisAddressId).isEqualTo(addressId)
         assertThat(request.modifyUserId).isEqualTo("T.SWIFT")
         assertThat(request.modifyDateTime).isEqualTo(LocalDateTime.parse("2024-10-01T13:31"))
@@ -545,10 +545,10 @@ class CorePersonSynchronisationAddressContactIntTest(
       @Test
       fun `will create the email in CPR`() {
         corePersonCprApiMockServer.verify(postRequestedFor(urlPathEqualTo("/syscon-sync/person/A1234BC/contact")))
-        val request: PrisonContact = getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/person/A1234BC/contact")))
+        val request: SyncPrisonContact = getRequestBody(postRequestedFor(urlPathEqualTo("/syscon-sync/person/A1234BC/contact")))
         with(request) {
           assertThat(nomisContactId).isEqualTo(nomisInternetAddressId)
-          assertThat(type).isEqualTo(PrisonContact.Type.EMAIL)
+          assertThat(type).isEqualTo(SyncPrisonContact.Type.EMAIL)
           assertThat(value).isEqualTo("test@example.com")
           assertThat(createUserId).isEqualTo("SYSTEM")
           assertThat(createDateTime).isEqualTo(LocalDateTime.parse("2001-03-03T00:00"))
@@ -816,10 +816,10 @@ class CorePersonSynchronisationAddressContactIntTest(
       @Test
       fun `will update the email in CPR`() {
         corePersonCprApiMockServer.verify(putRequestedFor(urlPathEqualTo("/syscon-sync/person/A1234BC/contact/$cprContactEmailId")))
-        val request: PrisonContact = getRequestBody(putRequestedFor(urlPathEqualTo("/syscon-sync/person/A1234BC/contact/$cprContactEmailId")))
+        val request: SyncPrisonContact = getRequestBody(putRequestedFor(urlPathEqualTo("/syscon-sync/person/A1234BC/contact/$cprContactEmailId")))
         with(request) {
           assertThat(nomisContactId).isEqualTo(nomisInternetAddressId)
-          assertThat(type).isEqualTo(PrisonContact.Type.EMAIL)
+          assertThat(type).isEqualTo(SyncPrisonContact.Type.EMAIL)
           assertThat(value).isEqualTo("test@example.com")
           assertThat(modifyUserId).isEqualTo("T.SWIFT")
           assertThat(modifyDateTime).isEqualTo(LocalDateTime.parse("2024-10-01T13:31"))
@@ -989,9 +989,9 @@ class CorePersonSynchronisationAddressContactIntTest(
           nomisApi.verify(getRequestedFor(urlPathEqualTo("/core-person/$offenderId/phone/$phoneId")))
           val requestPattern = postRequestedFor(urlPathEqualTo("/syscon-sync/person/$prisonNumber/contact"))
           corePersonCprApiMockServer.verify(requestPattern)
-          val request: PrisonContact = getRequestBody(requestPattern)
+          val request: SyncPrisonContact = getRequestBody(requestPattern)
           assertThat(request.nomisContactId).isEqualTo(phoneId)
-          assertThat(request.type).isEqualTo(PrisonContact.Type.HOME)
+          assertThat(request.type).isEqualTo(SyncPrisonContact.Type.HOME)
           assertThat(request.value).isEqualTo("0114 123 4567")
           assertThat(request.extension).isEqualTo("123")
           assertThat(request.createUserId).isEqualTo("SYSTEM")
@@ -1177,9 +1177,9 @@ class CorePersonSynchronisationAddressContactIntTest(
           nomisApi.verify(getRequestedFor(urlPathEqualTo("/core-person/$offenderId/phone/$phoneId")))
           val requestPattern = putRequestedFor(urlPathEqualTo("/syscon-sync/person/$prisonNumber/contact/$cprPhoneId"))
           corePersonCprApiMockServer.verify(requestPattern)
-          val request: PrisonContact = getRequestBody(requestPattern)
+          val request: SyncPrisonContact = getRequestBody(requestPattern)
           assertThat(request.nomisContactId).isEqualTo(phoneId)
-          assertThat(request.type).isEqualTo(PrisonContact.Type.HOME)
+          assertThat(request.type).isEqualTo(SyncPrisonContact.Type.HOME)
           assertThat(request.value).isEqualTo("07700 900123")
           assertThat(request.modifyUserId).isEqualTo("T.SMITH")
           assertThat(request.modifyDateTime).isEqualTo(LocalDateTime.parse("2024-10-01T13:31"))
@@ -1335,9 +1335,9 @@ class CorePersonSynchronisationAddressContactIntTest(
         fun `will create the CPR contact and phone mapping`() {
           val requestPattern = postRequestedFor(urlPathEqualTo("/syscon-sync/person/$prisonNumber/address/cpr-address-id/contact"))
           corePersonCprApiMockServer.verify(requestPattern)
-          val request: PrisonContact = getRequestBody(requestPattern)
+          val request: SyncPrisonContact = getRequestBody(requestPattern)
           assertThat(request.nomisContactId).isEqualTo(phoneId)
-          assertThat(request.type).isEqualTo(PrisonContact.Type.HOME)
+          assertThat(request.type).isEqualTo(SyncPrisonContact.Type.HOME)
           assertThat(request.value).isEqualTo("0114 123 4567")
           mappingApi.verify(
             postRequestedFor(urlPathEqualTo("/mapping/core-person/contact"))
@@ -1538,9 +1538,9 @@ class CorePersonSynchronisationAddressContactIntTest(
           nomisApi.verify(getRequestedFor(urlPathEqualTo("/core-person/$offenderId/address/$addressId/phone/$phoneId")))
           val requestPattern = putRequestedFor(urlPathEqualTo("/syscon-sync/person/$prisonNumber/address/cpr-address-id/contact/$cprPhoneId"))
           corePersonCprApiMockServer.verify(requestPattern)
-          val request: PrisonContact = getRequestBody(requestPattern)
+          val request: SyncPrisonContact = getRequestBody(requestPattern)
           assertThat(request.nomisContactId).isEqualTo(phoneId)
-          assertThat(request.type).isEqualTo(PrisonContact.Type.HOME)
+          assertThat(request.type).isEqualTo(SyncPrisonContact.Type.HOME)
           assertThat(request.value).isEqualTo("07700 900123")
           assertThat(request.modifyUserId).isEqualTo("T.SMITH")
           assertThat(request.modifyDateTime).isEqualTo(LocalDateTime.parse("2024-10-01T13:31"))
@@ -1779,9 +1779,9 @@ class CorePersonSynchronisationAddressContactIntTest(
         fun `will create the address usage in CPR`() {
           val requestPattern = postRequestedFor(urlPathEqualTo(createPath))
           corePersonCprApiMockServer.verify(requestPattern)
-          val request: PrisonAddressUsage = getRequestBody(requestPattern)
+          val request: SyncPrisonAddressUsage = getRequestBody(requestPattern)
           assertThat(request.nomisAddressUsageId).isEqualTo(addressId)
-          assertThat(request.addressUsageCode).isEqualTo(PrisonAddressUsage.AddressUsageCode.CURFEW)
+          assertThat(request.addressUsageCode).isEqualTo(SyncPrisonAddressUsage.AddressUsageCode.CURFEW)
           assertThat(request.isActive).isTrue()
         }
 
@@ -1997,9 +1997,9 @@ class CorePersonSynchronisationAddressContactIntTest(
           nomisApi.verify(getRequestedFor(urlPathEqualTo(nomisUsagePath)))
           val requestPattern = putRequestedFor(urlPathEqualTo(usagePath))
           corePersonCprApiMockServer.verify(requestPattern)
-          val request: PrisonAddressUsage = getRequestBody(requestPattern)
+          val request: SyncPrisonAddressUsage = getRequestBody(requestPattern)
           assertThat(request.nomisAddressUsageId).isEqualTo(addressId)
-          assertThat(request.addressUsageCode).isEqualTo(PrisonAddressUsage.AddressUsageCode.CURFEW)
+          assertThat(request.addressUsageCode).isEqualTo(SyncPrisonAddressUsage.AddressUsageCode.CURFEW)
           assertThat(request.isActive).isFalse()
           assertThat(request.modifyUserId).isEqualTo("T.SMITH")
           assertThat(request.modifyDateTime).isEqualTo(LocalDateTime.parse("2024-10-01T13:31"))

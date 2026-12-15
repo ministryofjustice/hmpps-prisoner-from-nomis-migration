@@ -5,11 +5,11 @@ import org.springframework.core.ParameterizedTypeReference
 import org.springframework.stereotype.Service
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddress
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddressUsage
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddressUsage.AddressUsageCode
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonAddressesAndContactsRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.PrisonContact
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddress
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddressUsage
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddressUsage.AddressUsageCode
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonAddressesAndContactsRequest
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SyncPrisonContact
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconAddressesAndContactsResponseBody
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson.model.SysconContactMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.MigrationContext
@@ -108,7 +108,7 @@ class CorePersonAddressContactMigrationService(
   override fun parseContextMapping(json: String): MigrationMessage<*, CorePersonAddressContactMappingsDto> = jsonMapper.readValue(json)
 }
 
-internal fun CorePersonAddressContact.toMigrateAddressesAndContactsRequest(existingMappings: CorePersonAddressContactMappingsResult = emptyCorePersonMappingResult()): PrisonAddressesAndContactsRequest = PrisonAddressesAndContactsRequest(
+internal fun CorePersonAddressContact.toMigrateAddressesAndContactsRequest(existingMappings: CorePersonAddressContactMappingsResult = emptyCorePersonMappingResult()): SyncPrisonAddressesAndContactsRequest = SyncPrisonAddressesAndContactsRequest(
   addresses = addresses?.map { it.toPrisonAddressRequest(existingMappings) } ?: emptyList(),
   contacts = (phoneNumbers?.map { it.toPrisonPhoneNumberRequest(existingMappings) } ?: emptyList()) + (emailAddresses?.map { it.toPrisonEmailAddressRequest(existingMappings) } ?: emptyList()),
 )
@@ -119,7 +119,7 @@ internal fun emptyCorePersonMappingResult(): CorePersonAddressContactMappingsRes
   addressUsages = emptyList(),
 )
 
-internal fun OffenderAddress.toPrisonAddressRequest(existingMappings: CorePersonAddressContactMappingsResult = emptyCorePersonMappingResult()): PrisonAddress = PrisonAddress(
+internal fun OffenderAddress.toPrisonAddressRequest(existingMappings: CorePersonAddressContactMappingsResult = emptyCorePersonMappingResult()): SyncPrisonAddress = SyncPrisonAddress(
   cprAddressId = existingMappings.addresses.firstOrNull { it.nomisId == addressId }?.cprId,
   nomisAddressId = addressId,
   subBuildingName = flat,
@@ -144,14 +144,14 @@ internal fun OffenderAddress.toPrisonAddressRequest(existingMappings: CorePerson
   contacts = phoneNumbers?.map { it.toPrisonPhoneNumberRequest(existingMappings) } ?: emptyList(),
 )
 
-private fun CodeDescription?.mapCountryCode(): PrisonAddress.CountryCode? = when (this?.code) {
+private fun CodeDescription?.mapCountryCode(): SyncPrisonAddress.CountryCode? = when (this?.code) {
   null -> null
-  "IOM" -> PrisonAddress.CountryCode.IMN
-  "ROM" -> PrisonAddress.CountryCode.ROU
-  else -> PrisonAddress.CountryCode.valueOf(code)
+  "IOM" -> SyncPrisonAddress.CountryCode.IMN
+  "ROM" -> SyncPrisonAddress.CountryCode.ROU
+  else -> SyncPrisonAddress.CountryCode.valueOf(code)
 }
 
-internal fun OffenderAddressUsage.toPrisonAddressUsageRequest(existingMappings: CorePersonAddressContactMappingsResult = emptyCorePersonMappingResult()): PrisonAddressUsage = PrisonAddressUsage(
+internal fun OffenderAddressUsage.toPrisonAddressUsageRequest(existingMappings: CorePersonAddressContactMappingsResult = emptyCorePersonMappingResult()): SyncPrisonAddressUsage = SyncPrisonAddressUsage(
   cprAddressUsageId = existingMappings.addressUsages.firstOrNull { it.nomisId == addressId && it.addressUsageCode == usage }?.cprId,
   nomisAddressUsageId = addressId,
   addressUsageCode = AddressUsageCode.valueOf(usage),
@@ -162,9 +162,9 @@ internal fun OffenderAddressUsage.toPrisonAddressUsageRequest(existingMappings: 
   modifyUserId = lastUpdatedByUsername,
 )
 
-internal fun OffenderPhoneNumber.toPrisonPhoneNumberRequest(existingMappings: CorePersonAddressContactMappingsResult = emptyCorePersonMappingResult()): PrisonContact = PrisonContact(
+internal fun OffenderPhoneNumber.toPrisonPhoneNumberRequest(existingMappings: CorePersonAddressContactMappingsResult = emptyCorePersonMappingResult()): SyncPrisonContact = SyncPrisonContact(
   cprContactId = existingMappings.contacts.filter { it.nomisContactType == NomisContactType.PHONE }.firstOrNull { it.nomisId == phoneId }?.cprId,
-  type = if (type.code == "MOB") PrisonContact.Type.MOBILE else PrisonContact.Type.valueOf(type.code),
+  type = if (type.code == "MOB") SyncPrisonContact.Type.MOBILE else SyncPrisonContact.Type.valueOf(type.code),
   createDateTime = createdDateTime,
   createUserId = createdByUsername,
   nomisContactId = phoneId,
@@ -174,9 +174,9 @@ internal fun OffenderPhoneNumber.toPrisonPhoneNumberRequest(existingMappings: Co
   modifyUserId = lastUpdatedByUsername,
 )
 
-internal fun OffenderEmailAddress.toPrisonEmailAddressRequest(existingMappings: CorePersonAddressContactMappingsResult = emptyCorePersonMappingResult()): PrisonContact = PrisonContact(
+internal fun OffenderEmailAddress.toPrisonEmailAddressRequest(existingMappings: CorePersonAddressContactMappingsResult = emptyCorePersonMappingResult()): SyncPrisonContact = SyncPrisonContact(
   cprContactId = existingMappings.contacts.filter { it.nomisContactType == NomisContactType.EMAIL }.firstOrNull { it.nomisId == emailAddressId }?.cprId,
-  type = PrisonContact.Type.EMAIL,
+  type = SyncPrisonContact.Type.EMAIL,
   createDateTime = createdDateTime,
   createUserId = createdByUsername,
   nomisContactId = emailAddressId,
