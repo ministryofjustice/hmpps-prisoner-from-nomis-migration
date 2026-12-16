@@ -14,17 +14,18 @@ abstract class FixtureProjectTest {
   protected val main = "src/main/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration"
   protected val test = "src/test/kotlin/uk/gov/justice/digital/hmpps/prisonerfromnomismigration"
   protected val everyTestSuite = """{"tests":["test","testAgencyRegisters","testVisitBalance"]}"""
+  private val fixtureDomains = arrayOf(
+    """domain(name = "agency-registers", packageName = "agency", testPackageName = "agency", url = "http://localhost")""",
+    """domain(name = "visit-balance", packageName = "visitbalances", testPackageName = "visitbalances", url = "http://localhost")""",
+    """domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost")""",
+    """domain(name = "person-location", packageName = "personlocation", url = "http://localhost")""",
+    """domain(name = "unused-api", packageName = "unused", url = "http://localhost")""",
+  )
 
   @BeforeEach
   fun setUp() {
     write("settings.gradle.kts", """rootProject.name = "fixture"""")
-    writeBuild(
-      """domain(name = "agency-registers", packageName = "agency", testPackageName = "agency", url = "http://localhost")""",
-      """domain(name = "visit-balance", packageName = "visitbalances", testPackageName = "visitbalances", url = "http://localhost")""",
-      """domain(name = "nomis-prisoner", packageName = "nomisprisoner", url = "http://localhost")""",
-      """domain(name = "person-location", packageName = "personlocation", url = "http://localhost")""",
-      """domain(name = "unused-api", packageName = "unused", url = "http://localhost")""",
-    )
+    writeBuild(*fixtureDomains)
     write("$main/PrisonerFromNomisMigration.kt", "package $prefix\n\nclass PrisonerFromNomisMigration")
     write("$main/agency/AgencyService.kt", "package $prefix.agency\n\nclass AgencyService {\n  class Nested\n}\n\nfun agencyHelper() = 1")
     write("$main/agency/AgencySibling.kt", "package $prefix.agency\n\nclass AgencySibling")
@@ -56,6 +57,15 @@ abstract class FixtureProjectTest {
     }
     """.trimIndent(),
   )
+
+  // a test directly in movements, which only has test suites below it: test runs it, but a change to it selects
+  // testMovementsTaps
+  protected fun addTestInPackageWithTestSuitesBelowIt(): String {
+    writeBuild(*fixtureDomains, """domain(name = "movements-taps", packageName = "movements.taps", testPackageName = "movements.taps")""")
+    val path = "$test/movements/MovementsIntTest.kt"
+    write(path, "package $prefix.movements\n\nclass MovementsIntTest {\n  @Test\n  fun `a test`() {}\n}")
+    return path
+  }
 
   protected fun changed(vararg paths: String) = write("changed.txt", paths.joinToString("\n"))
 

@@ -47,14 +47,22 @@ abstract class SelectTestsTask : TestSelectionTask() {
   fun print() {
     when (mode.get()) {
       OFF -> printMatrix(projectTestSuites().allTestSuites)
-      SHADOW, ON -> runCatching(::printSelection).onFailure(::printEveryTestSuiteAfterFailure)
+      SHADOW, ON -> runCatching(::printSelection)
+        .onFailure(::printEveryTestSuiteAfterFailure)
+        .onSuccess(::failIfTestsCannotBeSelected)
     }
   }
 
-  private fun printSelection() {
+  private fun printSelection(): SelectionPlan {
     val plan = planChanges(changedFiles(), runAll.get())
     writeSummary(plan.toMarkdown(mode.get()))
     printMatrix(if (mode.get() == SHADOW) plan.allTestSuites else plan.selectedTestSuites)
+    return plan
+  }
+
+  // outside the fallback above: unlike an unexpected failure, this is the author's to fix
+  private fun failIfTestsCannotBeSelected(plan: SelectionPlan) {
+    if (!runAll.get()) plan.unselectableTests.failIfAny()
   }
 
   // an unexpected failure must not stop the build: running everything is always safe

@@ -23,6 +23,19 @@ class ProjectTestSuites(val tests: List<TestConfiguration>, val models: ProjectM
     .maxByOrNull { it.length }
     .let { DomainPackage(it ?: packageName.substringBefore('.')) }
 
+  /**
+   * The test suite whose task runs the classes of the fully qualified [packageName]: that of the longest test package
+   * that is, or contains, it, else `test`. Mirrors the filters in TestTasks.kt.
+   */
+  fun testSuiteRunning(packageName: String?): TestSuite {
+    val relativePackage = packageName?.takeIf { it.startsWith("$packagePrefix.") }?.removePrefix("$packagePrefix.")
+      ?: return TestSuite.DEFAULT
+    return tests
+      .filter { relativePackage == it.testPackageName || relativePackage.startsWith("${it.testPackageName}.") }
+      .maxByOrNull { it.testPackageName.length }
+      ?.testSuite ?: TestSuite.DEFAULT
+  }
+
   fun testSuiteOfPackage(pkg: DomainPackage): TestSuite = tests.firstOrNull { it.testPackageName == pkg.name }?.testSuite ?: TestSuite.DEFAULT
 
   // the test suites of the test packages inside [pkg], for a package such as movements that has none of its own

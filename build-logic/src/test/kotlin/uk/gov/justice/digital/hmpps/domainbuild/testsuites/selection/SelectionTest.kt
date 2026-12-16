@@ -3,6 +3,7 @@ package uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import uk.gov.justice.digital.hmpps.domainbuild.FilePath
 import uk.gov.justice.digital.hmpps.domainbuild.apimodel.SchemaName
 import uk.gov.justice.digital.hmpps.domainbuild.apimodel.Spec
 import uk.gov.justice.digital.hmpps.domainbuild.apimodel.SpecChanges
@@ -10,6 +11,7 @@ import uk.gov.justice.digital.hmpps.domainbuild.domain
 import uk.gov.justice.digital.hmpps.domainbuild.paths
 import uk.gov.justice.digital.hmpps.domainbuild.sources
 import uk.gov.justice.digital.hmpps.domainbuild.suites
+import uk.gov.justice.digital.hmpps.domainbuild.testsuites.TestSuite
 import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.ImportGraph
 import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.select
 import uk.gov.justice.digital.hmpps.domainbuild.testsuites.selection.selectWithSources
@@ -134,6 +136,28 @@ class SelectionTest {
 
       assertThat(plan.selectedTestSuites).isEqualTo(allTestSuites)
       assertThat(plan.runEverythingReason).contains("import graph", "boom")
+    }
+
+    @Test
+    fun `the plan has the tests not selected by their test suite, from the same sources`() {
+      val testInWrongPackage = "${base.replace("src/main", "src/test")}/alerts/CasenotesIntTest.kt"
+      val withTests = sources(
+        provider to "package $prefix.alerts\n\nclass AlertsMappingService",
+        testInWrongPackage to "package $prefix.casenotes\n\nimport $prefix.alerts.AlertsMappingService\n\nclass CasenotesIntTest {\n  @Test\n  fun a() {}\n}",
+      )
+
+      val plan = selectWithSources(paths(provider), false, suites, { withTests }) { null }
+
+      assertThat(plan.unselectableTests.map { it.path to it.runningTestSuite }).containsExactly(FilePath(testInWrongPackage) to TestSuite("testCasenotes"))
+    }
+
+    @Test
+    fun `sources that cannot be read run everything and find no unselectable tests`() {
+      val plan = selectWithSources(paths(provider), false, suites, { error("unreadable") }) { null }
+
+      assertThat(plan.selectedTestSuites).isEqualTo(allTestSuites)
+      assertThat(plan.runEverythingReason).contains("import graph", "unreadable")
+      assertThat(plan.unselectableTests).isEmpty()
     }
   }
 

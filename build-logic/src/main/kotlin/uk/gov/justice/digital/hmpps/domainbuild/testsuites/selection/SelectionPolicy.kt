@@ -8,7 +8,8 @@ import uk.gov.justice.digital.hmpps.domainbuild.testsuites.DomainPackage
 // What this repository's paths and packages mean for its tests. The path rules (PathRules.kt) apply them in order.
 
 // the directories of the main and test Kotlin sources, relative to the project directory
-internal val kotlinSourceRoots = listOf("src/main/kotlin", "src/test/kotlin")
+internal const val TEST_SOURCE_ROOT = "src/test/kotlin"
+internal val kotlinSourceRoots = listOf("src/main/kotlin", TEST_SOURCE_ROOT)
 
 internal val sharedPackages = setOf(
   "service",

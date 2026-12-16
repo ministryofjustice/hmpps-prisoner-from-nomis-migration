@@ -101,6 +101,14 @@ mapped to operations. If the old version can't be read or either spec can't be p
 a change to a shared spec's `openapi-ignores/` file.
 
 Anything the rules in `build-logic` don't recognise, or that is shared by all domains, selects every test suite.
+
+A change to a test must select the test suite that runs it, so a package with test suites below it (such as `movements`)
+must have no tests directly in it, and every sub-package of it with tests needs its own test suite. Support code without
+tests, such as `movements/MovementsIntegrationTestBase.kt`, is fine. `./gradlew checkTestSuites` (which `check`
+and every test task, such as `testFinance`, depend on)
+fails on a test that breaks this, and so does `selectTests` in `shadow` and `on` mode on a branch, after writing the
+summary that lists it. Move such a test into a package with its own test suite.
+
 In CI the mode comes from the `TEST_SELECTION` repository variable (`off`, `shadow` or `on`, default `shadow`), and the
 selection summary (written in `shadow` and `on` mode) is added to the workflow run summary. In `shadow` mode the matrix still runs every test suite.
 Every test suite always runs on `main`, in the nightly run, when the pipeline is run manually, and when the head commit message

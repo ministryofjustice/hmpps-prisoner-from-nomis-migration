@@ -318,6 +318,41 @@ class SelectTestsBehaviourTest : FixtureProjectTest() {
   }
 
   @Nested
+  inner class TestsNoChangeCanSelect {
+    private lateinit var unselectableTest: String
+    private val everyTestSuiteWithTaps = """{"tests":["test","testAgencyRegisters","testMovementsTaps","testVisitBalance"]}"""
+
+    @BeforeEach
+    fun addUnselectableTest() {
+      unselectableTest = addTestInPackageWithTestSuitesBelowIt()
+      changed("README.md")
+    }
+
+    @Test
+    fun `on fails naming the test, after writing the summary and printing the matrix`() {
+      val output = runner("selectTests", "--mode=on", "--changed-files=changed.txt", "--summary-file=summary.md").buildAndFail().output
+
+      assertThat(output).contains(
+        """{"tests":[]}""",
+        "$unselectableTest: run by test, but a change to it selects testMovementsTaps",
+        "The following tests are not selected by their test suite. Move each into a package with its own test suite",
+      )
+      assertThat(summary()).contains("### Tests not selected by their test suite", "| $unselectableTest | `test` | `testMovementsTaps` |")
+    }
+
+    @Test
+    fun `shadow fails too`() {
+      assertThat(runner("selectTests", "--mode=shadow", "--changed-files=changed.txt").buildAndFail().output).contains(unselectableTest)
+    }
+
+    @Test
+    fun `run all and off do not fail`() {
+      assertThat(gradle("selectTests", "--mode=on", "--changed-files=changed.txt", "--run-all")).isEqualTo(everyTestSuiteWithTaps)
+      assertThat(gradle("selectTests", "--mode=off", "--changed-files=changed.txt")).isEqualTo(everyTestSuiteWithTaps)
+    }
+  }
+
+  @Nested
   inner class ExplainSelectTests {
     private fun explainChangedFiles() = gradle("explainSelectTests", "--changed-files=changed.txt")
 

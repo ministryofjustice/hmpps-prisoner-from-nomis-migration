@@ -28,9 +28,20 @@ fun SelectionPlan.toMarkdown(mode: SelectionMode = SHADOW, maxRows: Int = 100): 
   runEverythingReason?.let { appendLine().appendLine("Everything runs: $it") }
   if (files.isNotEmpty()) {
     appendLine()
-    markdownTable(rows(maxRows, MARKDOWN)).forEach(::appendLine)
+    markdownTable(HEADINGS, rows(maxRows, MARKDOWN)).forEach(::appendLine)
     appendNotShown(files.size - maxRows)
   }
+  appendUnselectableTests(unselectableTests)
+}
+
+private val UNSELECTABLE_TEST_HEADINGS = listOf("File", "Run by", "A change to it selects")
+
+private fun StringBuilder.appendUnselectableTests(tests: List<UnselectableTest>) {
+  if (tests.isEmpty()) return
+  appendLine().appendLine("### Tests not selected by their test suite").appendLine()
+  appendLine("Move these tests into a package with its own test suite.").appendLine()
+  val rows = tests.map { listOf(escapeMarkdown(it.path.value), MARKDOWN.code(it.runningTestSuite.taskName), it.impact.testSuitesCell(MARKDOWN)) }
+  markdownTable(UNSELECTABLE_TEST_HEADINGS, rows).forEach(::appendLine)
 }
 
 /** The plan as the text table that `explainSelectTests` prints, with a row for each of the first [maxRows] files. */
@@ -85,9 +96,9 @@ private fun SelectedTestSuite.describe(format: ReportFormat): String {
   return format.code(testSuite.taskName) + reason
 }
 
-private fun markdownTable(rows: List<List<String>>): List<String> {
-  val separator = HEADINGS.map { "---" }
-  return (listOf(HEADINGS, separator) + rows).map { it.joinToString(" | ", "| ", " |") }
+private fun markdownTable(headings: List<String>, rows: List<List<String>>): List<String> {
+  val separator = headings.map { "---" }
+  return (listOf(headings, separator) + rows).map { it.joinToString(" | ", "| ", " |") }
 }
 
 // columns padded to their widest cell, except the last, which is underlined to the width of its heading

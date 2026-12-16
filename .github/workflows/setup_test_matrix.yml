@@ -77,7 +77,12 @@ jobs:
           esac
           ARGS=(--mode="$MODE" --changed-files="$CHANGED_FILES" --summary-file="$SUMMARY_FILE")
           if [[ "$RUN_ALL" == "true" ]]; then ARGS+=(--run-all); fi
-          MATRIX=$(./gradlew -q selectTests "${ARGS[@]}" | grep '^{"tests"')
+          if ! SELECTION=$(./gradlew -q selectTests "${ARGS[@]}"); then
+            echo "selectTests failed, see the error above"
+            if [[ -f "$SUMMARY_FILE" ]]; then cat "$SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY"; fi
+            exit 1
+          fi
+          MATRIX=$(echo "$SELECTION" | grep '^{"tests"')
           echo "taskoutput=$MATRIX" >> "$GITHUB_OUTPUT"
           echo "has_tests=$(echo "$MATRIX" | jq '.tests|length>0')" >> "$GITHUB_OUTPUT"
           if [[ -f "$SUMMARY_FILE" ]]; then cat "$SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY"; fi

@@ -39,6 +39,25 @@ class SelectionReportTest {
   }
 
   @Test
+  fun `the summary lists the tests not selected by their test suite`() {
+    val unselectable = UnselectableTest(FilePath("src/test/kotlin/movements/A|IntTest.kt"), TestSuite.DEFAULT, SelectedTestSuites("rule", TestSuite("testA")))
+
+    assertThat(plan(emptyList()).copy(unselectableTests = listOf(unselectable)).toMarkdown()).endsWith(
+      """
+      |
+      |### Tests not selected by their test suite
+      |
+      |Move these tests into a package with its own test suite.
+      |
+      || File | Run by | A change to it selects |
+      || --- | --- | --- |
+      || src/test/kotlin/movements/A\|IntTest.kt | `test` | `testA` |
+      |
+      """.trimMargin(),
+    )
+  }
+
+  @Test
   fun `the text table caps long file lists`() {
     val files = (1..3).map { ClassifiedFile(FilePath("doc/$it.md"), NoTestSuites("documentation")) }
 
