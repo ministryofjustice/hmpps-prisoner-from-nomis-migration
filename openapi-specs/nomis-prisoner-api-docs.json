@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-14.2506.d7dec41"
+    "version" : "2026-12-15.2521.f0009f3"
   },
   "servers" : [ {
     "url" : "https://nomis-prisoner-api-dev.prison.service.justice.gov.uk",
@@ -403,6 +403,140 @@
           },
           "403" : {
             "description" : "Forbidden to access this endpoint. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/staff/username/{username}/unlock-user" : {
+      "put" : {
+        "tags" : [ "staff-resource" ],
+        "summary" : "Unlock user account",
+        "description" : "Unlocks the user account. Requires ROLE_MANAGE_NOMIS_USER_ACCOUNT",
+        "operationId" : "unlockUser",
+        "parameters" : [ {
+          "name" : "username",
+          "in" : "path",
+          "description" : "Username",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Username",
+            "example" : "user1",
+            "maxLength" : 30,
+            "minLength" : 1
+          },
+          "example" : "user1"
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Staff user account unlocked"
+          },
+          "400" : {
+            "description" : "Invalid username for staff user",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Staff user does not exist",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/staff/username/{username}/lock-user" : {
+      "put" : {
+        "tags" : [ "staff-resource" ],
+        "summary" : "Lock user account",
+        "description" : "Locks the user account. Requires ROLE_MANAGE_NOMIS_USER_ACCOUNT",
+        "operationId" : "lockUser",
+        "parameters" : [ {
+          "name" : "username",
+          "in" : "path",
+          "description" : "Username",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Username",
+            "example" : "user1",
+            "maxLength" : 30,
+            "minLength" : 1
+          },
+          "example" : "user1"
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Staff user account locked"
+          },
+          "400" : {
+            "description" : "Invalid username for staff user",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Staff user does not exist",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8935,6 +9069,150 @@
         }
       }
     },
+    "/core-person/{offenderId}/alias" : {
+      "get" : {
+        "tags" : [ "core-person-resource" ],
+        "summary" : "Get an alias by offender id",
+        "description" : "Retrieves an alias. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        "operationId" : "getAlias",
+        "parameters" : [ {
+          "name" : "offenderId",
+          "in" : "path",
+          "description" : "The offender id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The offender id",
+            "example" : 1234567
+          },
+          "example" : 1234567
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Alias returned",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CoreOffender"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden to access this endpoint. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Alias does not exist",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "core-person-resource" ],
+        "summary" : "Updates an alias by offender id",
+        "description" : "Updates the name and personal details of an alias (offender record). Names are trimmed, upper cased and truncated to 35 characters. If workingName is true the alias becomes the working name: the latest booking is moved to it along with the identifiers of the previous working name, renumbered after any it already has. The moved identifiers are returned so that mappings can be updated. A workingName of false never changes the working name. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        "operationId" : "updateAlias",
+        "parameters" : [ {
+          "name" : "offenderId",
+          "in" : "path",
+          "description" : "The offender id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The offender id",
+            "example" : 1234567
+          },
+          "example" : 1234567
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateCorePersonAliasRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Alias updated",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UpdateCorePersonAliasResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid request, e.g. a blank name, a reference code that does not exist or a working name change for a prisoner with no bookings",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden to access this endpoint. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Alias does not exist",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/casenotes/{caseNoteId}" : {
       "get" : {
         "tags" : [ "case-notes-resource" ],
@@ -16342,6 +16620,88 @@
         }
       }
     },
+    "/core-person/{prisonNumber}/alias" : {
+      "post" : {
+        "tags" : [ "core-person-resource" ],
+        "summary" : "Creates an alias for a prisoner",
+        "description" : "Creates a new alias (offender record) linked to the prisoner's root offender. Names are trimmed, upper cased and truncated to 35 characters. If workingName is true the new alias becomes the working name: the latest booking is moved to it along with the identifiers of the previous working name, which are returned so that mappings can be updated. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        "operationId" : "createAlias",
+        "parameters" : [ {
+          "name" : "prisonNumber",
+          "in" : "path",
+          "description" : "Prison number aka noms id / offender id display",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Prison number aka noms id / offender id display",
+            "example" : "A1234BC"
+          },
+          "example" : "A1234BC"
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateCorePersonAliasRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Alias created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreateCorePersonAliasResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid request, e.g. a blank name, a reference code that does not exist or a working name change for a prisoner with no bookings",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden to access this endpoint. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Prisoner does not exist",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/core-person/{prisonNumber}/address" : {
       "post" : {
         "tags" : [ "core-person-resource" ],
@@ -18813,6 +19173,16 @@
               }
             }
           },
+          "404" : {
+            "description" : "Not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "401" : {
             "description" : "Unauthorized to access this endpoint",
             "content" : {
@@ -18824,17 +19194,7 @@
             }
           },
           "403" : {
-            "description" : "Forbidden, requires role NOMIS_PRISONER_API__SYNCHRONISATION__RW",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "Not found",
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -18907,7 +19267,7 @@
             }
           },
           "403" : {
-            "description" : "Forbidden to access this endpoint. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -18978,7 +19338,7 @@
             }
           },
           "403" : {
-            "description" : "Forbidden to access this endpoint when role ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW not present",
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -19043,7 +19403,7 @@
             }
           },
           "403" : {
-            "description" : "Forbidden to access this endpoint. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -19104,6 +19464,16 @@
               }
             }
           },
+          "404" : {
+            "description" : "Not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "401" : {
             "description" : "Unauthorized to access this endpoint",
             "content" : {
@@ -19115,17 +19485,7 @@
             }
           },
           "403" : {
-            "description" : "Forbidden, requires role NOMIS_PRISONER_API__SYNCHRONISATION__RW",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "Not found",
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -19187,7 +19547,7 @@
             }
           },
           "403" : {
-            "description" : "Forbidden to access this endpoint when role NOMIS_PRISONER_API__SYNCHRONISATION__RW not present",
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -29443,69 +29803,6 @@
         }
       }
     },
-    "/core-person/{offenderId}/alias" : {
-      "get" : {
-        "tags" : [ "core-person-resource" ],
-        "summary" : "Get an alias by offender id",
-        "description" : "Retrieves an alias. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
-        "operationId" : "getAlias",
-        "parameters" : [ {
-          "name" : "offenderId",
-          "in" : "path",
-          "description" : "The offender id",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "The offender id",
-            "example" : 1234567
-          },
-          "example" : 1234567
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "Alias returned",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CoreOffender"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Unauthorized to access this endpoint",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Forbidden to access this endpoint. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "Alias does not exist",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/core-person/{offenderId}/address/{addressId}" : {
       "get" : {
         "tags" : [ "core-person-resource" ],
@@ -36654,6 +36951,124 @@
         },
         "required" : [ "identifier" ]
       },
+      "MovedOffenderIdentifier" : {
+        "type" : "object",
+        "description" : "An identifier that has been moved to a different offender id and sequence, so any mapping needs updating",
+        "properties" : {
+          "oldOffenderId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The offender id the identifier was previously against",
+            "example" : 1234567
+          },
+          "oldSequence" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The previous sequence of the identifier",
+            "example" : 1
+          },
+          "newOffenderId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The offender id the identifier is now against",
+            "example" : 7654321
+          },
+          "newSequence" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The new sequence of the identifier",
+            "example" : 3
+          }
+        },
+        "required" : [ "newOffenderId", "newSequence", "oldOffenderId", "oldSequence" ]
+      },
+      "UpdateCorePersonAliasResponse" : {
+        "type" : "object",
+        "properties" : {
+          "movedIdentifiers" : {
+            "type" : "array",
+            "description" : "Identifiers moved from the previous working name to this alias, empty if the working name did not change",
+            "items" : {
+              "$ref" : "#/components/schemas/MovedOffenderIdentifier"
+            }
+          }
+        },
+        "required" : [ "movedIdentifiers" ]
+      },
+      "UpdateCorePersonAliasRequest" : {
+        "type" : "object",
+        "description" : "Update request for an alias (offender record)",
+        "properties" : {
+          "firstName" : {
+            "type" : "string",
+            "description" : "First name, truncated to 35 characters if longer",
+            "example" : "JOHN",
+            "minLength" : 1
+          },
+          "middleName1" : {
+            "type" : [ "string", "null" ],
+            "description" : "First middle name, truncated to 35 characters if longer",
+            "example" : "FRED"
+          },
+          "middleName2" : {
+            "type" : [ "string", "null" ],
+            "description" : "Second middle name, truncated to 35 characters if longer",
+            "example" : "JAMES"
+          },
+          "lastName" : {
+            "type" : "string",
+            "description" : "Last name, truncated to 35 characters if longer",
+            "example" : "SMITH",
+            "minLength" : 1
+          },
+          "dateOfBirth" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Date of birth",
+            "example" : "1980-01-01"
+          },
+          "sexCode" : {
+            "type" : "string",
+            "description" : "Sex code",
+            "example" : "M"
+          },
+          "titleCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Title code",
+            "example" : "MR"
+          },
+          "suffixCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Suffix code",
+            "example" : "JR"
+          },
+          "ethnicityCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Ethnicity code",
+            "example" : "W1"
+          },
+          "nameTypeCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Alias name type code",
+            "example" : "CN"
+          },
+          "birthPlace" : {
+            "type" : [ "string", "null" ],
+            "description" : "Birth place, truncated to 25 characters if longer",
+            "example" : "SHEFFIELD"
+          },
+          "birthCountryCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Birth country code",
+            "example" : "ENG"
+          },
+          "workingName" : {
+            "type" : "boolean",
+            "description" : "Make this alias the working name, moving the latest booking and the previous working name's identifiers to it"
+          }
+        },
+        "required" : [ "dateOfBirth", "firstName", "lastName", "sexCode", "workingName" ]
+      },
       "UpdateAmendment" : {
         "type" : "object",
         "properties" : {
@@ -41240,6 +41655,99 @@
           }
         },
         "required" : [ "email" ]
+      },
+      "CreateCorePersonAliasResponse" : {
+        "type" : "object",
+        "properties" : {
+          "offenderId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The offender id of the new alias",
+            "example" : 1234567
+          },
+          "movedIdentifiers" : {
+            "type" : "array",
+            "description" : "Identifiers moved from the previous working name to this alias, empty if the working name did not change",
+            "items" : {
+              "$ref" : "#/components/schemas/MovedOffenderIdentifier"
+            }
+          }
+        },
+        "required" : [ "movedIdentifiers", "offenderId" ]
+      },
+      "CreateCorePersonAliasRequest" : {
+        "type" : "object",
+        "description" : "Create request for an alias (offender record)",
+        "properties" : {
+          "firstName" : {
+            "type" : "string",
+            "description" : "First name, truncated to 35 characters if longer",
+            "example" : "JOHN",
+            "minLength" : 1
+          },
+          "middleName1" : {
+            "type" : [ "string", "null" ],
+            "description" : "First middle name, truncated to 35 characters if longer",
+            "example" : "FRED"
+          },
+          "middleName2" : {
+            "type" : [ "string", "null" ],
+            "description" : "Second middle name, truncated to 35 characters if longer",
+            "example" : "JAMES"
+          },
+          "lastName" : {
+            "type" : "string",
+            "description" : "Last name, truncated to 35 characters if longer",
+            "example" : "SMITH",
+            "minLength" : 1
+          },
+          "dateOfBirth" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Date of birth",
+            "example" : "1980-01-01"
+          },
+          "sexCode" : {
+            "type" : "string",
+            "description" : "Sex code",
+            "example" : "M"
+          },
+          "titleCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Title code",
+            "example" : "MR"
+          },
+          "suffixCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Suffix code",
+            "example" : "JR"
+          },
+          "ethnicityCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Ethnicity code",
+            "example" : "W1"
+          },
+          "nameTypeCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Alias name type code",
+            "example" : "CN"
+          },
+          "birthPlace" : {
+            "type" : [ "string", "null" ],
+            "description" : "Birth place, truncated to 25 characters if longer",
+            "example" : "SHEFFIELD"
+          },
+          "birthCountryCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Birth country code",
+            "example" : "ENG"
+          },
+          "workingName" : {
+            "type" : "boolean",
+            "description" : "Make this alias the working name, moving the latest booking and the previous working name's identifiers to it"
+          }
+        },
+        "required" : [ "dateOfBirth", "firstName", "lastName", "sexCode", "workingName" ]
       },
       "CreateOffenderAddressResponse" : {
         "type" : "object",
