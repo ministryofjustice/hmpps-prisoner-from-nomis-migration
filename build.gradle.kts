@@ -1,7 +1,7 @@
 import uk.gov.justice.digital.hmpps.domainbuild.domain
 
 plugins {
-  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.4"
+  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.5"
   kotlin("plugin.spring") version "2.4.21"
   id("org.openapi.generator") version "7.28.0"
   id("uk.gov.justice.digital.hmpps.domain-build")
