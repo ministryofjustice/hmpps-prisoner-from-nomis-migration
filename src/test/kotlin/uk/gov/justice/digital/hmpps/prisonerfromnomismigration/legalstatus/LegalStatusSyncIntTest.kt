@@ -896,58 +896,6 @@ class LegalStatusSyncIntTest(
           )
         }
       }
-
-      @Nested
-      inner class DuplicateDetected {
-        @BeforeEach
-        fun setUp() {
-          mappingApiMock.stubCreateMappingsConflict(
-            DuplicateMappingErrorResponse(
-              moreInfo = DuplicateErrorContentObject(
-                duplicate = imprisonmentStatusMapping(
-                  nomisBookingId = bookingId,
-                  nomisSequenceNumber = nomisSequence.toInt(),
-                  dpsId = dpsImprisonmentStatusId,
-                ),
-                existing = imprisonmentStatusMapping(
-                  nomisBookingId = bookingId,
-                  nomisSequenceNumber = nomisSequence.toInt(),
-                  dpsId = UUID.fromString("00000000-0000-0000-0000-000000000001"),
-                ),
-              ),
-              errorCode = 1409,
-              status = DuplicateMappingErrorResponse.Status._409_CONFLICT,
-              userMessage = "Duplicate mapping",
-            ),
-          )
-
-          sendMergeEvent().also { waitForAnyProcessingToComplete("legalstatus-synchronisation-merge-success") }
-        }
-
-        @Test
-        fun `will update DPS only once`() {
-          dpsApiMock.verify(1, postRequestedFor(urlPathEqualTo("/sync/migration/$offenderNo")))
-        }
-
-        @Test
-        fun `will not retry the mappings`() {
-          mappingApiMock.verify(1, postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch")))
-        }
-
-        @Test
-        fun `will track duplicate telemetry`() {
-          verify(telemetryClient).trackEvent(
-            eq("from-nomis-sync-legalstatus-duplicate"),
-            check {
-              assertThat(it["duplicateNomisBookingId"]).isEqualTo(bookingId.toString())
-              assertThat(it["duplicateNomisSequenceNumber"]).isEqualTo(nomisSequence.toString())
-              assertThat(it["duplicateDpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
-              assertThat(it["existingDpsImprisonmentStatusId"]).isEqualTo("00000000-0000-0000-0000-000000000001")
-            },
-            isNull(),
-          )
-        }
-      }
     }
   }
 
@@ -1145,57 +1093,6 @@ class LegalStatusSyncIntTest(
           )
         }
       }
-
-      @Nested
-      inner class DuplicateDetected {
-        @BeforeEach
-        fun setUp() {
-          mappingApiMock.stubCreateMappingsConflict(
-            DuplicateMappingErrorResponse(
-              moreInfo = DuplicateErrorContentObject(
-                duplicate = imprisonmentStatusMapping(
-                  nomisBookingId = bookingId,
-                  nomisSequenceNumber = nomisSequence.toInt(),
-                  dpsId = dpsImprisonmentStatusId,
-                ),
-                existing = imprisonmentStatusMapping(
-                  nomisBookingId = bookingId,
-                  nomisSequenceNumber = nomisSequence.toInt(),
-                  dpsId = UUID.fromString("00000000-0000-0000-0000-000000000001"),
-                ),
-              ),
-              errorCode = 1409,
-              status = DuplicateMappingErrorResponse.Status._409_CONFLICT,
-              userMessage = "Duplicate mapping",
-            ),
-          )
-
-          sendBookingMovedEvent().also { waitForAnyProcessingToComplete("legalstatus-synchronisation-booking-moved-success") }
-        }
-
-        @Test
-        fun `will update DPS only once for each prisoner`() {
-          dpsApiMock.verify(1, postRequestedFor(urlPathEqualTo("/sync/migration/$movedFromOffenderNo")))
-          dpsApiMock.verify(1, postRequestedFor(urlPathEqualTo("/sync/migration/$movedToOffenderNo")))
-        }
-
-        @Test
-        fun `will not retry the mappings`() {
-          mappingApiMock.verify(2, postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch")))
-        }
-
-        @Test
-        fun `will track duplicate telemetry`() {
-          verify(telemetryClient, atLeastOnce()).trackEvent(
-            eq("from-nomis-sync-legalstatus-duplicate"),
-            check {
-              assertThat(it["duplicateNomisBookingId"]).isEqualTo(bookingId.toString())
-              assertThat(it["existingDpsImprisonmentStatusId"]).isEqualTo("00000000-0000-0000-0000-000000000001")
-            },
-            isNull(),
-          )
-        }
-      }
     }
   }
 
@@ -1381,57 +1278,6 @@ class LegalStatusSyncIntTest(
             check {
               assertThat(it["offenderNo"]).isEqualTo(offenderNo)
               assertThat(it["imprisonmentStatusCount"]).isEqualTo("1")
-            },
-            isNull(),
-          )
-        }
-      }
-
-      @Nested
-      inner class DuplicateDetected {
-        @BeforeEach
-        fun setUp() {
-          mappingApiMock.stubCreateMappingsConflict(
-            DuplicateMappingErrorResponse(
-              moreInfo = DuplicateErrorContentObject(
-                duplicate = imprisonmentStatusMapping(
-                  nomisBookingId = remainingBookingId,
-                  nomisSequenceNumber = nomisSequence.toInt(),
-                  dpsId = dpsImprisonmentStatusId,
-                ),
-                existing = imprisonmentStatusMapping(
-                  nomisBookingId = remainingBookingId,
-                  nomisSequenceNumber = nomisSequence.toInt(),
-                  dpsId = UUID.fromString("00000000-0000-0000-0000-000000000001"),
-                ),
-              ),
-              errorCode = 1409,
-              status = DuplicateMappingErrorResponse.Status._409_CONFLICT,
-              userMessage = "Duplicate mapping",
-            ),
-          )
-
-          sendBookingDeletedEvent().also { waitForAnyProcessingToComplete("legalstatus-synchronisation-booking-deleted-success") }
-        }
-
-        @Test
-        fun `will update DPS only once`() {
-          dpsApiMock.verify(1, postRequestedFor(urlPathEqualTo("/sync/migration/$offenderNo")))
-        }
-
-        @Test
-        fun `will not retry the mappings`() {
-          mappingApiMock.verify(1, postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch")))
-        }
-
-        @Test
-        fun `will track duplicate telemetry`() {
-          verify(telemetryClient).trackEvent(
-            eq("from-nomis-sync-legalstatus-duplicate"),
-            check {
-              assertThat(it["duplicateNomisBookingId"]).isEqualTo(remainingBookingId.toString())
-              assertThat(it["duplicateDpsImprisonmentStatusId"]).isEqualTo(dpsImprisonmentStatusId.toString())
-              assertThat(it["existingDpsImprisonmentStatusId"]).isEqualTo("00000000-0000-0000-0000-000000000001")
             },
             isNull(),
           )

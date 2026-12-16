@@ -85,17 +85,6 @@ class LegalStatusMappingApiMockServer(private val jsonMapper: JsonMapper) {
     )
   }
 
-  fun stubCreateMappingsConflict(error: Any) {
-    mappingApi.stubFor(
-      post(urlPathEqualTo("/mapping/legal-status/batch")).willReturn(
-        aResponse()
-          .withHeader("Content-Type", "application/json")
-          .withStatus(409)
-          .withBody(jsonMapper.writeValueAsString(error)),
-      ),
-    )
-  }
-
   fun stubCreateMappingsFailureFollowedBySuccess() {
     mappingApi.stubMappingCreateFailureFollowedBySuccess(url = "/mapping/legal-status/batch")
   }

@@ -8,7 +8,6 @@ import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.config.trackEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data.MigrationContext
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.SuccessOrDuplicate
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.listeners.MigrationMessageType
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ImprisonmentStatusMappingDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ImprisonmentStatusMappingDto.MappingType.MIGRATED
@@ -96,7 +95,7 @@ class LegalStatusMigrationService(
           )
         },
       )
-      createMappingOrOnFailureDo(context.migrationId, mapping) {
+      createMappingOrOnFailureDo(mapping) {
         log.error("Failed to create mappings for imprisonment statuses for prisoner $offenderNo", it)
         queueService.sendMessage(
           MigrationMessageType.RETRY_MIGRATION_MAPPING,
@@ -111,11 +110,10 @@ class LegalStatusMigrationService(
   }
 
   override suspend fun retryCreateMapping(context: MigrationContext<LegalStatusMigrationMapping>) {
-    createMappingOrOnFailureDo(context.migrationId, context.body) { throw it }
+    createMappingOrOnFailureDo(context.body) { throw it }
   }
 
   private suspend fun createMappingOrOnFailureDo(
-    migrationId: String,
     mapping: LegalStatusMigrationMapping,
     failureHandler: suspend (error: Throwable) -> Unit,
   ) {
@@ -123,30 +121,6 @@ class LegalStatusMigrationService(
       legalStatusMappingApi.createMappings(mapping.mappings)
     }.onFailure {
       failureHandler(it)
-    }.onSuccess {
-      publishDuplicateTelemetry(it, migrationId, mapping)
-    }
-  }
-
-  private fun publishDuplicateTelemetry(
-    successOrDuplicate: SuccessOrDuplicate<ImprisonmentStatusMappingDto>,
-    migrationId: String,
-    mapping: LegalStatusMigrationMapping,
-  ) {
-    successOrDuplicate.errorResponse?.moreInfo?.let {
-      publishTelemetry(
-        "duplicate",
-        mapOf(
-          "offenderNo" to mapping.offenderNo,
-          "migrationId" to migrationId,
-          "duplicateDpsId" to it.duplicate.dpsId.toString(),
-          "duplicateNomisBookingId" to it.duplicate.nomisBookingId.toString(),
-          "duplicateNomisSequenceNumber" to it.duplicate.nomisSequenceNumber.toString(),
-          "existingDpsId" to it.existing?.dpsId.toString(),
-          "existingNomisBookingId" to it.existing?.nomisBookingId.toString(),
-          "existingNomisSequenceNumber" to it.existing?.nomisSequenceNumber.toString(),
-        ),
-      )
     }
   }
 
