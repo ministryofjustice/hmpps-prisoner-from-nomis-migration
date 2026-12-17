@@ -1,0 +1,211 @@
+name: Run gradle checks
+on:
+  workflow_call:
+    secrets:
+      GRADLE_CACHE_ENCRYPTION_KEY:
+        required: false
+    inputs:
+      java-version:
+        type: string
+        required: false
+        default: '21'
+      java-options:
+        description: Any JAVA_OPTS that need to be set.  Not normally required when using github actions
+        type: string
+        default: ''
+        required: false
+      gradle-command:
+        description: The gradle command to execute
+        type: string
+        default: './gradlew check'
+        required: false
+      localstack-tag:
+        description: Optionally, start a localstack service with this tag
+        type: string
+        required: false
+      localstack-services:
+        type: string
+        default: 'sqs,sns'
+        required: false
+      postgres-tag:
+        description: Optionally, start a postgres service with this tag
+        type: string
+        required: false
+      postgres-db:
+        type: string
+        default: 'postgres'
+        required: false
+      postgres-port:
+        description: The port mapping for postgres
+        type: string
+        default: '5432:5432'
+        required: false
+      postgres-username:
+        type: string
+        default: 'root'
+        required: false
+      postgres-password:
+        type: string
+        default: 'dev'
+        required: false
+      artifact-name:
+        description: Unique name (across the pipeline) for the uploaded artifact
+        type: string
+        default: 'test-results'
+        required: false
+      build-artifact-name:
+        description: Unique name (across the pipeline) for the uploaded build artifact
+        type: string
+        default: 'build-results'
+        required: false
+      build-dir:
+        description: Path to find the artifacts e.g. necessary for multi-project gradle builds.
+        type: string
+        default: 'build'
+        required: false
+      upload-test-artifacts:
+        description: Whether to upload test artifacts and generate test report
+        type: boolean
+        default: true
+        required: false
+      test-report-continue-on-error:
+        description: Whether a failure to publish the test report (e.g. a transient 404 downloading the artifact) should leave the job passing
+        type: boolean
+        default: false
+        required: false
+      upload-build-artifacts:
+        description: Whether to upload the uber jar and other required artifacts to build a docker image
+        type: boolean
+        default: false
+        required: false
+      build-cache-upload-artifact:
+        description: If set, use an empty local gradle build cache and upload it as an artifact with this name
+        type: string
+        default: ''
+        required: false
+      build-cache-download-artifact:
+        description: If set, download the gradle build cache artifact with this name and use it as the local build cache
+        type: string
+        default: ''
+        required: false
+permissions:
+  contents: read
+jobs:
+  gradle-verify:
+    name: Verify the gradle app
+    runs-on: ubuntu-latest
+    services:
+      localstack:
+        image: ${{ inputs.localstack-tag && format('localstack/localstack:{0}', inputs.localstack-tag) || '' }}
+        env:
+          ES_PORT_EXTERNAL: 4571
+          DOCKER_HOST: 'unix:///var/run/docker.sock'
+          AWS_EXECUTION_ENV: True
+          PERSISTENCE: 1
+          SERVICES: "${{ inputs.localstack-services }}"
+        options: >-
+          --name localstack
+          --health-cmd "curl -sS 127.0.0.1:4566 || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 4566:4566
+          - 4571:4571
+      postgres:
+        image: ${{ inputs.postgres-tag && format('postgres:{0}', inputs.postgres-tag) || '' }}
+        env:
+          POSTGRES_USER: ${{ inputs.postgres-username }}
+          POSTGRES_PASSWORD: ${{ inputs.postgres-password }}
+          POSTGRES_DB: ${{ inputs.postgres-db }}
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - ${{ inputs.postgres-port }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '${{ inputs.java-version }}'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
+      # setup-gradle is read-only on branches, so compile outputs are shared between jobs in this run via an artifact instead.
+      # The download is best-effort (e.g. the artifact has expired when re-running failed jobs), falling back to the normal cache.
+      - name: Download the build cache
+        id: download-build-cache
+        if: ${{ inputs.build-cache-download-artifact != '' }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.build-cache-download-artifact }}
+          path: ${{ runner.temp }}/gradle-build-cache
+      - name: Use a run-scoped local build cache
+        if: ${{ inputs.build-cache-upload-artifact != '' || steps.download-build-cache.outcome == 'success' }}
+        shell: bash
+        env:
+          BUILD_CACHE_DIR: ${{ runner.temp }}/gradle-build-cache
+        run: |
+          INIT_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$INIT_DIR" "$BUILD_CACHE_DIR"
+          cat > "$INIT_DIR/run-build-cache.init.gradle" <<EOF
+          gradle.settingsEvaluated { settings ->
+            settings.buildCache { local { directory = new File('$BUILD_CACHE_DIR') } }
+          }
+          EOF
+      - name: Run checks with gradle
+        shell: bash
+        env:
+          JAVA_OPTS: ${{ inputs.java-options }}
+          GRADLE_COMMAND: ${{ inputs.gradle-command }}
+        run: |
+          bash -lc "${GRADLE_COMMAND}"
+      - name: Upload the test artifacts
+        if: ${{ inputs.upload-test-artifacts && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: |
+            ${{ inputs.build-dir }}/test-results
+            ${{ inputs.build-dir }}/reports/tests
+            ${{ inputs.build-dir }}/reports/jacoco
+      - name: Upload the build artifacts
+        if: ${{ inputs.upload-build-artifacts && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.build-artifact-name }}
+          path: |
+            ${{ inputs.build-dir }}/libs
+          retention-days: 1
+      - name: Upload the build cache
+        if: ${{ inputs.build-cache-upload-artifact != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.build-cache-upload-artifact }}
+          path: ${{ runner.temp }}/gradle-build-cache
+          retention-days: 1
+          compression-level: 0
+          overwrite: true
+      - name: publish test report
+        if: ${{ inputs.upload-test-artifacts && !cancelled() && github.event.repository.visibility == 'public' }}
+        continue-on-error: ${{ inputs.test-report-continue-on-error }}
+        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        with:
+          artifact: ${{ inputs.artifact-name }}
+          name: Test Report
+          path: 'test-results/**/*.xml'
+          reporter: java-junit
+          fail-on-empty: false
+          fail-on-error: false
+          list-suites: 'failed'
+          list-tests: 'failed'
