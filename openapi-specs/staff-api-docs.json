@@ -6,7 +6,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-08.421.f0ac232"
+    "version" : "2026-12-16.464.8f7b101"
   },
   "servers" : [ {
     "url" : "https://prison-users-api-dev.prison.service.justice.gov.uk",
@@ -78,7 +78,7 @@
             }
           },
           "409" : {
-            "description" : "Data integrity violation or sync lock could not be acquired within max wait time",
+            "description" : "Data integrity violation or user lock could not be acquired",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -167,8 +167,18 @@
               }
             }
           },
+          "404" : {
+            "description" : "User or caseload not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "409" : {
-            "description" : "Data integrity violation or sync lock could not be acquired within max wait time",
+            "description" : "Data integrity violation or user lock could not be acquired",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -257,7 +267,7 @@
             }
           },
           "409" : {
-            "description" : "Data integrity violation or sync lock could not be acquired within max wait time",
+            "description" : "Data integrity violation or user lock could not be acquired",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -347,7 +357,7 @@
             }
           },
           "409" : {
-            "description" : "Data integrity violation or sync lock could not be acquired within max wait time",
+            "description" : "Data integrity violation or user lock could not be acquired",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -433,7 +443,7 @@
             }
           },
           "409" : {
-            "description" : "Data integrity violation or sync lock could not be acquired within max wait time",
+            "description" : "Data integrity violation or user lock could not be acquired",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -490,7 +500,7 @@
             }
           },
           "409" : {
-            "description" : "Sync lock could not be acquired within max wait time",
+            "description" : "User lock could not be acquired",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -570,7 +580,7 @@
             }
           },
           "409" : {
-            "description" : "Data integrity violation or sync lock could not be acquired within max wait time",
+            "description" : "Data integrity violation or user lock could not be acquired",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -726,8 +736,18 @@
               }
             }
           },
+          "404" : {
+            "description" : "User or caseload not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "409" : {
-            "description" : "Data integrity violation or sync lock could not be acquired within max wait time",
+            "description" : "Data integrity violation or user lock could not be acquired",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -739,6 +759,277 @@
         },
         "security" : [ {
           "MAINTAIN_ACCESS_ROLES_ADMIN" : [ ]
+        } ]
+      }
+    },
+    "/users/{username}/caseloads/{caseloadId}" : {
+      "post" : {
+        "tags" : [ "user-caseload-management-resource" ],
+        "summary" : "Add a caseload to the specified user account",
+        "description" : "Adds a caseload to a user, caseload must exist. Cannot add an existing caseload to the same user. Requires role ROLE_MAINTAIN_ACCESS_ROLES_ADMIN",
+        "operationId" : "addCaseload",
+        "parameters" : [ {
+          "name" : "username",
+          "in" : "path",
+          "description" : "Username of the account to add caseload",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Username of the account to add caseload",
+            "example" : "TEST_USER2",
+            "maxLength" : 30,
+            "minLength" : 1
+          },
+          "example" : "TEST_USER2"
+        }, {
+          "name" : "caseloadId",
+          "in" : "path",
+          "description" : "Caseload Id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Caseload Id",
+            "example" : "LEI",
+            "maxLength" : 6,
+            "minLength" : 3
+          },
+          "example" : "LEI"
+        } ],
+        "responses" : {
+          "201" : {
+            "description" : "User information with caseload details",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserAccountCaseloadDetail"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Incorrect request to add a caseload to a user account",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Incorrect permissions to add a caseload to account",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "User or caseload not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "User already has access to the caseload, or user lock could not be acquired",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "MAINTAIN_ACCESS_ROLES_ADMIN" : [ ]
+        } ]
+      },
+      "delete" : {
+        "tags" : [ "user-caseload-management-resource" ],
+        "summary" : "Remove a caseload from a user",
+        "description" : "The user must already have the caseload to be removed. If it is the user's active caseload, the active caseload is cleared. Requires role ROLE_MAINTAIN_ACCESS_ROLES_ADMIN",
+        "operationId" : "removeCaseload",
+        "parameters" : [ {
+          "name" : "username",
+          "in" : "path",
+          "description" : "Username to remove caseload from",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Username to remove caseload from",
+            "example" : "TEST_USER2",
+            "maxLength" : 30,
+            "minLength" : 1
+          },
+          "example" : "TEST_USER2"
+        }, {
+          "name" : "caseloadId",
+          "in" : "path",
+          "description" : "Caseload ID to remove from this user",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Caseload ID to remove from this user",
+            "example" : "LEI",
+            "maxLength" : 6,
+            "minLength" : 3
+          },
+          "example" : "LEI"
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "User information with caseload details",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserAccountCaseloadDetail"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Incorrect request to remove a caseload from a user account",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Incorrect permissions to remove a caseload this user account",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "User or caseload not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "User lock could not be acquired",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "MAINTAIN_ACCESS_ROLES_ADMIN" : [ ]
+        } ]
+      }
+    },
+    "/users/local-admin-account" : {
+      "post" : {
+        "tags" : [ "user-account-resource" ],
+        "summary" : "Create local admin user account",
+        "description" : "Creates a local admin user account and staff user information. Requires role ROLE_CREATE_USER",
+        "operationId" : "createLocalAdminUser",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateLocalAdminUserRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Local Admin user information returned",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserAccountDetails"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Incorrect request to create user information, or username already in use",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Incorrect permissions to create a user",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Local admin group (caseload) not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "CREATE_USER" : [ ]
         } ]
       }
     },
@@ -841,7 +1132,7 @@
           "201" : {
             "description" : "Prison User migration successful.",
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PrisonUserMigrationResponse"
                 }
@@ -1714,6 +2005,158 @@
         },
         "required" : [ "staffId", "userId" ]
       },
+      "CreateLocalAdminUserRequest" : {
+        "type" : "object",
+        "description" : "Local Admin User Information creation",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "description" : "Username",
+            "example" : "TESTUSER1",
+            "maxLength" : 30,
+            "minLength" : 1
+          },
+          "firstName" : {
+            "type" : "string",
+            "description" : "First name of the user",
+            "example" : "John",
+            "pattern" : "^[A-Za-z'-]{1,35}$"
+          },
+          "lastName" : {
+            "type" : "string",
+            "description" : "Last name of the user",
+            "example" : "Smith",
+            "pattern" : "^[A-Za-z'-]{1,35}$"
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "Email Address",
+            "example" : "test@justice.gov.uk",
+            "minLength" : 1
+          },
+          "localAdminGroup" : {
+            "type" : "string",
+            "description" : "Default local admin group (prison) to manage users",
+            "example" : "MDI",
+            "maxLength" : 6,
+            "minLength" : 3
+          }
+        },
+        "required" : [ "email", "firstName", "lastName", "localAdminGroup", "username" ]
+      },
+      "UserAccountDetails" : {
+        "type" : "object",
+        "description" : "User Information",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "description" : "Username",
+            "example" : "testuser1"
+          },
+          "staffId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Staff ID",
+            "example" : 324323
+          },
+          "firstName" : {
+            "type" : "string",
+            "description" : "First name of the user",
+            "example" : "John"
+          },
+          "lastName" : {
+            "type" : "string",
+            "description" : "Last name of the user",
+            "example" : "Smith"
+          },
+          "activeCaseloadId" : {
+            "type" : [ "string", "null" ],
+            "description" : "Active Caseload of the user",
+            "example" : "BXI"
+          },
+          "accountStatus" : {
+            "type" : [ "string", "null" ],
+            "description" : "Status of the user",
+            "enum" : [ "OPEN", "EXPIRED", "EXPIRED_GRACE", "LOCKED_TIMED", "LOCKED", "EXPIRED_LOCKED_TIMED", "EXPIRED_GRACE_LOCKED_TIMED", "EXPIRED_LOCKED", "EXPIRED_GRACE_LOCKED" ],
+            "example" : "OPEN"
+          },
+          "accountType" : {
+            "type" : "string",
+            "description" : "Type of user account",
+            "enum" : [ "GENERAL", "ADMIN" ],
+            "example" : "GENERAL"
+          },
+          "primaryEmail" : {
+            "type" : [ "string", "null" ],
+            "description" : "Email addresses of user",
+            "example" : "test@test.com"
+          },
+          "dpsRoleCodes" : {
+            "type" : "array",
+            "description" : "List of associated DPS Role Codes",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "administratorOfUserGroups" : {
+            "type" : "array",
+            "description" : "List of user groups administered",
+            "items" : {
+              "$ref" : "#/components/schemas/UserAccountGroupDetails"
+            }
+          },
+          "accountNonLocked" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Account is not locked"
+          },
+          "credentialsNonExpired" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Credentials are not expired flag"
+          },
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "User is enabled flag"
+          },
+          "admin" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "User is admin flag"
+          },
+          "active" : {
+            "type" : "boolean",
+            "description" : "User is active flag"
+          },
+          "staffStatus" : {
+            "type" : [ "string", "null" ],
+            "description" : "Staff Status",
+            "example" : "ACTIVE"
+          },
+          "lastLogonDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Last logon date",
+            "example" : "2023-01-01T12:13:14.123"
+          }
+        },
+        "required" : [ "accountType", "active", "administratorOfUserGroups", "dpsRoleCodes", "enabled", "firstName", "lastName", "staffId", "username" ]
+      },
+      "UserAccountGroupDetails" : {
+        "type" : "object",
+        "description" : "User Group Information",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Group id",
+            "example" : "BXI"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Group name",
+            "example" : "Brixton (HMP)"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
       "UserAccountBasicDetails" : {
         "type" : "object",
         "description" : "Basic User Information",
@@ -1838,118 +2281,6 @@
           }
         },
         "required" : [ "staffId", "userId" ]
-      },
-      "UserAccountDetails" : {
-        "type" : "object",
-        "description" : "User Information",
-        "properties" : {
-          "username" : {
-            "type" : "string",
-            "description" : "Username",
-            "example" : "testuser1"
-          },
-          "staffId" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "Staff ID",
-            "example" : 324323
-          },
-          "firstName" : {
-            "type" : "string",
-            "description" : "First name of the user",
-            "example" : "John"
-          },
-          "lastName" : {
-            "type" : "string",
-            "description" : "Last name of the user",
-            "example" : "Smith"
-          },
-          "activeCaseloadId" : {
-            "type" : [ "string", "null" ],
-            "description" : "Active Caseload of the user",
-            "example" : "BXI"
-          },
-          "accountStatus" : {
-            "type" : [ "string", "null" ],
-            "description" : "Status of the user",
-            "enum" : [ "OPEN", "EXPIRED", "EXPIRED_GRACE", "LOCKED_TIMED", "LOCKED", "EXPIRED_LOCKED_TIMED", "EXPIRED_GRACE_LOCKED_TIMED", "EXPIRED_LOCKED", "EXPIRED_GRACE_LOCKED" ],
-            "example" : "OPEN"
-          },
-          "accountType" : {
-            "type" : "string",
-            "description" : "Type of user account",
-            "enum" : [ "GENERAL", "ADMIN" ],
-            "example" : "GENERAL"
-          },
-          "primaryEmail" : {
-            "type" : [ "string", "null" ],
-            "description" : "Email addresses of user",
-            "example" : "test@test.com"
-          },
-          "dpsRoleCodes" : {
-            "type" : "array",
-            "description" : "List of associated DPS Role Codes",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "administratorOfUserGroups" : {
-            "type" : "array",
-            "description" : "List of user groups administered",
-            "items" : {
-              "$ref" : "#/components/schemas/UserAccountGroupDetails"
-            }
-          },
-          "accountNonLocked" : {
-            "type" : [ "boolean", "null" ],
-            "description" : "Account is not locked"
-          },
-          "credentialsNonExpired" : {
-            "type" : [ "boolean", "null" ],
-            "description" : "Credentials are not expired flag"
-          },
-          "enabled" : {
-            "type" : "boolean",
-            "description" : "User is enabled flag"
-          },
-          "admin" : {
-            "type" : [ "boolean", "null" ],
-            "description" : "User is admin flag"
-          },
-          "active" : {
-            "type" : "boolean",
-            "description" : "User is active flag"
-          },
-          "staffStatus" : {
-            "type" : [ "string", "null" ],
-            "description" : "Staff Status",
-            "example" : "ACTIVE"
-          },
-          "lastLogonDate" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time",
-            "description" : "Last logon date",
-            "example" : "2023-01-01T12:13:14.123"
-          }
-        },
-        "required" : [ "accountType", "active", "administratorOfUserGroups", "dpsRoleCodes", "enabled", "firstName", "lastName", "staffId", "username" ]
-      },
-      "UserAccountGroupDetails" : {
-        "type" : "object",
-        "description" : "User Group Information",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "description" : "Group id",
-            "example" : "BXI"
-          },
-          "name" : {
-            "type" : "string",
-            "description" : "Group name",
-            "example" : "Brixton (HMP)"
-          }
-        },
-        "required" : [ "id", "name" ]
       },
       "UserAdministeredBy" : {
         "type" : "object",
