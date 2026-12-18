@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-10.6183.1bd0339"
+    "version" : "2026-12-17.6296.a464a3a"
   },
   "servers" : [ {
     "url" : "https://prisoner-to-nomis-update-dev.hmpps.service.justice.gov.uk",
@@ -2613,6 +2613,35 @@
         }
       }
     },
+    "/external-movements/release-schedules/{offenderNo}/reconciliation" : {
+      "get" : {
+        "tags" : [ "External Movements Reconciliation Resource" ],
+        "operationId" : "releaseSchedulesReconciliation",
+        "parameters" : [ {
+          "name" : "offenderNo",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MismatchedPrisonerReleases"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/external-movements/person-locations/{offenderNo}/reconciliation" : {
       "get" : {
         "tags" : [ "External Movements Reconciliation Resource" ],
@@ -4735,6 +4764,18 @@
         "required" : [ "nomisId", "verdict" ]
       },
       "MismatchedPrisonerTransfer" : {
+        "type" : "object",
+        "properties" : {
+          "offenderNo" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "offenderNo", "type" ]
+      },
+      "MismatchedPrisonerReleases" : {
         "type" : "object",
         "properties" : {
           "offenderNo" : {
