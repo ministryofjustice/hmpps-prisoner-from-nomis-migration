@@ -136,6 +136,8 @@ class LegalStatusMigrationIntTest(
               // The following have no DPS equivalent and are not migrated
               active = false,
               bookingSequence = 3,
+              bookingBeginDate = LocalDateTime.parse("2024-02-01T08:09:10"),
+              bookingEndDate = LocalDateTime.parse("2024-05-01T00:00"),
               effectiveDateTime = LocalDateTime.parse("2024-03-06T05:06:09"),
               expiryDate = LocalDate.parse("2024-04-01"),
             ),
