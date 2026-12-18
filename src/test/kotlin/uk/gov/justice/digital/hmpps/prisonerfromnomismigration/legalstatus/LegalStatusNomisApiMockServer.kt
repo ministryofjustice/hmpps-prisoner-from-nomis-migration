@@ -62,9 +62,13 @@ fun imprisonmentStatusResponse(
   sequence: Long = 1L,
   offenderNo: String = "A1234BC",
   statusCode: String = "SENT",
+  bookingBeginDate: LocalDateTime = LocalDateTime.parse("2025-12-31T09:00:00"),
+  bookingEndDate: LocalDateTime? = null,
 ) = ImprisonmentStatusResponse(
   bookingId = bookingId,
   bookingSequence = 1,
+  bookingBeginDate = bookingBeginDate,
+  bookingEndDate = bookingEndDate,
   sequence = sequence,
   offenderNo = offenderNo,
   prisonId = "MDI",
