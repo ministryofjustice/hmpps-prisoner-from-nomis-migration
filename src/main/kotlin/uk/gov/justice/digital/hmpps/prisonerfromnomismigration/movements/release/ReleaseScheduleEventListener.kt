@@ -33,9 +33,9 @@ class ReleaseScheduleEventListener(
           val eventType = sqsMessage.MessageAttributes!!.eventType.Value
           if (eventFeatureSwitch.isEnabled(eventType, "releaseschedules")) {
             when (eventType) {
-              "RELEASE_DETAILS-INSERTED" -> syncService.releaseDetailsInserted(sqsMessage.Message.fromJson())
-              "RELEASE_DETAILS-UPDATED" -> syncService.releaseDetailsUpdated(sqsMessage.Message.fromJson())
-              "RELEASE_DETAILS-DELETED" -> syncService.releaseDetailsDeleted(sqsMessage.Message.fromJson())
+              "OFFENDER_RELEASE_DETAILS-INSERTED" -> syncService.releaseDetailsInserted(sqsMessage.Message.fromJson())
+              "OFFENDER_RELEASE_DETAILS-UPDATED" -> syncService.releaseDetailsUpdated(sqsMessage.Message.fromJson())
+              "OFFENDER_RELEASE_DETAILS-DELETED" -> syncService.releaseDetailsDeleted(sqsMessage.Message.fromJson())
               else -> log.info("Received a message I wasn't expecting {}", eventType)
             }
           } else {
