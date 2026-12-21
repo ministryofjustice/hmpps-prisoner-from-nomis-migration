@@ -69,7 +69,7 @@ class ReleaseScheduleSyncIntTest(
   fun `should publish telemetry for release details deleted event`() {
     setUpTestClass()
 
-    sendMessage(releaseDetailsEvent("RELEASE_DETAILS-DELETED"))
+    sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-DELETED"))
       .also { waitForAnyProcessingToComplete("releaseschedule-sync-deleted-received") }
 
     verify(telemetryClient).trackEvent(
@@ -84,7 +84,7 @@ class ReleaseScheduleSyncIntTest(
   }
 
   @Nested
-  @DisplayName("RELEASE_DETAILS-INSERTED")
+  @DisplayName("OFFENDER_RELEASE_DETAILS-INSERTED")
   @TestInstance(TestInstance.Lifecycle.PER_CLASS)
   inner class ReleaseDetailsInserted {
     private val dpsId = UUID.randomUUID()
@@ -108,7 +108,7 @@ class ReleaseScheduleSyncIntTest(
         dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
         mappingApi.stubUpsertReleaseDetailsMapping()
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-INSERTED"))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-success") }
       }
 
@@ -186,7 +186,7 @@ class ReleaseScheduleSyncIntTest(
         dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
         mappingApi.stubUpsertReleaseDetailsMapping()
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-INSERTED"))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-success") }
       }
 
@@ -212,7 +212,7 @@ class ReleaseScheduleSyncIntTest(
         dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
         mappingApi.stubUpsertReleaseDetailsMapping()
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED", auditModule = null))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-INSERTED", auditModule = null))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-success") }
       }
 
@@ -230,7 +230,7 @@ class ReleaseScheduleSyncIntTest(
       fun `should ignore event originating in DPS`(auditModule: String) {
         setUpTestClass()
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED", auditModule))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-INSERTED", auditModule))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-ignored") }
 
         NomisApiExtension.nomisApi.verify(0, getRequestedFor(urlPathEqualTo("/movements/12345/release-details")))
@@ -255,7 +255,7 @@ class ReleaseScheduleSyncIntTest(
 
         nomisApi.stubGetReleaseDetails(bookingId = 12345L, status = NOT_FOUND)
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-INSERTED"))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-error", times = 2) }
       }
 
@@ -283,7 +283,7 @@ class ReleaseScheduleSyncIntTest(
         dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
         mappingApi.stubUpsertReleaseDetailsMappingFailureFollowedBySuccess()
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-INSERTED"))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-mapping-retry-created") }
       }
 
@@ -344,7 +344,7 @@ class ReleaseScheduleSyncIntTest(
           ),
         )
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-INSERTED"))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-duplicate") }
       }
 
@@ -381,7 +381,7 @@ class ReleaseScheduleSyncIntTest(
         dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
         mappingApi.stubUpsertReleaseDetailsMapping()
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-INSERTED"))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-inserted-success") }
       }
 
@@ -422,7 +422,7 @@ class ReleaseScheduleSyncIntTest(
           ),
         )
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-INSERTED"))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-INSERTED"))
           .also {
             waitForAnyProcessingToComplete("releaseschedule-sync-inserted-duplicate")
             await untilAsserted {
@@ -439,7 +439,7 @@ class ReleaseScheduleSyncIntTest(
   }
 
   @Nested
-  @DisplayName("RELEASE_DETAILS-UPDATED")
+  @DisplayName("OFFENDER_RELEASE_DETAILS-UPDATED")
   @TestInstance(TestInstance.Lifecycle.PER_CLASS)
   inner class ReleaseDetailsUpdated {
     private val dpsId = UUID.randomUUID()
@@ -462,7 +462,7 @@ class ReleaseScheduleSyncIntTest(
         )
         dpsApi.stubSyncRelease(personIdentifier = "A1234BC", response = referenceId(dpsId))
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-UPDATED"))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-UPDATED"))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-updated-success") }
       }
 
@@ -509,7 +509,7 @@ class ReleaseScheduleSyncIntTest(
       fun setUp() {
         setUpTestClass()
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-UPDATED", "DPS_SYNCHRONISATION"))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-UPDATED", "DPS_SYNCHRONISATION"))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-updated-ignored") }
       }
 
@@ -538,7 +538,7 @@ class ReleaseScheduleSyncIntTest(
 
         mappingApi.stubGetReleaseDetailsMapping(nomisBookingId = 12345L, status = NOT_FOUND)
 
-        sendMessage(releaseDetailsEvent("RELEASE_DETAILS-UPDATED"))
+        sendMessage(releaseDetailsEvent("OFFENDER_RELEASE_DETAILS-UPDATED"))
           .also { waitForAnyProcessingToComplete("releaseschedule-sync-updated-error", times = 2) }
       }
 
