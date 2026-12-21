@@ -7,7 +7,7 @@
       "name" : "HMPPS Person Record",
       "email" : "hmpps-person-record@digital.justice.gov.uk"
     },
-    "version" : "2026-12-17.6848.055e9b1"
+    "version" : "2026-12-18.6892.6c949b4"
   },
   "servers" : [ {
     "url" : "https://hmpps-person-record-dev.hmpps.service.justice.gov.uk",
@@ -884,7 +884,7 @@
       },
       "put" : {
         "tags" : [ "Prison" ],
-        "description" : "Update an existing alias for the prisoner by Prison Number and alias id. Role required is **ROLE_CORE_PERSON_RECORD_API__PRISON_RW**. ",
+        "description" : "Update an existing alias for the prisoner by Prison Number and alias id. Setting nameType to PRIMARY makes this the primary name and sets any other primary name to ALIAS. Role required is **ROLE_CORE_PERSON_RECORD_API__PRISON_RW**. ",
         "operationId" : "updateAliasByPrisonNumber",
         "parameters" : [ {
           "name" : "prisonNumber",
@@ -4289,11 +4289,11 @@
         "type" : "object",
         "properties" : {
           "nomisOffenderId" : {
-            "type" : [ "integer", "null" ],
+            "type" : "integer",
             "format" : "int64"
           },
           "cprAliasId" : {
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "identifierMappings" : {
             "type" : "array",
@@ -4302,7 +4302,7 @@
             }
           }
         },
-        "required" : [ "identifierMappings" ]
+        "required" : [ "cprAliasId", "identifierMappings", "nomisOffenderId" ]
       },
       "SysconAliasesAndIdentifiersResponseBody" : {
         "type" : "object",
