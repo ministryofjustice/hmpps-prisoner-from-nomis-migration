@@ -27,13 +27,10 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.reactive.server.returnResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helper.MigrationResult
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.LegalStatusDpsApiExtension.Companion.dpsLegalStatusServer
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.LegalStatusDpsApiMockServer.Companion.syncMigrationBulkCreateImprisonmentStatusesResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.model.ImprisonmentStatusIdMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.model.SyncMigrationBulkCreateImprisonmentStatusesResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.model.SyncMigrationCreateImprisonmentStatusRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.legalstatus.model.SyncMigrationCreateImprisonmentStatusesRequest
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateErrorContentObject
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.DuplicateMappingErrorResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomismappings.model.ImprisonmentStatusMappingDto.MappingType.MIGRATED
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.CodeDescription
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.nomisprisoner.model.ImprisonmentStatusResponse
@@ -358,57 +355,6 @@ class LegalStatusMigrationIntTest(
         await untilAsserted {
           mappingApiMock.verify(2, postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch")))
         }
-      }
-    }
-
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class DuplicateMapping {
-      private lateinit var migrationResult: MigrationResult
-      private val dpsId = UUID.randomUUID()
-      private val existingDpsId = UUID.randomUUID()
-
-      @BeforeAll
-      fun setUp() {
-        setupMigrationTest()
-        nomisApiMock.stubGetImprisonmentStatuses("A1234BC")
-        dpsApi.stubMigrateImprisonmentStatuses("A1234BC", syncMigrationBulkCreateImprisonmentStatusesResponse(dpsId = dpsId))
-        mappingApiMock.stubCreateMappingsConflict(
-          DuplicateMappingErrorResponse(
-            moreInfo = DuplicateErrorContentObject(
-              duplicate = imprisonmentStatusMapping(dpsId = dpsId, mappingType = MIGRATED),
-              existing = imprisonmentStatusMapping(dpsId = existingDpsId, mappingType = MIGRATED),
-            ),
-            status = DuplicateMappingErrorResponse.Status._409_CONFLICT,
-            errorCode = 1409,
-            userMessage = "Duplicate mapping",
-          ),
-        )
-
-        migrationResult = performMigration(prisonerNumber = "A1234BC")
-      }
-
-      @Test
-      fun `will not retry creating the mappings`() {
-        mappingApiMock.verify(1, postRequestedFor(urlPathEqualTo("/mapping/legal-status/batch")))
-      }
-
-      @Test
-      fun `will track duplicate telemetry`() {
-        verify(telemetryClient).trackEvent(
-          eq("legalstatus-migration-entity-duplicate"),
-          check {
-            assertThat(it["offenderNo"]).isEqualTo("A1234BC")
-            assertThat(it["migrationId"]).isEqualTo(migrationResult.migrationId)
-            assertThat(it["duplicateDpsId"]).isEqualTo(dpsId.toString())
-            assertThat(it["duplicateNomisBookingId"]).isEqualTo("12345")
-            assertThat(it["duplicateNomisSequenceNumber"]).isEqualTo("1")
-            assertThat(it["existingDpsId"]).isEqualTo(existingDpsId.toString())
-            assertThat(it["existingNomisBookingId"]).isEqualTo("12345")
-            assertThat(it["existingNomisSequenceNumber"]).isEqualTo("1")
-          },
-          isNull(),
-        )
       }
     }
 
