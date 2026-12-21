@@ -15,6 +15,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceAp
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceApiMockServer.Companion.addHoldDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceApiMockServer.Companion.createAdvanceDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceApiMockServer.Companion.migrateAdvanceDto
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceApiMockServer.Companion.payScheduledPaymentDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceApiMockServer.Companion.prisonBalanceMigrationDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceApiMockServer.Companion.prisonerBalanceMigrationDto
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.FinanceApiMockServer.Companion.releaseHoldDto
@@ -599,6 +600,42 @@ class FinanceDpsApiServiceTest {
 
         assertThat(response.startDate).isEqualTo(LocalDate.parse("2024-06-16"))
         assertThat(response.endDate).isEqualTo(LocalDate.parse("2024-08-06"))
+      }
+    }
+
+    @Nested
+    inner class PayScheduledPayment {
+      val subscriptionId: UUID = UUID.randomUUID()
+
+      @Test
+      internal fun `will pass oauth2 token to sync pay scheduled payment endpoint`() = runTest {
+        financeApi.stubPayScheduledPayment(subscriptionId)
+
+        apiService.payScheduledPayment(subscriptionId, payScheduledPaymentDto())
+
+        financeApi.verify(
+          postRequestedFor(anyUrl())
+            .withHeader("Authorization", equalTo("Bearer ABCDE")),
+        )
+      }
+
+      @Test
+      fun `will call the sync pay scheduled payment endpoint`() = runTest {
+        financeApi.stubPayScheduledPayment(subscriptionId)
+
+        apiService.payScheduledPayment(subscriptionId, payScheduledPaymentDto())
+
+        financeApi.verify(
+          postRequestedFor(urlPathEqualTo("/sync/subscriptions/$subscriptionId/pay"))
+            .withRequestBodyJsonPath("legacyTransactionId", 3456)
+            .withRequestBodyJsonPath("entrySequence", 2)
+            .withRequestBodyJsonPath("amount", "1.5")
+            .withRequestBodyJsonPath("isReversal", "false")
+            .withRequestBodyJsonPath("description", "Scheduled payment")
+            .withRequestBodyJsonPath("createdBy", "KE12345")
+            .withRequestBodyJsonPath("createdAt", "2024-06-20")
+            .withRequestBodyJsonPath("prisonSubAccountReference", "2505:TELE"),
+        )
       }
     }
   }
