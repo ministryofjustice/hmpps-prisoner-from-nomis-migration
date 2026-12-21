@@ -118,6 +118,10 @@ class CorePersonSynchronisationBeliefsService(
       "rootOffenderId" to event.rootOffenderId,
       "nomisOffenderBeliefId" to event.offenderBeliefId,
     )
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("$TELEMETRY_PREFIX-deleted-skipped", telemetry)
+      return
+    }
     telemetryClient.trackEvent("${TELEMETRY_PREFIX}-deleted-notimplemented", telemetry)
   }
 

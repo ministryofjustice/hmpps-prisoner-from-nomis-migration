@@ -128,10 +128,11 @@ fun bookingUpsertEvent(
   bookingId: Long,
   offenderNo: String,
   bookingSequence: Long,
+  auditModuleName: String = "OIDADMIS",
 ) = // language=JSON
   """{
     "MessageId": "ae06c49e-1f41-4b9f-b2f2-dcca610d02cd", "Type": "Notification", "Timestamp": "2019-10-21T14:01:18.500Z",
-    "Message": "{\"eventType\":\"$eventType\",\"bookingId\":$bookingId,\"offenderIdDisplay\":\"$offenderNo\",\"bookingSequence\":$bookingSequence}",
+    "Message": "{\"eventType\":\"$eventType\",\"bookingId\":$bookingId,\"offenderIdDisplay\":\"$offenderNo\",\"bookingSequence\":$bookingSequence,\"auditModuleName\":\"$auditModuleName\"}",
     "TopicArn": "arn:aws:sns:eu-west-1:000000000000:offender_events",
     "MessageAttributes": {
       "eventType": {"Type": "String", "Value": "$eventType"}
