@@ -7,7 +7,7 @@
       "name" : "HMPPS Person Record",
       "email" : "hmpps-person-record@digital.justice.gov.uk"
     },
-    "version" : "2026-12-17.6848.055e9b1"
+    "version" : "2026-12-18.6880.276c9e7"
   },
   "servers" : [ {
     "url" : "https://hmpps-person-record-dev.hmpps.service.justice.gov.uk",
@@ -4289,11 +4289,11 @@
         "type" : "object",
         "properties" : {
           "nomisOffenderId" : {
-            "type" : [ "integer", "null" ],
+            "type" : "integer",
             "format" : "int64"
           },
           "cprAliasId" : {
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "identifierMappings" : {
             "type" : "array",
@@ -4302,7 +4302,7 @@
             }
           }
         },
-        "required" : [ "identifierMappings" ]
+        "required" : [ "cprAliasId", "identifierMappings", "nomisOffenderId" ]
       },
       "SysconAliasesAndIdentifiersResponseBody" : {
         "type" : "object",
