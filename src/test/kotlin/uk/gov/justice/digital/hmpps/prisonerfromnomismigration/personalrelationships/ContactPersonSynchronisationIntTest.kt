@@ -5702,13 +5702,13 @@ class ContactPersonSynchronisationIntTest(
         with(request.prisonerContacts[0]) {
           assertThat(id).isEqualTo(nomisContactId1)
           assertThat(restrictions).hasSize(2)
-          assertThat(restrictions[0].id).isEqualTo(nomisContactId1RestrictionId1)
-          assertThat(restrictions[1].id).isEqualTo(nomisContactId1RestrictionId2)
+          assertThat(restrictions!![0].id).isEqualTo(nomisContactId1RestrictionId1)
+          assertThat(restrictions!![1].id).isEqualTo(nomisContactId1RestrictionId2)
         }
         with(request.prisonerContacts[1]) {
           assertThat(id).isEqualTo(nomisContactId2)
           assertThat(restrictions).hasSize(1)
-          assertThat(restrictions[0].id).isEqualTo(nomisContactId2RestrictionId1)
+          assertThat(restrictions!![0].id).isEqualTo(nomisContactId2RestrictionId1)
         }
       }
 
@@ -5937,13 +5937,13 @@ class ContactPersonSynchronisationIntTest(
           with(request.prisonerContacts[0]) {
             assertThat(id).isEqualTo(nomisContactId1)
             assertThat(restrictions).hasSize(2)
-            assertThat(restrictions[0].id).isEqualTo(nomisContactId1RestrictionId1)
+            assertThat(restrictions!![0].id).isEqualTo(nomisContactId1RestrictionId1)
             assertThat(restrictions[1].id).isEqualTo(nomisContactId1RestrictionId2)
           }
           with(request.prisonerContacts[1]) {
             assertThat(id).isEqualTo(nomisContactId2)
             assertThat(restrictions).hasSize(1)
-            assertThat(restrictions[0].id).isEqualTo(nomisContactId2RestrictionId1)
+            assertThat(restrictions!![0].id).isEqualTo(nomisContactId2RestrictionId1)
           }
         }
 
@@ -6214,13 +6214,13 @@ class ContactPersonSynchronisationIntTest(
           with(request.prisonerContacts[0]) {
             assertThat(id).isEqualTo(nomisContactId1)
             assertThat(restrictions).hasSize(2)
-            assertThat(restrictions[0].id).isEqualTo(nomisContactId1RestrictionId1)
+            assertThat(restrictions!![0].id).isEqualTo(nomisContactId1RestrictionId1)
             assertThat(restrictions[1].id).isEqualTo(nomisContactId1RestrictionId2)
           }
           with(request.prisonerContacts[1]) {
             assertThat(id).isEqualTo(nomisContactId2)
             assertThat(restrictions).hasSize(1)
-            assertThat(restrictions[0].id).isEqualTo(nomisContactId2RestrictionId1)
+            assertThat(restrictions!![0].id).isEqualTo(nomisContactId2RestrictionId1)
           }
         }
 
@@ -6521,13 +6521,13 @@ class ContactPersonSynchronisationIntTest(
         with(request.prisonerContacts[0]) {
           assertThat(id).isEqualTo(nomisContactId1)
           assertThat(restrictions).hasSize(2)
-          assertThat(restrictions[0].id).isEqualTo(nomisContactId1RestrictionId1)
+          assertThat(restrictions!![0].id).isEqualTo(nomisContactId1RestrictionId1)
           assertThat(restrictions[1].id).isEqualTo(nomisContactId1RestrictionId2)
         }
         with(request.prisonerContacts[1]) {
           assertThat(id).isEqualTo(nomisContactId2)
           assertThat(restrictions).hasSize(1)
-          assertThat(restrictions[0].id).isEqualTo(nomisContactId2RestrictionId1)
+          assertThat(restrictions!![0].id).isEqualTo(nomisContactId2RestrictionId1)
         }
       }
 
