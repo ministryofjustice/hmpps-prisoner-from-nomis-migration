@@ -158,17 +158,13 @@ class LegalStatusSyncService(
       )
     }
     // if fails this will force a retry of the whole batch, which is acceptable as it is all idempotent
-    createMappings(mappings)
+    mappingApiService.createMappings(mappings)
     return mappings.size
   }
 
   suspend fun retryCreateMapping(retryMessage: InternalMessage<ImprisonmentStatusMappingDto>) {
     createMapping(retryMessage.body)
     telemetryClient.trackEvent("$TELEMETRY_PREFIX-mapping-created", retryMessage.telemetryAttributes)
-  }
-
-  private suspend fun createMappings(mappings: List<ImprisonmentStatusMappingDto>) {
-    mappingApiService.createMappings(mappings).takeIf { it.isError }?.also { trackDuplicate(it) }
   }
 
   private suspend fun tryToCreateMapping(mapping: ImprisonmentStatusMappingDto, telemetry: Map<String, Any>) {

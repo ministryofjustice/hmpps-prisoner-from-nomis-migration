@@ -29,9 +29,11 @@ class LegalStatusMappingApiService(@Qualifier("mappingApiWebClient") webClient: 
     .retrieve()
     .awaitSuccessOrDuplicate()
 
-  suspend fun createMappings(mappings: List<ImprisonmentStatusMappingDto>): SuccessOrDuplicate<ImprisonmentStatusMappingDto> = api.prepare(api.createLegalStatusMappingsRequestConfig(mappings))
-    .retrieve()
-    .awaitSuccessOrDuplicate()
+  suspend fun createMappings(mappings: List<ImprisonmentStatusMappingDto>) {
+    api.prepare(api.createLegalStatusMappingsRequestConfig(mappings))
+      .retrieve()
+      .awaitBodilessEntity()
+  }
 
   suspend fun deleteByNomisId(nomisBookingId: Long, nomisSequenceNumber: Int) {
     api.prepare(api.deleteLegalStatusMappingByNomisIdRequestConfig(nomisBookingId, nomisSequenceNumber))

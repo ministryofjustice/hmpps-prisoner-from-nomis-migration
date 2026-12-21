@@ -17,6 +17,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.Syn
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateAdvanceWriteOffRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateHoldRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateHoldResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateSubscriptionPaymentRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateSubscriptionRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateSubscriptionResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncMigrateAdvanceRecordRequest
@@ -82,4 +83,9 @@ class FinanceDpsApiService(@Qualifier("financeApiWebClient") private val webClie
 
   suspend fun updateScheduledPayment(subscriptionId: UUID, request: SyncUpdateSubscriptionRequest): SyncUpdateSubscriptionResponse = subscriptionsApi.updateSubscription(subscriptionId, request)
     .awaitOrLogAndRethrowBadRequest()
+
+  suspend fun payScheduledPayment(subscriptionId: UUID, request: SyncCreateSubscriptionPaymentRequest) {
+    subscriptionsApi.paySubscription(subscriptionId = subscriptionId, syncCreateSubscriptionPaymentRequest = request)
+      .awaitOrLogAndRethrowBadRequest()
+  }
 }

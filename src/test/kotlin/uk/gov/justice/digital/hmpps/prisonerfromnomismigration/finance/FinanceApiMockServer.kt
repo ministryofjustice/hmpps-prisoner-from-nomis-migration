@@ -28,6 +28,7 @@ import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.Syn
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateAdvanceWriteOffRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateHoldRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateHoldResponse
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateSubscriptionPaymentRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateSubscriptionRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncCreateSubscriptionResponse
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.finance.model.SyncMigrateAdvanceRecordRequest
@@ -224,6 +225,17 @@ class FinanceApiMockServer : WireMockServer(WIREMOCK_PORT) {
       prisonNumber = prisonNumber,
       subAccountCode = 2101,
       reference = "description of the scheduled payment",
+    )
+
+    fun payScheduledPaymentDto() = SyncCreateSubscriptionPaymentRequest(
+      amount = BigDecimal("1.50"),
+      legacyTransactionId = 3456,
+      entrySequence = 2,
+      isReversal = false,
+      description = "Scheduled payment",
+      createdBy = "KE12345",
+      createdAt = LocalDate.of(2024, Month.JUNE, 20),
+      prisonSubAccountReference = "2505:TELE",
     )
 
     fun syncUpdateScheduledPaymentDto() = SyncUpdateSubscriptionRequest(
@@ -480,6 +492,17 @@ class FinanceApiMockServer : WireMockServer(WIREMOCK_PORT) {
             .withStatus(200)
             .withHeader("Content-Type", "application/json")
             .withBody(jsonMapper.writeValueAsString(response)),
+        ),
+    )
+  }
+
+  fun stubPayScheduledPayment(subscriptionId: UUID) {
+    stubFor(
+      post("/sync/subscriptions/$subscriptionId/pay")
+        .willReturn(
+          aResponse()
+            .withStatus(CREATED.value())
+            .withHeader("Content-Type", "application/json"),
         ),
     )
   }
