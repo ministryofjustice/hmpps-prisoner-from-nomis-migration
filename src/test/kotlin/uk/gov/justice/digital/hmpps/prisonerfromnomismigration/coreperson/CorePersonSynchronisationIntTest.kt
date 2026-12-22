@@ -898,6 +898,35 @@ class CorePersonSynchronisationIntTest(
     }
 
     @Nested
+    inner class WhenChangedInDps {
+      @BeforeEach
+      fun setUp() = setupSynchronisationTest()
+
+      @Test
+      fun `will skip an inserted booking from DPS`() = assertSkipped("BOOKING_STATUS-INSERTED")
+
+      @Test
+      fun `will skip an updated booking from DPS`() = assertSkipped("BOOKING_STATUS-UPDATED")
+
+      private fun assertSkipped(eventType: String) {
+        sendBookingUpsertEvent(eventType, auditModuleName = "DPS_SYNCHRONISATION")
+        waitForAnyProcessingToComplete("coreperson-booking-upsert-synchronisation-skipped")
+        nomisApi.verify(0, getRequestedFor(urlPathEqualTo("/core-person/$offenderNo/working-name")))
+        mappingApi.verify(0, getRequestedFor(urlPathMatching("/mapping/core-person/alias/.*")))
+        corePersonCprApiMockServer.verify(0, postRequestedFor(urlPathMatching("/syscon-sync/person/.*/primary-name/.*")))
+        verify(telemetryClient).trackEvent(
+          eq("coreperson-booking-upsert-synchronisation-skipped"),
+          check {
+            assertThat(it["offenderNo"]).isEqualTo(offenderNo)
+            assertThat(it["bookingId"]).isEqualTo(bookingId.toString())
+            assertThat(it["bookingSequence"]).isEqualTo("1")
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
     inner class WhenBookingIsNotCurrent {
       @BeforeEach
       fun setUp() = setupSynchronisationTest()
@@ -1009,9 +1038,9 @@ class CorePersonSynchronisationIntTest(
       )
     }
 
-    private fun sendBookingUpsertEvent(eventType: String, bookingSequence: Long = 1) = awsSqsCorePersonOffenderEventsClient.sendMessage(
+    private fun sendBookingUpsertEvent(eventType: String, bookingSequence: Long = 1, auditModuleName: String = "OIDADMIS") = awsSqsCorePersonOffenderEventsClient.sendMessage(
       corePersonQueueOffenderEventsUrl,
-      bookingUpsertEvent(eventType = eventType, bookingId = bookingId, offenderNo = offenderNo, bookingSequence = bookingSequence),
+      bookingUpsertEvent(eventType = eventType, bookingId = bookingId, offenderNo = offenderNo, bookingSequence = bookingSequence, auditModuleName = auditModuleName),
     )
 
     private fun aliasMapping() = OffenderAliasMappingDto(

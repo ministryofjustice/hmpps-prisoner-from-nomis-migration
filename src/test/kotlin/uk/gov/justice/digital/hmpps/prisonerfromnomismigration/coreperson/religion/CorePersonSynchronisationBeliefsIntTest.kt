@@ -1,5 +1,6 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.coreperson
 
+import com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
@@ -375,6 +376,68 @@ class CorePersonSynchronisationBeliefsIntTest(
               assertThat(it["prisonNumber"]).isEqualTo("A1234AA")
               assertThat(it["nomisId"]).isEqualTo("2")
               assertThat(it["cprId"]).isEqualTo("123456")
+            },
+            isNull(),
+          )
+        }
+      }
+    }
+
+    @Nested
+    @DisplayName("OFFENDER_BELIEFS-DELETED")
+    inner class OffenderBeliefsDeleted {
+      @Nested
+      inner class WhenDeletedInDps {
+        @BeforeEach
+        fun setUp() {
+          sendBeliefsEvent(
+            prisonerNumber = "A1234AA",
+            beliefId = 1,
+            eventType = "DELETED",
+            auditModuleName = "DPS_SYNCHRONISATION",
+          )
+            .also { waitForAnyProcessingToComplete("coreperson-beliefs-synchronisation-deleted-skipped") }
+        }
+
+        @Test
+        fun `will not call NOMIS or CPR`() {
+          verifyNomis(count = 0)
+          cprApi.verify(0, deleteRequestedFor(urlPathMatching("/syscon-sync/person/A1234AA/religion.*")))
+        }
+
+        @Test
+        fun `will track telemetry`() {
+          verify(telemetryClient).trackEvent(
+            eq("coreperson-beliefs-synchronisation-deleted-skipped"),
+            check {
+              assertThat(it["prisonNumber"]).isEqualTo("A1234AA")
+              assertThat(it["nomisOffenderBeliefId"]).isEqualTo("1")
+            },
+            isNull(),
+          )
+        }
+      }
+
+      @Nested
+      inner class WhenDeletedInNomis {
+        @BeforeEach
+        fun setUp() {
+          sendBeliefsEvent(
+            prisonerNumber = "A1234AA",
+            beliefId = 1,
+            eventType = "DELETED",
+            auditModuleName = "OIDBELIF",
+          )
+            .also { waitForAnyProcessingToComplete("coreperson-beliefs-synchronisation-deleted-notimplemented") }
+        }
+
+        @Test
+        fun `will track telemetry`() {
+          verify(telemetryClient).trackEvent(
+            eq("coreperson-beliefs-synchronisation-deleted-notimplemented"),
+            check {
+              assertThat(it["prisonNumber"]).isEqualTo("A1234AA")
+              assertThat(it["nomisOffenderBeliefId"]).isEqualTo("1")
             },
             isNull(),
           )

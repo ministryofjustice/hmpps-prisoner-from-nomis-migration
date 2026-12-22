@@ -405,6 +405,44 @@ class CorePersonSynchronisationAddressContactIntTest(
     private val cprAddressId = "cpr-address-id"
 
     @Nested
+    inner class WhenDeletedInCpr {
+      @BeforeEach
+      fun setUp() {
+        sendAddressEvent("ADDRESSES_OFFENDER-DELETED", ownerId, addressId, auditModuleName = "DPS_SYNCHRONISATION_CORE_PERSON")
+          .also { waitForAnyProcessingToComplete("coreperson-address-synchronisation-deleted-skipped") }
+      }
+
+      @Test
+      fun `will not delete the address in CPR`() {
+        corePersonCprApiMockServer.verify(
+          0,
+          deleteRequestedFor(urlPathEqualTo("/syscon-sync/person/$prisonNumber/address/$cprAddressId")),
+        )
+      }
+
+      @Test
+      fun `will not delete the address mapping`() {
+        mappingApi.verify(
+          0,
+          deleteRequestedFor(urlPathEqualTo("/mapping/core-person/address/nomis-address-id/$addressId")),
+        )
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("coreperson-address-synchronisation-deleted-skipped"),
+          check {
+            assertThat(it["prisonNumber"]).isEqualTo(prisonNumber)
+            assertThat(it["nomisOffenderId"]).isEqualTo(ownerId.toString())
+            assertThat(it["nomisAddressId"]).isEqualTo(addressId.toString())
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
     inner class WhenMappingExists {
       @BeforeEach
       fun setUp() {
@@ -855,6 +893,38 @@ class CorePersonSynchronisationAddressContactIntTest(
     private val cprContactEmailId = "cpr-email-id"
 
     @Nested
+    inner class WhenDeletedInCpr {
+      @BeforeEach
+      fun setUp() {
+        sendEmailEvent("OFFENDER_EMAIL-DELETED", auditModuleName = "DPS_SYNCHRONISATION")
+          .also { waitForAnyProcessingToComplete("coreperson-email-synchronisation-deleted-skipped") }
+      }
+
+      @Test
+      fun `will not delete email in CPR`() {
+        corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo("/syscon-sync/person/A1234BC/contact/$cprContactEmailId")))
+      }
+
+      @Test
+      fun `will not delete the email mapping`() {
+        mappingApi.verify(0, deleteRequestedFor(urlPathEqualTo("/mapping/core-person/contact/nomis-contact-id/$nomisInternetAddressId/type/EMAIL")))
+      }
+
+      @Test
+      fun `will track telemetry`() {
+        verify(telemetryClient).trackEvent(
+          eq("coreperson-email-synchronisation-deleted-skipped"),
+          check {
+            assertThat(it["nomisOffenderId"]).isEqualTo(nomisOffenderId.toString())
+            assertThat(it["cprContactId"]).isEqualTo(nomisOffenderId.toString())
+            assertThat(it["nomisInternetAddressId"]).isEqualTo(nomisInternetAddressId.toString())
+          },
+          isNull(),
+        )
+      }
+    }
+
+    @Nested
     inner class WhenMappingExists {
       @BeforeEach
       fun setUp() {
@@ -1195,6 +1265,26 @@ class CorePersonSynchronisationAddressContactIntTest(
     @Nested
     @DisplayName("OFFENDER_PHONE-DELETED")
     inner class OffenderPhoneDeleted {
+      @Nested
+      inner class WhenDeletedInDps {
+        @BeforeEach
+        fun setUp() {
+          sendPhoneEvent("OFFENDER_PHONE-DELETED", auditModuleName = "DPS_SYNCHRONISATION")
+            .also { waitForAnyProcessingToComplete("coreperson-phone-synchronisation-deleted-skipped") }
+        }
+
+        @Test
+        fun `will not delete the contact in CPR or the phone mapping`() {
+          corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo("/syscon-sync/person/$prisonNumber/contact/$cprPhoneId")))
+          mappingApi.verify(0, deleteRequestedFor(urlPathEqualTo("/mapping/core-person/contact/nomis-contact-id/$phoneId/type/PHONE")))
+        }
+
+        @Test
+        fun `will track telemetry`() {
+          verifyPhoneTelemetry("coreperson-phone-synchronisation-deleted-skipped")
+        }
+      }
+
       @Nested
       inner class WhenMappingExists {
         @BeforeEach
@@ -1588,6 +1678,26 @@ class CorePersonSynchronisationAddressContactIntTest(
     @Nested
     @DisplayName("OFFENDER_ADDRESS_PHONE-DELETED")
     inner class OffenderAddressPhoneDeleted {
+      @Nested
+      inner class WhenDeletedInDps {
+        @BeforeEach
+        fun setUp() {
+          sendPhoneEvent("OFFENDER_ADDRESS_PHONE-DELETED", auditModuleName = "DPS_SYNCHRONISATION")
+            .also { waitForAnyProcessingToComplete("coreperson-phone-synchronisation-deleted-skipped") }
+        }
+
+        @Test
+        fun `will not delete the contact in CPR or the phone mapping`() {
+          corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo("/syscon-sync/person/$prisonNumber/address/contact/$cprPhoneId")))
+          mappingApi.verify(0, deleteRequestedFor(urlPathEqualTo("/mapping/core-person/contact/nomis-contact-id/$phoneId/type/PHONE")))
+        }
+
+        @Test
+        fun `will track telemetry including address id`() {
+          verifyAddressPhoneTelemetry("coreperson-phone-synchronisation-deleted-skipped")
+        }
+      }
+
       @Nested
       inner class WhenMappingExists {
         @BeforeEach
@@ -2044,6 +2154,30 @@ class CorePersonSynchronisationAddressContactIntTest(
     @Nested
     @DisplayName("OFFENDER_ADDRESS_USAGES-DELETED")
     inner class OffenderAddressUsageDeleted {
+      @Nested
+      inner class WhenDeletedInDps {
+        @BeforeEach
+        fun setUp() {
+          sendAddressUsageEvent("OFFENDER_ADDRESS_USAGES-DELETED", auditModuleName = "DPS_SYNCHRONISATION_CORE_PERSON")
+            .also { waitForAnyProcessingToComplete("coreperson-address-usage-synchronisation-deleted-skipped") }
+        }
+
+        @Test
+        fun `will not delete the address usage in CPR`() {
+          corePersonCprApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo(usagePath)))
+        }
+
+        @Test
+        fun `will not delete the address usage mapping`() {
+          mappingApi.verify(0, deleteRequestedFor(urlPathEqualTo(usageMappingPath)))
+        }
+
+        @Test
+        fun `will track telemetry`() {
+          verifyAddressUsageTelemetry("coreperson-address-usage-synchronisation-deleted-skipped")
+        }
+      }
+
       @Nested
       inner class WhenMappingExists {
         @BeforeEach
