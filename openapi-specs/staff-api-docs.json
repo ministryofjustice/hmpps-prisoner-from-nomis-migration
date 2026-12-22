@@ -6,7 +6,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-16.464.8f7b101"
+    "version" : "2026-12-21.487.2039f0c"
   },
   "servers" : [ {
     "url" : "https://prison-users-api-dev.prison.service.justice.gov.uk",
@@ -20,6 +20,9 @@
   }, {
     "url" : "http://localhost:8080",
     "description" : "Local"
+  } ],
+  "security" : [ {
+    "bearer-jwt" : [ ]
   } ],
   "tags" : [ ],
   "paths" : {
@@ -454,7 +457,7 @@
           }
         },
         "security" : [ {
-          "ROLE_PRISON_USERS_API__SYNC__RW" : [ ]
+          "PRISON_USERS_API__SYNC__RW" : [ ]
         } ]
       },
       "delete" : {
@@ -511,7 +514,7 @@
           }
         },
         "security" : [ {
-          "ROLE_PRISON_USERS_API__SYNC__RW" : [ ]
+          "PRISON_USERS_API__SYNC__RW" : [ ]
         } ]
       }
     },
@@ -1181,7 +1184,7 @@
           }
         },
         "security" : [ {
-          "ROLE_PRISON_USERS_API__MIGRATION__RW" : [ ]
+          "PRISON_USERS_API__MIGRATION__RW" : [ ]
         } ]
       }
     },
@@ -1413,11 +1416,57 @@
         } ]
       }
     },
+    "/users/attributes/lastnames" : {
+      "get" : {
+        "tags" : [ "user-resource" ],
+        "summary" : "Get the username and last name of every user account",
+        "description" : "Returns one entry per user account, so a user with more than one account appears more than once. Requires role ROLE_VIEW_NOMIS_STAFF_DETAILS",
+        "operationId" : "findAllUserLastNames",
+        "responses" : {
+          "200" : {
+            "description" : "List of usernames and last names",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/UserLastName"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Incorrect permissions to get user last names",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "VIEW_NOMIS_STAFF_DETAILS" : [ ]
+        } ]
+      }
+    },
     "/reference-data/caseloads" : {
       "get" : {
         "tags" : [ "reference-data-resource" ],
         "summary" : "Retrieves all caseloads",
-        "description" : "Retrieves all the current active general caseloads, these are effectively prisons that staff can be associated with",
+        "description" : "Retrieves all the current active general caseloads, these are effectively prisons that staff can be associated with. Requires a valid token but no specific role",
         "operationId" : "getCaseload",
         "responses" : {
           "401" : {
@@ -1430,7 +1479,10 @@
               }
             }
           }
-        }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ]
       }
     },
     "/reconciliation/user/{legacyStaffId}" : {
@@ -2303,6 +2355,23 @@
         },
         "required" : [ "administered", "localAdministratorUsername", "username" ]
       },
+      "UserLastName" : {
+        "type" : "object",
+        "description" : "User last name",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "description" : "Username",
+            "example" : "testuser1"
+          },
+          "lastName" : {
+            "type" : "string",
+            "description" : "Last name of the user",
+            "example" : "Usmani"
+          }
+        },
+        "required" : [ "lastName", "username" ]
+      },
       "PrisonUserAccount" : {
         "type" : "object",
         "description" : "User account details",
@@ -2646,6 +2715,72 @@
           }
         },
         "required" : [ "active", "caseloadId", "createdBy", "createdTimestamp", "startDate" ]
+      }
+    },
+    "securitySchemes" : {
+      "bearer-jwt" : {
+        "type" : "http",
+        "description" : "Any valid HMPPS Auth access token; no specific role is required.",
+        "name" : "Authorization",
+        "in" : "header",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      },
+      "MAINTAIN_ACCESS_ROLES" : {
+        "type" : "http",
+        "description" : "A HMPPS Auth access token with the `ROLE_MAINTAIN_ACCESS_ROLES` role.",
+        "name" : "Authorization",
+        "in" : "header",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      },
+      "MAINTAIN_ACCESS_ROLES_ADMIN" : {
+        "type" : "http",
+        "description" : "A HMPPS Auth access token with the `ROLE_MAINTAIN_ACCESS_ROLES_ADMIN` role.",
+        "name" : "Authorization",
+        "in" : "header",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      },
+      "MANAGE_NOMIS_USER_ACCOUNT" : {
+        "type" : "http",
+        "description" : "A HMPPS Auth access token with the `ROLE_MANAGE_NOMIS_USER_ACCOUNT` role.",
+        "name" : "Authorization",
+        "in" : "header",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      },
+      "VIEW_NOMIS_STAFF_DETAILS" : {
+        "type" : "http",
+        "description" : "A HMPPS Auth access token with the `ROLE_VIEW_NOMIS_STAFF_DETAILS` role.",
+        "name" : "Authorization",
+        "in" : "header",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      },
+      "PRISON_USERS_API__MIGRATION__RW" : {
+        "type" : "http",
+        "description" : "A HMPPS Auth access token with the `ROLE_PRISON_USERS_API__MIGRATION__RW` role.",
+        "name" : "Authorization",
+        "in" : "header",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      },
+      "PRISON_USERS_API__SYNC__RW" : {
+        "type" : "http",
+        "description" : "A HMPPS Auth access token with the `ROLE_PRISON_USERS_API__SYNC__RW` role.",
+        "name" : "Authorization",
+        "in" : "header",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      },
+      "CREATE_USER" : {
+        "type" : "http",
+        "description" : "A HMPPS Auth access token with the `ROLE_CREATE_USER` role.",
+        "name" : "Authorization",
+        "in" : "header",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
       }
     }
   }
