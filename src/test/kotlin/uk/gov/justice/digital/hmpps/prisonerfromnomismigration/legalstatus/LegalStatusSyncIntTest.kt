@@ -59,7 +59,7 @@ class LegalStatusSyncIntTest(
   private val dpsImprisonmentStatusId: UUID = UUID.fromString("a04f7a8d-61aa-400c-9395-f4dc62f36ab0")
 
   @Nested
-  @DisplayName("OFFENDER_IMPRISON-STATUSES_INSERTED")
+  @DisplayName("OFFENDER_IMPRISON_STATUSES-INSERTED")
   inner class ImprisonmentStatusInserted {
 
     @Nested
@@ -68,7 +68,7 @@ class LegalStatusSyncIntTest(
       fun setUp() {
         legalStatusOffenderEventsQueue.sendMessage(
           imprisonmentStatusEvent(
-            eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED",
+            eventType = "OFFENDER_IMPRISON_STATUSES-INSERTED",
             bookingId = bookingId,
             offenderNo = offenderNo,
             imprisonmentStatusSeq = sequence,
@@ -115,7 +115,7 @@ class LegalStatusSyncIntTest(
           )
           legalStatusOffenderEventsQueue.sendMessage(
             imprisonmentStatusEvent(
-              eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED",
+              eventType = "OFFENDER_IMPRISON_STATUSES-INSERTED",
               bookingId = bookingId,
               offenderNo = offenderNo,
               imprisonmentStatusSeq = sequence,
@@ -165,7 +165,7 @@ class LegalStatusSyncIntTest(
 
           legalStatusOffenderEventsQueue.sendMessage(
             imprisonmentStatusEvent(
-              eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED",
+              eventType = "OFFENDER_IMPRISON_STATUSES-INSERTED",
               bookingId = bookingId,
               offenderNo = offenderNo,
               imprisonmentStatusSeq = sequence,
@@ -241,7 +241,7 @@ class LegalStatusSyncIntTest(
 
             legalStatusOffenderEventsQueue.sendMessage(
               imprisonmentStatusEvent(
-                eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED",
+                eventType = "OFFENDER_IMPRISON_STATUSES-INSERTED",
                 bookingId = bookingId,
                 offenderNo = offenderNo,
                 imprisonmentStatusSeq = sequence,
@@ -309,7 +309,7 @@ class LegalStatusSyncIntTest(
 
             legalStatusOffenderEventsQueue.sendMessage(
               imprisonmentStatusEvent(
-                eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED",
+                eventType = "OFFENDER_IMPRISON_STATUSES-INSERTED",
                 bookingId = bookingId,
                 offenderNo = offenderNo,
                 imprisonmentStatusSeq = sequence,
@@ -357,7 +357,7 @@ class LegalStatusSyncIntTest(
   }
 
   @Nested
-  @DisplayName("OFFENDER_IMPRISON-STATUSES_UPDATED")
+  @DisplayName("OFFENDER_IMPRISON_STATUSES-UPDATED")
   inner class ImprisonmentStatusUpdated {
 
     @Nested
@@ -366,7 +366,7 @@ class LegalStatusSyncIntTest(
       fun setUp() {
         legalStatusOffenderEventsQueue.sendMessage(
           imprisonmentStatusEvent(
-            eventType = "OFFENDER_IMPRISON-STATUSES_UPDATED",
+            eventType = "OFFENDER_IMPRISON_STATUSES-UPDATED",
             bookingId = bookingId,
             offenderNo = offenderNo,
             imprisonmentStatusSeq = sequence,
@@ -405,7 +405,7 @@ class LegalStatusSyncIntTest(
           mappingApiMock.stubGetByNomisId(nomisBookingId = bookingId, nomisSequenceNumber = sequence.toInt(), status = NOT_FOUND)
           legalStatusOffenderEventsQueue.sendMessage(
             imprisonmentStatusEvent(
-              eventType = "OFFENDER_IMPRISON-STATUSES_UPDATED",
+              eventType = "OFFENDER_IMPRISON_STATUSES-UPDATED",
               bookingId = bookingId,
               offenderNo = offenderNo,
               imprisonmentStatusSeq = sequence,
@@ -463,7 +463,7 @@ class LegalStatusSyncIntTest(
 
           legalStatusOffenderEventsQueue.sendMessage(
             imprisonmentStatusEvent(
-              eventType = "OFFENDER_IMPRISON-STATUSES_UPDATED",
+              eventType = "OFFENDER_IMPRISON_STATUSES-UPDATED",
               bookingId = bookingId,
               offenderNo = offenderNo,
               imprisonmentStatusSeq = sequence,
@@ -509,7 +509,7 @@ class LegalStatusSyncIntTest(
   }
 
   @Nested
-  @DisplayName("OFFENDER_IMPRISON-STATUSES_DELETED")
+  @DisplayName("OFFENDER_IMPRISON_STATUSES-DELETED")
   inner class ImprisonmentStatusDeleted {
 
     @Nested
@@ -519,7 +519,7 @@ class LegalStatusSyncIntTest(
         mappingApiMock.stubGetByNomisId(nomisBookingId = bookingId, nomisSequenceNumber = sequence.toInt(), status = NOT_FOUND)
         legalStatusOffenderEventsQueue.sendMessage(
           imprisonmentStatusEvent(
-            eventType = "OFFENDER_IMPRISON-STATUSES_DELETED",
+            eventType = "OFFENDER_IMPRISON_STATUSES-DELETED",
             bookingId = bookingId,
             offenderNo = offenderNo,
             imprisonmentStatusSeq = sequence,
@@ -565,7 +565,7 @@ class LegalStatusSyncIntTest(
 
         legalStatusOffenderEventsQueue.sendMessage(
           imprisonmentStatusEvent(
-            eventType = "OFFENDER_IMPRISON-STATUSES_DELETED",
+            eventType = "OFFENDER_IMPRISON_STATUSES-DELETED",
             bookingId = bookingId,
             offenderNo = offenderNo,
             imprisonmentStatusSeq = sequence,
@@ -616,7 +616,7 @@ class LegalStatusSyncIntTest(
 
         legalStatusOffenderEventsQueue.sendMessage(
           imprisonmentStatusEvent(
-            eventType = "OFFENDER_IMPRISON-STATUSES_DELETED",
+            eventType = "OFFENDER_IMPRISON_STATUSES-DELETED",
             bookingId = bookingId,
             offenderNo = offenderNo,
             imprisonmentStatusSeq = sequence,
@@ -668,7 +668,7 @@ class LegalStatusSyncIntTest(
 
         legalStatusOffenderEventsQueue.sendMessage(
           imprisonmentStatusEvent(
-            eventType = "OFFENDER_IMPRISON-STATUSES_DELETED",
+            eventType = "OFFENDER_IMPRISON_STATUSES-DELETED",
             bookingId = bookingId,
             offenderNo = offenderNo,
             imprisonmentStatusSeq = sequence,

@@ -37,7 +37,7 @@ internal class LegalStatusEventListenerTest(@Autowired private val jsonMapper: J
 
   @Test
   fun `will call imprisonmentStatusInserted for an inserted event`() {
-    listener.onMessage(imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED")).get()
+    listener.onMessage(imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON_STATUSES-INSERTED")).get()
 
     runBlocking {
       verify(syncService).imprisonmentStatusInserted(
@@ -53,7 +53,7 @@ internal class LegalStatusEventListenerTest(@Autowired private val jsonMapper: J
 
   @Test
   fun `will call imprisonmentStatusUpdated for an updated event`() {
-    listener.onMessage(imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON-STATUSES_UPDATED")).get()
+    listener.onMessage(imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON_STATUSES-UPDATED")).get()
 
     runBlocking {
       verify(syncService).imprisonmentStatusUpdated(check { assertThat(it.bookingId).isEqualTo(12345) })
@@ -62,7 +62,7 @@ internal class LegalStatusEventListenerTest(@Autowired private val jsonMapper: J
 
   @Test
   fun `will call imprisonmentStatusDeleted for a deleted event`() {
-    listener.onMessage(imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON-STATUSES_DELETED")).get()
+    listener.onMessage(imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON_STATUSES-DELETED")).get()
 
     runBlocking {
       verify(syncService).imprisonmentStatusDeleted(check { assertThat(it.bookingId).isEqualTo(12345) })
@@ -149,9 +149,9 @@ internal class LegalStatusEventListenerTest(@Autowired private val jsonMapper: J
 
   @Test
   fun `will ignore the event when the feature switch is disabled`() {
-    whenever(eventFeatureSwitch.isEnabled(eq("OFFENDER_IMPRISON-STATUSES_INSERTED"), eq("legalstatus"))).thenReturn(false)
+    whenever(eventFeatureSwitch.isEnabled(eq("OFFENDER_IMPRISON_STATUSES-INSERTED"), eq("legalstatus"))).thenReturn(false)
 
-    listener.onMessage(imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON-STATUSES_INSERTED")).get()
+    listener.onMessage(imprisonmentStatusEvent(eventType = "OFFENDER_IMPRISON_STATUSES-INSERTED")).get()
 
     verifyNoInteractions(syncService)
   }
