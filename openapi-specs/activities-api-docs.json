@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-04-15.1159.7d24e09"
+    "version" : "2026-12-24.2315.6893d69"
   },
   "servers" : [ {
     "url" : "https://activities-api-dev.prison.service.justice.gov.uk",
@@ -468,6 +468,43 @@
         }
       }
     },
+    "/queue-admin/retry-dlq-messages/{dlqName}" : {
+      "put" : {
+        "tags" : [ "hmpps-queue-resource" ],
+        "description" : "\n\nRequires one of the following roles:\n* ACTIVITY_QUEUE_ADMIN",
+        "operationId" : "retryDlqMessages",
+        "parameters" : [ {
+          "name" : "dlqName",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RetryDlqMessagesBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RetryDlqMessagesResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/queue-admin/retry-all-dlqs" : {
       "put" : {
         "tags" : [ "hmpps-queue-resource" ],
@@ -509,6 +546,43 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PurgeQueueResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/queue-admin/delete-dlq-messages/{dlqName}" : {
+      "put" : {
+        "tags" : [ "hmpps-queue-resource" ],
+        "description" : "\n\nRequires one of the following roles:\n* ACTIVITY_QUEUE_ADMIN",
+        "operationId" : "deleteDlqMessages",
+        "parameters" : [ {
+          "name" : "dlqName",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeleteDlqMessagesBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeleteDlqMessagesResult"
                 }
               }
             }
@@ -1845,6 +1919,15 @@
             "type" : "string",
             "enum" : [ "AM", "PM", "ED" ]
           }
+        }, {
+          "name" : "includeExternalMovements",
+          "in" : "query",
+          "description" : "Determines whether to include external activities (TAPs) in the response.",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -2022,112 +2105,6 @@
         "deprecated" : true
       }
     },
-    "/scheduled-events/prison/{prisonCode}/location-events" : {
-      "post" : {
-        "tags" : [ "scheduled-event-controller" ],
-        "summary" : "Get a list of scheduled events for a prison given list of DPS location UUIDs, a date and optional time slot",
-        "description" : "\n      Returns scheduled events for the prison, locations UUIDs, date and optional time slot.\n      This endpoint only returns activities and appointments and these come from the local database.\n      This endpoint supports the creation of movement lists.\n      Note that activities are only scheduled 60 days in advance. Appointments may be scheduled for any date in the future.\n    \n\nRequires one of the following roles:\n* PRISON\n* ACTIVITY_ADMIN",
-        "operationId" : "getScheduledEventsForMultipleLocationsByDPSLocationsIds",
-        "parameters" : [ {
-          "name" : "prisonCode",
-          "in" : "path",
-          "description" : "The 3-character prison code.",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "date",
-          "in" : "query",
-          "description" : "The exact date to return events for (required) in format YYYY-MM-DD",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "date"
-          }
-        }, {
-          "name" : "timeSlot",
-          "in" : "query",
-          "description" : "Time slot of the events (optional). If supplied, one of AM, PM or ED.",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "enum" : [ "AM", "PM", "ED" ]
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "type" : "array",
-                "description" : "Set of internal DPS Locations UUIDS (required). Example [b7602cc8-e769-4cbb-8194-62d8e655992a, e284603a-73cb-4892-a4c8-79cf9da199df].",
-                "items" : {
-                  "type" : "string",
-                  "format" : "uuid"
-                },
-                "uniqueItems" : true
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "Successful call - zero or more scheduled events found",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/InternalLocationEvents"
-                  }
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Invalid request",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Unauthorised, requires a valid Oauth2 token",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Forbidden, requires an appropriate role",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "Requested resource not found",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/rollout/prison-regime/{agencyId}" : {
       "post" : {
         "tags" : [ "rollout-controller" ],
@@ -2176,7 +2153,7 @@
       "post" : {
         "tags" : [ "prisoner-allocation-controller" ],
         "summary" : "Get all allocations for prisoners",
-        "description" : "Returns zero or more allocations for the supplied list of prisoners.\n\nRequires one of the following roles:\n* PRISON\n* ACTIVITY_ADMIN\n* ACTIVITIES_MANAGEMENT__RO",
+        "description" : "Returns zero or more allocations for the supplied list of prisoners.\n\nRequires one of the following roles:\n* ACTIVITY_HUB\n* ACTIVITY_ADMIN",
         "operationId" : "prisonerAllocations",
         "parameters" : [ {
           "name" : "prisonCode",
@@ -5546,6 +5523,182 @@
         }
       }
     },
+    "/scheduled-events/prison/{prisonCode}/scheduled-external-movements" : {
+      "get" : {
+        "tags" : [ "scheduled-event-controller" ],
+        "summary" : "Get external movements (TAPs) as a single LocationEvents object for a given prison code, date and an optional time slot",
+        "description" : "\n      Returns external movements fetched from the External Movements API for the given prison,\n      date and optional time slot as a single LocationEvents object. This endpoint supports the creation of movement lists.\n    \n\nRequires one of the following roles:\n* PRISON\n* ACTIVITY_ADMIN",
+        "operationId" : "getScheduledExternalMovements",
+        "parameters" : [ {
+          "name" : "prisonCode",
+          "in" : "path",
+          "description" : "The 3-character prison code.",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "date",
+          "in" : "query",
+          "description" : "The exact date to return movements for (required) in format YYYY-MM-DD",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "timeSlot",
+          "in" : "query",
+          "description" : "Time slot of the movements (optional). If supplied, one of AM, PM or ED.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "AM", "PM", "ED" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Successful call - zero or more external movements found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LocationEvents"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorised, requires a valid Oauth2 token",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden, requires an appropriate role",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-events/prison/{prisonCode}/location-events" : {
+      "get" : {
+        "tags" : [ "scheduled-event-controller" ],
+        "summary" : "Get a list of scheduled events for a DPS location, a date and optional time slot",
+        "description" : "\n      Returns scheduled events for the DPS location, date and optional time slot.\n      This endpoint only returns activities and appointments from the local database.\n      This endpoint supports the creation of movement lists.\n      Activities are only scheduled 60 days in advance. Appointments may be scheduled for any date in the future.\n    \n\nRequires one of the following roles:\n* PRISON\n* ACTIVITY_ADMIN",
+        "operationId" : "getScheduledEventsByDPSLocationsId",
+        "parameters" : [ {
+          "name" : "prisonCode",
+          "in" : "path",
+          "description" : "The 3-character prison code.",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "date",
+          "in" : "query",
+          "description" : "The exact date to return events for (required) in format YYYY-MM-DD",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "dpsLocationId",
+          "in" : "query",
+          "description" : "The internal DPS Location UUID. Example b7602cc8-e769-4cbb-8194-62d8e655992a",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "timeSlot",
+          "in" : "query",
+          "description" : "Time slot of the events (optional). If supplied, one of AM, PM or ED.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "AM", "PM", "ED" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Successful call - zero or more scheduled events found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/InternalLocationEvents"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorised, requires a valid Oauth2 token",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden, requires an appropriate role",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Requested resource not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rollout" : {
       "get" : {
         "tags" : [ "rollout-controller" ],
@@ -5639,6 +5792,49 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/queue-admin/search-dlq-messages/{dlqName}" : {
+      "get" : {
+        "tags" : [ "hmpps-queue-resource" ],
+        "description" : "\n\nRequires one of the following roles:\n* ACTIVITY_QUEUE_ADMIN",
+        "operationId" : "searchDlqMessages",
+        "parameters" : [ {
+          "name" : "dlqName",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "filter",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "maxMessages",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SearchDlqResult"
                 }
               }
             }
@@ -6908,6 +7104,107 @@
         }
       }
     },
+    "/integration-api/appointments/ids" : {
+      "get" : {
+        "tags" : [ "integration-api-controller" ],
+        "summary" : "Return a slice of appointment instance IDs, one per attendee matching the supplied criteria",
+        "description" : "The date range is mandatory and inclusive. All other filters are optional and combined with AND. IDs are unique appointment instance IDs\n\nRequires one of the following roles:\n* APPOINTMENTS__APPOINTMENTS_INSTANCE_SEARCH",
+        "operationId" : "findAppointmentIds",
+        "parameters" : [ {
+          "name" : "fromDate",
+          "in" : "query",
+          "description" : "The earliest appointment date in ISO format (YYYY-MM-DD)",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "example" : "2026-11-01"
+        }, {
+          "name" : "toDate",
+          "in" : "query",
+          "description" : "The latest appointment date in ISO format (YYYY-MM-DD)",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "example" : "2026-11-30"
+        }, {
+          "name" : "prisonerNumber",
+          "in" : "query",
+          "description" : "The prisoner number",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          },
+          "example" : "A1234AA"
+        }, {
+          "name" : "prisonCode",
+          "in" : "query",
+          "description" : "The prison code",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          },
+          "example" : "MDI"
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "default" : [ "appointmentInstanceId,ASC" ],
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "A slice of matching appointment IDs",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SliceLong"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid request parameters",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SliceLong"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/integration-api/allocations/deallocation-reasons" : {
       "get" : {
         "tags" : [ "integration-api-controller" ],
@@ -6972,17 +7269,10 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "oneOf" : [ {
-                    "type" : "array",
-                    "items" : {
-                      "$ref" : "#/components/schemas/ActivityScheduleLite"
-                    }
-                  }, {
-                    "type" : "array",
-                    "items" : {
-                      "$ref" : "#/components/schemas/ActivityScheduleLite"
-                    }
-                  } ]
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ActivityScheduleLite"
+                  }
                 }
               }
             }
@@ -7042,10 +7332,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/ActivitySuitabilityCriteria"
-                  }
+                  "$ref" : "#/components/schemas/ActivitySuitabilityCriteria"
                 }
               }
             }
@@ -7093,7 +7380,7 @@
         }
       }
     },
-    "/event-review/prison/{prisonCode}" : {
+    "/event-review/v2/prison/{prisonCode}" : {
       "get" : {
         "tags" : [ "event-review-controller" ],
         "summary" : "Get events for a prison which may indicate that a change of circumstances affecting allocations had occurred",
@@ -7118,17 +7405,31 @@
             "format" : "date"
           }
         }, {
-          "name" : "prisonerNumber",
+          "name" : "prisonerNumbers",
           "in" : "query",
-          "description" : "The prisoner number, eg. A9999AA (optional). Default is all prisoner numbers.",
+          "description" : "The prisoner numbers, eg. A9999AA,A8888AA (optional). Default is all prisoner numbers.",
           "required" : false,
           "schema" : {
-            "type" : "string"
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }, {
-          "name" : "includeAcknowledged",
+          "name" : "eventCodes",
           "in" : "query",
-          "description" : "Whether to include acknowledged events (optional). Default is false.",
+          "description" : "The events, eg. EVENT_CODE1,EVENT_CODE2 (optional). Default is all events.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "name" : "filterAcknowledged",
+          "in" : "query",
+          "description" : "Whether to filter to acknowledged events only. When false, acknowledged events are excluded. Default is false.",
           "required" : false,
           "schema" : {
             "type" : "boolean",
@@ -7198,6 +7499,125 @@
             }
           }
         }
+      }
+    },
+    "/event-review/prison/{prisonCode}" : {
+      "get" : {
+        "tags" : [ "event-review-controller" ],
+        "summary" : "Get events for a prison which may indicate that a change of circumstances affecting allocations had occurred",
+        "description" : "Returns events in the prison which match the search criteria provided.\n\nRequires one of the following roles:\n* ACTIVITY_HUB\n* ACTIVITY_ADMIN",
+        "operationId" : "getEventsForReviewLegacy",
+        "parameters" : [ {
+          "name" : "prisonCode",
+          "in" : "path",
+          "description" : "The prison code e.g. MDI",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        }, {
+          "name" : "date",
+          "in" : "query",
+          "description" : "The date for which to request events, format YYYY-MM-DD, e.g. 2023-10-01",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "prisonerNumber",
+          "in" : "query",
+          "description" : "The prisoner number, eg. A9999AA (optional). Default is all prisoner numbers.",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "eventCodes",
+          "in" : "query",
+          "description" : "The events, eg. EVENT_CODE1,EVENT_CODE2 (optional). Default is all events.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "name" : "includeAcknowledged",
+          "in" : "query",
+          "description" : "Legacy compatibility: true includes acknowledged events, false excludes them.",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "The page number to return (optional). Default is page zero.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The maximum number of items to return in each page (optional). Default is 100000.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100000,
+            "exclusiveMinimum" : 0
+          }
+        }, {
+          "name" : "sortDirection",
+          "in" : "query",
+          "description" : "The sort direction based on the time the events occurred. Default is ascending.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ascending"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Search performed successfully",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventReviewSearchResults"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorised, requires a valid Oauth2 token",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden, requires an appropriate role",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "deprecated" : true
       }
     },
     "/attendances/{prisonCode}/{sessionDate}" : {
@@ -7305,7 +7725,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SAA_EDUCATION", "SAA_INDUSTRIES", "SAA_PRISON_JOBS", "SAA_GYM_SPORTS_FITNESS", "SAA_INDUCTION", "SAA_INTERVENTIONS", "SAA_FAITH_SPIRITUALITY", "SAA_NOT_IN_WORK", "SAA_OTHER" ]
+              "enum" : [ "SAA_EDUCATION", "SAA_INDUSTRIES", "SAA_PRISON_JOBS", "SAA_GYM_SPORTS_FITNESS", "SAA_INDUCTION", "SAA_INTERVENTIONS", "SAA_FAITH_SPIRITUALITY", "SAA_NOT_IN_WORK", "SAA_OTHER", "SAA_ROTL" ]
             }
           }
         } ],
@@ -7394,6 +7814,84 @@
           },
           "404" : {
             "description" : "The attendance was not found.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attendances/prisoner/{prisonerNumber}/attendance-summary" : {
+      "get" : {
+        "tags" : [ "attendance-controller" ],
+        "summary" : "Get counts of acceptable and unacceptable absences for a prisoner",
+        "description" : "Returns the number of acceptable absences, unacceptable absences and total attendances with a recorded outcome for a prisoner between two dates (inclusive).\n\nRequires one of the following roles:\n* PRISON\n* ACTIVITY_ADMIN\n* ACTIVITIES_MANAGEMENT__RO",
+        "operationId" : "getAttendanceSummary",
+        "parameters" : [ {
+          "name" : "prisonerNumber",
+          "in" : "path",
+          "description" : "The prisoner number (NOMIS ID)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "example" : "A1234AA"
+        }, {
+          "name" : "startDate",
+          "in" : "query",
+          "description" : "Start date of the range in format YYYY-MM-DD",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "endDate",
+          "in" : "query",
+          "description" : "End date of the range in format YYYY-MM-DD",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Attendance summary",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AttendanceSummary"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid date range",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorised, requires a valid Oauth2 token",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden, requires an appropriate role",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7936,6 +8434,15 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "filterParents",
+          "in" : "query",
+          "description" : "Exclude parent locations that have sub-locations also used for appointments. Use when offering locations for selection when creating or editing appointments. Defaults to false.",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
         } ],
         "responses" : {
           "200" : {
@@ -7968,7 +8475,7 @@
       "get" : {
         "tags" : [ "appointment-instance-controller" ],
         "summary" : "Get an appointment instance by its id",
-        "description" : "Returns an appointment instance and its details by its unique identifier.\n\nRequires one of the following roles:\n* PRISON\n* ACTIVITY_ADMIN\n* NOMIS_ACTIVITIES\n* ACTIVITIES_MANAGEMENT__RO",
+        "description" : "Returns an appointment instance and its details by its unique identifier.\n\nRequires one of the following roles:\n* PRISON\n* ACTIVITY_ADMIN\n* NOMIS_ACTIVITIES\n* ACTIVITIES_MANAGEMENT__RO\n* APPOINTMENTS__APPOINTMENT_INSTANCE_RO",
         "operationId" : "getAppointmentInstanceById",
         "parameters" : [ {
           "name" : "appointmentInstanceId",
@@ -8092,6 +8599,78 @@
         }
       }
     },
+    "/allocations/id/{allocationId}/exclusions/history" : {
+      "get" : {
+        "tags" : [ "allocation-controller" ],
+        "summary" : "Get exclusions history by allocation id",
+        "description" : "Returns historical exclusion snapshots for the supplied allocation id.\n\nRequires one of the following roles:\n* ACTIVITY_HUB\n* ACTIVITY_ADMIN",
+        "operationId" : "getExclusionsHistoryByAllocationId",
+        "parameters" : [ {
+          "name" : "allocationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "Caseload-Id",
+          "in" : "header",
+          "content" : {
+            "*/*" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Exclusions history returned",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ExclusionRevision"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorised, requires a valid Oauth2 token",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden, requires an appropriate role",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "The allocation for this ID was not found.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/allocations/deallocation-reasons" : {
       "get" : {
         "tags" : [ "allocation-controller" ],
@@ -8141,6 +8720,16 @@
         "summary" : "Get the list of top-level activity categories",
         "description" : "\n\nRequires one of the following roles:\n* PRISON\n* ACTIVITY_ADMIN\n* NOMIS_ACTIVITIES",
         "operationId" : "getCategories",
+        "parameters" : [ {
+          "name" : "includeRotl",
+          "in" : "query",
+          "description" : "Include the SAA_ROTL (outside activity) category in the response",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          },
+          "example" : false
+        } ],
         "responses" : {
           "200" : {
             "description" : "Activity categories found",
@@ -8199,17 +8788,10 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "oneOf" : [ {
-                    "type" : "array",
-                    "items" : {
-                      "$ref" : "#/components/schemas/ActivityScheduleLite"
-                    }
-                  }, {
-                    "type" : "array",
-                    "items" : {
-                      "$ref" : "#/components/schemas/ActivityScheduleLite"
-                    }
-                  } ]
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ActivityScheduleLite"
+                  }
                 }
               }
             }
@@ -8516,7 +9098,7 @@
   "components" : {
     "schemas" : {
       "AddCaseNoteRequest" : {
-        "type" : "null",
+        "type" : "object",
         "description" : "Describes a case note to be added to a prisoner's profile",
         "properties" : {
           "type" : {
@@ -8560,6 +9142,7 @@
             "example" : "2023-05-24"
           },
           "caseNote" : {
+            "description" : "Describes a case note to be added to the prisoner's profile as part of the deallocation.",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AddCaseNoteRequest"
             }, {
@@ -8706,6 +9289,44 @@
         },
         "required" : [ "messagesFoundCount" ]
       },
+      "RetryDlqMessagesBody" : {
+        "type" : "object",
+        "properties" : {
+          "messageIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "messageIds" ]
+      },
+      "RetryDlqMessagesResult" : {
+        "type" : "object",
+        "properties" : {
+          "messagesFoundCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "messagesRetriedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "retriedMessageIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "notFoundMessageIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "messagesFoundCount", "messagesRetriedCount", "notFoundMessageIds", "retriedMessageIds" ]
+      },
       "PurgeQueueResult" : {
         "type" : "object",
         "properties" : {
@@ -8715,6 +9336,50 @@
           }
         },
         "required" : [ "messagesFoundCount" ]
+      },
+      "DeleteDlqMessagesBody" : {
+        "type" : "object",
+        "properties" : {
+          "messageIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "messageIds" ]
+      },
+      "DeleteDlqMessagesResult" : {
+        "type" : "object",
+        "properties" : {
+          "messagesFoundCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "messagesDeletedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "deletedMessageIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "notFoundMessageIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "failedMessageIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "deletedMessageIds", "failedMessageIds", "messagesDeletedCount", "messagesFoundCount", "notFoundMessageIds" ]
       },
       "AttendanceUpdateRequest" : {
         "type" : "object",
@@ -8814,6 +9479,7 @@
             "example" : "CHAP"
           },
           "tier" : {
+            "description" : "The tier for this appointment, as defined by the Future Prison Regime team",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventTier"
             }, {
@@ -8821,6 +9487,7 @@
             } ]
           },
           "organiser" : {
+            "description" : "The organiser of this appointment",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventOrganiser"
             }, {
@@ -8856,11 +9523,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The starting time of this appointment",
             "example" : "13:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of this appointment",
             "example" : "13:30"
           },
@@ -9019,6 +9688,7 @@
             "example" : "CHAP"
           },
           "tier" : {
+            "description" : "The tier for this appointment, as defined by the Future Prison Regime team",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventTier"
             }, {
@@ -9026,6 +9696,7 @@
             } ]
           },
           "organiser" : {
+            "description" : "The organiser of this appointment",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventOrganiser"
             }, {
@@ -9055,15 +9726,18 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The starting time of the appointment or appointments in the series",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of the appointment or appointments in the series",
             "example" : "10:30"
           },
           "schedule" : {
+            "description" : "\n    Describes the schedule of the appointment series i.e. how the appointments in the series repeat. The frequency of\n    those appointments and how many appointments there are in total in the series.\n    If null, the appointment series has only one appointment. Note that the presence of this property does not mean\n    there is more than one appointment as a number of appointments value of one is valid.\n    ",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentSeriesSchedule"
             }, {
@@ -9487,19 +10161,19 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "sort" : {
-            "$ref" : "#/components/schemas/SortObject"
-          },
-          "pageSize" : {
-            "type" : "integer",
-            "format" : "int32"
+          "paged" : {
+            "type" : "boolean"
           },
           "pageNumber" : {
             "type" : "integer",
             "format" : "int32"
           },
-          "paged" : {
-            "type" : "boolean"
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
           },
           "unpaged" : {
             "type" : "boolean"
@@ -9540,12 +10214,12 @@
           "sort" : {
             "$ref" : "#/components/schemas/SortObject"
           },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
           "numberOfElements" : {
             "type" : "integer",
             "format" : "int32"
-          },
-          "pageable" : {
-            "$ref" : "#/components/schemas/PageableObject"
           },
           "empty" : {
             "type" : "boolean"
@@ -9810,7 +10484,8 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "The week of the schedule this slot relates to",
-            "example" : 1
+            "example" : 1,
+            "exclusiveMinimum" : 0
           },
           "timeSlot" : {
             "type" : "string",
@@ -9840,10 +10515,12 @@
             "type" : "boolean"
           },
           "customStartTime" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "format" : "partial-time"
           },
           "customEndTime" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "format" : "partial-time"
           },
           "daysOfWeek" : {
             "type" : "array",
@@ -10063,11 +10740,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The start time for this scheduled instance",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The end time for this scheduled instance",
             "example" : "10:00"
           },
@@ -10168,6 +10847,7 @@
             "example" : "Monday AM Houseblock 3"
           },
           "internalLocation" : {
+            "description" : "The NOMIS internal location for this schedule",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/InternalLocation"
             }, {
@@ -10239,11 +10919,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The time that any instances of this schedule slot will start",
             "example" : "9:00"
           },
           "endTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The time that any instances of this schedule slot will finish",
             "example" : "11:30"
           },
@@ -10315,6 +10997,7 @@
             "example" : "A1234AA"
           },
           "attendanceReason" : {
+            "description" : "The reason for attending or not",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AttendanceReason"
             }, {
@@ -10409,6 +11092,7 @@
             "example" : 123456
           },
           "attendanceReason" : {
+            "description" : "The reason for attending or not",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AttendanceReason"
             }, {
@@ -10675,7 +11359,7 @@
           },
           "eventSource" : {
             "type" : [ "string", "null" ],
-            "description" : "The source of this event - valid values are NOMIS or SAA (scheduling activities and appointments)",
+            "description" : "The source of this event - valid values are NOMIS, EXTERNAL_MOVEMENTS_API, or SAA (scheduling activities and appointments)",
             "example" : "NOMIS"
           },
           "eventType" : {
@@ -10814,11 +11498,13 @@
           },
           "startTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The start time for this scheduled instance",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time for this scheduled instance",
             "example" : "10:00"
           },
@@ -10834,6 +11520,7 @@
           },
           "appointmentSeriesCancellationStartTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The start time of the first appointment cancelled in the series",
             "example" : "10:30"
           },
@@ -10867,6 +11554,11 @@
             "type" : [ "string", "null" ],
             "description" : "Any prisoner specific comments supplied that relate to this event",
             "example" : "Please arrive 10 minutes early."
+          },
+          "status" : {
+            "type" : [ "string", "null" ],
+            "description" : "The status of an external scheduled event. Set to null for internal activities",
+            "example" : "Scheduled"
           }
         },
         "required" : [ "autoSuspended", "cancelled", "inCell", "offWing", "onWing", "outsidePrison", "priority", "suspended" ]
@@ -10922,22 +11614,28 @@
             "enum" : [ "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" ]
           },
           "amStart" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "partial-time"
           },
           "amFinish" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "partial-time"
           },
           "pmStart" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "partial-time"
           },
           "pmFinish" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "partial-time"
           },
           "edStart" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "partial-time"
           },
           "edFinish" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "partial-time"
           }
         },
         "required" : [ "amFinish", "amStart", "dayOfWeek", "edFinish", "edStart", "pmFinish", "pmStart" ]
@@ -10959,31 +11657,37 @@
           },
           "amStart" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The start time for the am slot",
             "example" : "09:00"
           },
           "amFinish" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The end time for the am slot",
             "example" : "12:00"
           },
           "pmStart" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The start time for the pm slot",
             "example" : "13:00"
           },
           "pmFinish" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The end time for the pm slot",
             "example" : "16:30"
           },
           "edStart" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The start time for the ed slot",
             "example" : "18:00"
           },
           "edFinish" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The end time for the ed slot",
             "example" : "20:00"
           },
@@ -11035,6 +11739,7 @@
             "description" : "Indicates whether this allocation is to an activity within the 'Not in work' category"
           },
           "prisonPayBand" : {
+            "description" : "Where a prison uses pay bands to differentiate earnings, this is the pay band given to this prisoner. Will be null for unpaid activities.",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/PrisonPayBand"
             }, {
@@ -11105,6 +11810,7 @@
             "example" : "ACTIVE"
           },
           "plannedDeallocation" : {
+            "description" : "Where an allocation end date has been set, this includes the details of the planned de-allocation",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/PlannedDeallocation"
             }, {
@@ -11112,6 +11818,7 @@
             } ]
           },
           "plannedSuspension" : {
+            "description" : "This includes the details of the planned suspension for the allocation if there is one",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/PlannedSuspension"
             }, {
@@ -11123,6 +11830,13 @@
             "description" : "The days and times that the prisoner is excluded from this activity's schedule. All values must match a slot where the activity is scheduled to run, and due to sync to nomis, there can not not be exclusions defined on the same day and time slot over multiple weeks.",
             "items" : {
               "$ref" : "#/components/schemas/Slot"
+            }
+          },
+          "scheduleLastChanged" : {
+            "type" : [ "array", "null" ],
+            "description" : "Details of the most recent activity schedule amendment that actually affected this allocation. For a schedule spanning multiple weeks, contains one entry per week that has an amendment - e.g. up to 2 entries for a bi-weekly schedule.",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleLastChanged"
             }
           },
           "prisonerName" : {
@@ -11155,6 +11869,7 @@
             "description" : "The cell location of the prisoner. Included only if includePrisonerSummary = true"
           },
           "earliestReleaseDate" : {
+            "description" : "The earliest release date of the prisoner. Included only if includePrisonerSummary = true",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EarliestReleaseDate"
             }, {
@@ -11343,6 +12058,68 @@
         },
         "required" : [ "allocations", "prisonerNumber" ]
       },
+      "ScheduleLastChanged" : {
+        "type" : "object",
+        "description" : "Details of the most recent activity schedule change that affected this allocation for a specific week of the schedule",
+        "properties" : {
+          "weekNumber" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The week of the activity schedule this change relates to",
+            "example" : 1
+          },
+          "changedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When the activity schedule amendment affecting this allocation was made"
+          },
+          "changedBy" : {
+            "type" : "string",
+            "description" : "Who made the activity schedule amendment",
+            "example" : "Mrs Blogs"
+          },
+          "addedSessions" : {
+            "type" : "array",
+            "description" : "The sessions added to the schedule as part of this amendment that the prisoner is now attending",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleSession"
+            }
+          },
+          "removedSessions" : {
+            "type" : "array",
+            "description" : "The sessions removed from the schedule as part of this amendment that the prisoner was attending",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleSession"
+            }
+          }
+        },
+        "required" : [ "addedSessions", "changedAt", "changedBy", "removedSessions", "weekNumber" ]
+      },
+      "ScheduleSession" : {
+        "type" : "object",
+        "description" : "A single day/time-slot session that was added or removed by an activity schedule amendment",
+        "properties" : {
+          "weekNumber" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The week of the activity schedule this session relates to",
+            "example" : 1
+          },
+          "timeSlot" : {
+            "type" : "string",
+            "description" : "The time slot of the session",
+            "enum" : [ "AM", "PM", "ED" ],
+            "example" : "AM"
+          },
+          "dayOfWeek" : {
+            "type" : "string",
+            "description" : "The day of the week the session runs on",
+            "enum" : [ "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" ],
+            "example" : "Monday"
+          }
+        },
+        "required" : [ "dayOfWeek", "timeSlot", "weekNumber" ]
+      },
       "PrisonPayBandCreateRequest" : {
         "type" : "object",
         "description" : "The create request with the new pay band details",
@@ -11351,7 +12128,8 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "The order in which the pay band should be presented within a list e.g. dropdown",
-            "example" : 1
+            "example" : 1,
+            "exclusiveMinimum" : 0
           },
           "alias" : {
             "type" : "string",
@@ -11371,7 +12149,8 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "The pay band number this is associated with in NOMIS (1-10)",
-            "example" : 1
+            "example" : 1,
+            "exclusiveMinimum" : 0
           }
         },
         "required" : [ "alias", "description", "displaySequence", "nomisPayBand" ]
@@ -11510,7 +12289,8 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "The maximum number of prisoners who can attend. Not null.",
-            "example" : 10
+            "example" : 10,
+            "exclusiveMinimum" : 0
           },
           "description" : {
             "type" : "string",
@@ -11572,7 +12352,8 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "The pay rate for one half day session in pence",
-            "example" : 120
+            "example" : 120,
+            "minimum" : 0
           }
         },
         "required" : [ "incentiveLevel", "rate" ]
@@ -11583,11 +12364,13 @@
         "properties" : {
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "Start time on the day",
             "example" : "10:45"
           },
           "endTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "End time on the day",
             "example" : "11:45"
           },
@@ -11695,11 +12478,13 @@
           },
           "startTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The starting time of the appointment",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of the appointment",
             "example" : "10:30"
           },
@@ -11825,11 +12610,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The starting time of the appointment instance",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of the appointment instance",
             "example" : "10:30"
           },
@@ -11862,9 +12649,14 @@
             "type" : [ "string", "null" ],
             "description" : "\n    The username of the user authenticated via HMPPS auth that edited this appointment instance.\n    Will be null if this appointment instance has not been altered since it was created\n    ",
             "example" : "AAA01U"
+          },
+          "isCancelled" : {
+            "type" : "boolean",
+            "description" : "Indicates that this appointment has been cancelled",
+            "example" : false
           }
         },
-        "required" : [ "appointmentAttendeeId", "appointmentDate", "appointmentId", "appointmentSeriesId", "appointmentType", "bookingId", "categoryCode", "createdBy", "createdTime", "id", "inCell", "prisonCode", "prisonerNumber", "startTime" ]
+        "required" : [ "appointmentAttendeeId", "appointmentDate", "appointmentId", "appointmentSeriesId", "appointmentType", "bookingId", "categoryCode", "createdBy", "createdTime", "id", "inCell", "isCancelled", "prisonCode", "prisonerNumber", "startTime" ]
       },
       "LocationPrefixesRequest" : {
         "type" : "object",
@@ -12084,6 +12876,7 @@
             "example" : "Meeting with the governor"
           },
           "internalLocation" : {
+            "description" : "\n    The summary of the internal location this appointment will take place.\n    Will be null if in cell = true\n    ",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentLocationSummary"
             }, {
@@ -12102,11 +12895,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The starting time of this appointment",
             "example" : "13:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of this appointment",
             "example" : "13:30"
           },
@@ -12171,6 +12966,11 @@
             "type" : [ "string", "null" ],
             "description" : "\n    The username of the user authenticated via HMPPS auth that cancelled this appointment.\n    Will be null if this appointment has not been cancelled\n    ",
             "example" : "AAA01U"
+          },
+          "extraInformation" : {
+            "type" : [ "string", "null" ],
+            "description" : "\n    This could include details about who will be attending, or other relevant appointment information. This won't \n    appear on movement slips or the printed unlock list. Unlock lists will just show 'Extra information'.\n    ",
+            "example" : "An interpreter will be attending this appointment"
           },
           "prisonerExtraInformation" : {
             "type" : [ "string", "null" ],
@@ -12384,6 +13184,7 @@
             "example" : 123456
           },
           "appointmentSeries" : {
+            "description" : "\n    Summary of the appointment series this appointment is part of.\n    Will be null if this appointment is part of a set of appointments on the same day.\n    ",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentSeriesSummary"
             }, {
@@ -12391,6 +13192,7 @@
             } ]
           },
           "appointmentSet" : {
+            "description" : "\n    Summary of the appointment set this appointment is part of\n    Will be null if this appointment is part of a series of an appointments on a schedule.\n    ",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentSetSummary"
             }, {
@@ -12430,6 +13232,7 @@
             "description" : "\n    The summary of the appointment's category. Can be different to the parent appointment series if this appointment\n    has been edited.\n    "
           },
           "tier" : {
+            "description" : "The tier for this appointment, as defined by the Future Prison Regime team",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventTier"
             }, {
@@ -12437,6 +13240,7 @@
             } ]
           },
           "organiser" : {
+            "description" : "The organiser of this appointment",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventOrganiser"
             }, {
@@ -12449,6 +13253,7 @@
             "example" : "Meeting with the governor"
           },
           "internalLocation" : {
+            "description" : "\n    The summary of the internal location this appointment will take place. Can be different to the parent\n    appointment series if this appointment has been edited.\n    Will be null if in cell = true\n    ",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentLocationSummary"
             }, {
@@ -12467,11 +13272,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The starting time of this appointment",
             "example" : "13:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of this appointment",
             "example" : "13:30"
           },
@@ -12546,6 +13353,7 @@
             "example" : 12345
           },
           "schedule" : {
+            "description" : "\n    Describes the schedule of the appointment series i.e. how the appointments in the series repeat. The frequency of\n    those appointments and how many appointments there are in total in the series.\n    If null, the appointment series has only one appointment. Note that the presence of this property does not mean\n    there is more than one appointment as a number of appointments value of one is valid.\n    ",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentSeriesSchedule"
             }, {
@@ -12646,18 +13454,20 @@
           },
           "startTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The starting time of the appointment",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of the appointment",
             "example" : "10:30"
           },
           "extraInformation" : {
             "type" : [ "string", "null" ],
-            "description" : "\n    Extra information for the prisoner or prisoners attending the appointment. Shown only on the appointments details\n    page and on printed movement slips. Wing staff will be notified there is extra information via the unlock list.\n    ",
-            "example" : "This appointment will help adjusting to life outside of prison",
+            "description" : "\n    This could include details about who will be attending, or other relevant appointment information. This won't \n    appear on movement slips or the printed unlock list. Unlock lists will just show 'Extra information'.\n    ",
+            "example" : "An interpreter will be attending this appointment",
             "maxLength" : 4000,
             "minLength" : 0
           },
@@ -12762,6 +13572,7 @@
             "example" : "CHAP"
           },
           "tier" : {
+            "description" : "The tier for this appointment, as defined by the Future Prison Regime team",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventTier"
             }, {
@@ -12769,6 +13580,7 @@
             } ]
           },
           "organiser" : {
+            "description" : "The organiser of this appointment",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventOrganiser"
             }, {
@@ -12898,15 +13710,18 @@
           },
           "startTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The starting time of the appointment or appointments in the series",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of the appointment or appointments in the series",
             "example" : "10:30"
           },
           "schedule" : {
+            "description" : "\n    Describes the schedule of the appointment series i.e. how the appointments in the series will repeat. The frequency\n    of those appointments and how many appointments there will be in total in the series.\n    Will create a single appointment if not supplied.\n    ",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentSeriesSchedule"
             }, {
@@ -12915,8 +13730,8 @@
           },
           "extraInformation" : {
             "type" : [ "string", "null" ],
-            "description" : "\n    Extra information for the prisoner or prisoners attending the appointment or appointments in the series.\n    Shown only on the appointments details page and on printed movement slips. Wing staff will be notified there is\n    extra information via the unlock list.\n    ",
-            "example" : "This appointment will help adjusting to life outside of prison",
+            "description" : "\n    This could include details about who will be attending, or other relevant appointment information. This won't \n    appear on movement slips or the printed unlock list. Unlock lists will just show 'Extra information'.\n    ",
+            "example" : "An interpreter will be attending this appointment",
             "maxLength" : 4000,
             "minLength" : 0
           },
@@ -13040,6 +13855,7 @@
             "example" : "2023-09-10"
           },
           "suspensionCaseNote" : {
+            "description" : "Describes a case note to be added to the prisoner's profile as part of the suspension.",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AddCaseNoteRequest"
             }, {
@@ -13222,7 +14038,8 @@
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "The maximum number of prisoners allowed for a scheduled instance of this schedule",
-            "example" : 10
+            "example" : 10,
+            "exclusiveMinimum" : 0
           },
           "scheduleWeeks" : {
             "type" : "integer",
@@ -13311,19 +14128,22 @@
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "The earning rate for one half day session for someone of this incentive level and pay band (in pence)",
-            "example" : 150
+            "example" : 150,
+            "exclusiveMinimum" : 0
           },
           "pieceRate" : {
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "Where payment is related to produced amounts of a product, this indicates the payment rate (in pence) per pieceRateItems produced",
-            "example" : 150
+            "example" : 150,
+            "exclusiveMinimum" : 0
           },
           "pieceRateItems" : {
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "Where payment is related to the number of items produced in a batch of a product, this is the batch size that attract 1 x pieceRate",
-            "example" : 10
+            "example" : 10,
+            "exclusiveMinimum" : 0
           },
           "startDate" : {
             "type" : [ "string", "null" ],
@@ -13362,7 +14182,8 @@
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "The earning rate for one half day session for someone of this incentive level and pay band (in pence)",
-            "example" : 150
+            "example" : 150,
+            "exclusiveMinimum" : 0
           },
           "startDate" : {
             "type" : [ "string", "null" ],
@@ -13453,6 +14274,7 @@
             "description" : "The category for this activity, one of the high-level categories"
           },
           "tier" : {
+            "description" : "The tier for this activity, as defined by the Future Prison Regime team",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventTier"
             }, {
@@ -13460,6 +14282,7 @@
             } ]
           },
           "organiser" : {
+            "description" : "The organiser of this activity",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventOrganiser"
             }, {
@@ -13710,6 +14533,8 @@
             }
           },
           "internalLocation" : {
+            "description" : "The NOMIS internal location for this schedule",
+            "example" : 98877667,
             "oneOf" : [ {
               "$ref" : "#/components/schemas/InternalLocation"
             }, {
@@ -13815,11 +14640,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The start time for this scheduled instance",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The end time for this scheduled instance",
             "example" : "10:00"
           },
@@ -13920,7 +14747,8 @@
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "The order in which the pay band should be presented within a list e.g. dropdown",
-            "example" : 1
+            "example" : 1,
+            "exclusiveMinimum" : 0
           },
           "alias" : {
             "type" : [ "string", "null" ],
@@ -13977,18 +14805,20 @@
           },
           "startTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The updated starting time",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The updated end time",
             "example" : "10:30"
           },
           "extraInformation" : {
             "type" : [ "string", "null" ],
-            "description" : "\n    Updated extra information for the prisoner or prisoners attending the appointment or appointments.\n    Shown only on the appointments details page and on printed movement slips. Wing staff will be notified there is\n    extra information via the unlock list.\n    ",
-            "example" : "This appointment will help adjusting to life outside of prison",
+            "description" : "\n    This could include details about who will be attending, or other relevant appointment information. This won't \n    appear on movement slips or the printed unlock list. Unlock lists will just show 'Extra information'.\n    ",
+            "example" : "An interpreter will be attending this appointment",
             "maxLength" : 4000,
             "minLength" : 0
           },
@@ -14069,7 +14899,13 @@
           "scheduleInstanceId" : {
             "type" : [ "integer", "null" ],
             "format" : "int64",
+            "deprecated" : true,
             "description" : "The scheduled instance id required when allocation starts today"
+          },
+          "firstTimeSlotForToday" : {
+            "type" : [ "string", "null" ],
+            "description" : "The scheduled instances time slot for any allocations or exclusions changes that should apply today",
+            "enum" : [ "AM", "PM", "ED" ]
           }
         }
       },
@@ -14121,7 +14957,8 @@
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "The maximum number of prisoners allowed for a scheduled instance of this schedule",
-            "example" : 10
+            "example" : 10,
+            "exclusiveMinimum" : 0
           },
           "riskLevel" : {
             "type" : [ "string", "null" ],
@@ -14352,11 +15189,13 @@
           },
           "sessionStartTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The scheduled instance start time",
             "example" : "10:00"
           },
           "sessionEndTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The scheduled instance end time",
             "example" : "11:00"
           },
@@ -14426,16 +15265,37 @@
             "description" : "The url to be used to download the attachment file"
           },
           "filesize" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "The size of the attachment file in bytes"
           },
           "filename" : {
             "type" : "string",
             "description" : "The filename of attachment file"
+          },
+          "headers" : {
+            "type" : [ "array", "null" ],
+            "description" : "The additional headers to use when calling the url for fetching this attachment",
+            "items" : {
+              "$ref" : "#/components/schemas/AttachmentHeader"
+            }
           }
         },
-        "required" : [ "attachmentNumber", "contentType", "filename", "filesize", "name", "url" ]
+        "required" : [ "attachmentNumber", "contentType", "filename", "name", "url" ]
+      },
+      "AttachmentHeader" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "The name of the header"
+          },
+          "value" : {
+            "type" : "string",
+            "description" : "The value of the header"
+          }
+        },
+        "required" : [ "name", "value" ]
       },
       "HmppsSubjectAccessRequestContent" : {
         "type" : "object",
@@ -14504,95 +15364,61 @@
         "type" : "object",
         "properties" : {
           "primary" : {
-            "type" : "boolean",
-            "description" : "Primary Address",
-            "example" : false
+            "type" : "boolean"
           },
           "noFixedAddress" : {
-            "type" : "boolean",
-            "description" : "No Fixed Address",
-            "example" : false
+            "type" : "boolean"
           },
           "addressId" : {
             "type" : [ "integer", "null" ],
-            "format" : "int64",
-            "description" : "Address Id",
-            "example" : 543524
+            "format" : "int64"
           },
           "addressType" : {
-            "type" : [ "string", "null" ],
-            "description" : "Address Type. Note: Reference domain is ADDR_TYPE",
-            "example" : "BUS"
+            "type" : [ "string", "null" ]
           },
           "flat" : {
-            "type" : [ "string", "null" ],
-            "description" : "Flat",
-            "example" : "3B"
+            "type" : [ "string", "null" ]
           },
           "premise" : {
-            "type" : [ "string", "null" ],
-            "description" : "Premise",
-            "example" : "Liverpool Prison"
+            "type" : [ "string", "null" ]
           },
           "street" : {
-            "type" : [ "string", "null" ],
-            "description" : "Street",
-            "example" : "Slinn Street"
+            "type" : [ "string", "null" ]
           },
           "locality" : {
-            "type" : [ "string", "null" ],
-            "description" : "Locality",
-            "example" : "Brincliffe"
+            "type" : [ "string", "null" ]
           },
           "town" : {
-            "type" : [ "string", "null" ],
-            "description" : "Town/City. Note: Reference domain is CITY",
-            "example" : "Liverpool"
+            "type" : [ "string", "null" ]
           },
           "postalCode" : {
-            "type" : [ "string", "null" ],
-            "description" : "Postal Code",
-            "example" : "LI1 5TH"
+            "type" : [ "string", "null" ]
           },
           "county" : {
-            "type" : [ "string", "null" ],
-            "description" : "County. Note: Reference domain is COUNTY",
-            "example" : "HEREFORD"
+            "type" : [ "string", "null" ]
           },
           "country" : {
-            "type" : [ "string", "null" ],
-            "description" : "Country. Note: Reference domain is COUNTRY",
-            "example" : "ENG"
+            "type" : [ "string", "null" ]
           },
           "comment" : {
-            "type" : [ "string", "null" ],
-            "description" : "Comment",
-            "example" : "This is a comment text"
+            "type" : [ "string", "null" ]
           },
           "startDate" : {
             "type" : [ "string", "null" ],
-            "format" : "date",
-            "description" : "Date Added",
-            "example" : "Thu May 12 00:00:00 UTC 2005"
+            "format" : "date"
           },
           "endDate" : {
             "type" : [ "string", "null" ],
-            "format" : "date",
-            "description" : "Date ended",
-            "example" : "Fri Feb 12 00:00:00 UTC 2021"
+            "format" : "date"
           },
           "phones" : {
             "type" : [ "array", "null" ],
-            "description" : "The phone number associated with the address",
-            "example" : "null",
             "items" : {
               "$ref" : "#/components/schemas/Telephone"
             }
           },
           "addressUsages" : {
             "type" : [ "array", "null" ],
-            "description" : "The address usages/types",
-            "example" : "null",
             "items" : {
               "$ref" : "#/components/schemas/AddressUsageDto"
             }
@@ -14605,24 +15431,16 @@
         "properties" : {
           "addressId" : {
             "type" : [ "integer", "null" ],
-            "format" : "int64",
-            "description" : "Address ID of the associated address",
-            "example" : 23422313
+            "format" : "int64"
           },
           "addressUsage" : {
-            "type" : [ "string", "null" ],
-            "description" : "The address usages",
-            "example" : "HDC"
+            "type" : [ "string", "null" ]
           },
           "addressUsageDescription" : {
-            "type" : [ "string", "null" ],
-            "description" : "The address usages description",
-            "example" : "HDC Address"
+            "type" : [ "string", "null" ]
           },
           "activeFlag" : {
-            "type" : [ "boolean", "null" ],
-            "description" : "Active Flag",
-            "example" : true
+            "type" : [ "boolean", "null" ]
           }
         }
       },
@@ -14648,6 +15466,7 @@
         "description" : "Cross references prisoners details with activity requirements",
         "properties" : {
           "workplaceRiskAssessment" : {
+            "description" : "The prisoner's workplace risk assessment suitability",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/WRASuitability"
             }, {
@@ -14655,6 +15474,7 @@
             } ]
           },
           "incentiveLevel" : {
+            "description" : "The prisoner's incentive level suitability",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/IncentiveLevelSuitability"
             }, {
@@ -14662,6 +15482,7 @@
             } ]
           },
           "education" : {
+            "description" : "The prisoner's education suitability",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EducationSuitability"
             }, {
@@ -14669,6 +15490,7 @@
             } ]
           },
           "releaseDate" : {
+            "description" : "The prisoner's release date suitability",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/ReleaseDateSuitability"
             }, {
@@ -14810,25 +15632,17 @@
         "type" : "object",
         "properties" : {
           "number" : {
-            "type" : "string",
-            "description" : "Telephone number",
-            "example" : "0114 2345678"
+            "type" : "string"
           },
           "type" : {
-            "type" : "string",
-            "description" : "Telephone type",
-            "example" : "TEL"
+            "type" : "string"
           },
           "phoneId" : {
             "type" : [ "integer", "null" ],
-            "format" : "int64",
-            "description" : "Phone Id",
-            "example" : 2234232
+            "format" : "int64"
           },
           "ext" : {
-            "type" : [ "string", "null" ],
-            "description" : "Telephone extension number",
-            "example" : "123"
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "number", "type" ]
@@ -15006,21 +15820,21 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "first" : {
-            "type" : "boolean"
-          },
-          "last" : {
-            "type" : "boolean"
-          },
           "sort" : {
             "$ref" : "#/components/schemas/SortObject"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
           },
           "numberOfElements" : {
             "type" : "integer",
             "format" : "int32"
           },
-          "pageable" : {
-            "$ref" : "#/components/schemas/PageableObject"
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
           },
           "empty" : {
             "type" : "boolean"
@@ -15111,11 +15925,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The start time of the scheduled instance",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The end time of the scheduled instance",
             "example" : "12:00"
           },
@@ -15140,6 +15956,7 @@
             "example" : false
           },
           "internalLocation" : {
+            "description" : "The NOMIS internal location for this schedule",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/InternalLocation"
             }, {
@@ -15164,9 +15981,56 @@
             "type" : "boolean",
             "description" : "Flag to indicate if attendance is required",
             "example" : false
+          },
+          "outsideWork" : {
+            "type" : "boolean",
+            "description" : "Flag to indicate if the activity carried out outside of the prison",
+            "example" : false
           }
         },
-        "required" : [ "activityId", "activityScheduleId", "attendanceRequired", "attendanceSummary", "cancelled", "categoryId", "endTime", "inCell", "offWing", "onWing", "scheduledInstanceId", "sessionDate", "startTime", "summary", "timeSlot" ]
+        "required" : [ "activityId", "activityScheduleId", "attendanceRequired", "attendanceSummary", "cancelled", "categoryId", "endTime", "inCell", "offWing", "onWing", "outsideWork", "scheduledInstanceId", "sessionDate", "startTime", "summary", "timeSlot" ]
+      },
+      "LocationEvents" : {
+        "type" : "object",
+        "description" : "\n  The details of locations that have scheduled events for movement lists. Used for movement lists.\n  For internal locations, all fields are populated. \n  For external movements, id and dpsLocationId will be null and the location will be represented as OUTSIDE/Outside\n  ",
+        "properties" : {
+          "id" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The id of the internal location. Null for external movements.",
+            "example" : 27723
+          },
+          "dpsLocationId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "The DPS location UUID. Null for external movements.",
+            "example" : "b7602cc8-e769-4cbb-8194-62d8e655992a"
+          },
+          "prisonCode" : {
+            "type" : "string",
+            "description" : "The prison code/agency id.",
+            "example" : "SKI"
+          },
+          "code" : {
+            "type" : "string",
+            "description" : "The code of the location. For external movements this will be 'OUTSIDE'.",
+            "example" : "EDUC-ED1-ED1"
+          },
+          "description" : {
+            "type" : "string",
+            "description" : "The description of the location. For external movements this will be 'Outside'.",
+            "example" : "Education 1"
+          },
+          "events" : {
+            "type" : "array",
+            "description" : "Collection of scheduled events due to take place at the location",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduledEvent"
+            },
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "code", "description", "events", "prisonCode" ]
       },
       "RolloutPrisonPlan" : {
         "type" : "object",
@@ -15214,9 +16078,33 @@
           },
           "messageId" : {
             "type" : "string"
+          },
+          "approximateReceiveCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           }
         },
         "required" : [ "body", "messageId" ]
+      },
+      "SearchDlqResult" : {
+        "type" : "object",
+        "properties" : {
+          "messagesFoundCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "messagesReturnedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DlqMessage"
+            }
+          }
+        },
+        "required" : [ "messages", "messagesFoundCount", "messagesReturnedCount" ]
       },
       "GetDlqResult" : {
         "type" : "object",
@@ -15278,6 +16166,11 @@
             "description" : "The date and time when this activity was created",
             "example" : "2022-09-01T09:01:02"
           },
+          "outsideWork" : {
+            "type" : "boolean",
+            "description" : "Determines whether the activity takes place outside of the prison",
+            "example" : true
+          },
           "activityState" : {
             "type" : "string",
             "description" : "Whether the activity is live or archived",
@@ -15285,7 +16178,7 @@
             "example" : "LIVE"
           }
         },
-        "required" : [ "activityState", "allocated", "capacity", "category", "createdTime", "id", "waitlisted" ]
+        "required" : [ "activityState", "allocated", "capacity", "category", "createdTime", "id", "outsideWork", "waitlisted" ]
       },
       "AppointmentCountSummary" : {
         "type" : "object",
@@ -15309,61 +16202,40 @@
         "properties" : {
           "locationId" : {
             "type" : "integer",
-            "format" : "int64",
-            "description" : "Location identifier.",
-            "example" : null
+            "format" : "int64"
           },
           "locationType" : {
-            "type" : "string",
-            "description" : "Location type.",
-            "example" : "null"
+            "type" : "string"
           },
           "description" : {
-            "type" : "string",
-            "description" : "Location description.",
-            "example" : "null"
+            "type" : "string"
           },
           "agencyId" : {
-            "type" : "string",
-            "description" : "Identifier of Agency this location is associated with.",
-            "example" : "null"
+            "type" : "string"
           },
           "locationUsage" : {
-            "type" : [ "string", "null" ],
-            "description" : "What events this room can be used for.",
-            "example" : "null"
+            "type" : [ "string", "null" ]
           },
           "parentLocationId" : {
             "type" : [ "integer", "null" ],
-            "format" : "int64",
-            "description" : "Identifier of this location's parent location.",
-            "example" : null
+            "format" : "int64"
           },
           "currentOccupancy" : {
             "type" : [ "integer", "null" ],
-            "format" : "int32",
-            "description" : "Current occupancy of location.",
-            "example" : null
+            "format" : "int32"
           },
           "locationPrefix" : {
-            "type" : [ "string", "null" ],
-            "description" : "Location prefix. Defines search prefix that will constrain search to this location and its subordinate locations.",
-            "example" : "null"
+            "type" : [ "string", "null" ]
           },
           "operationalCapacity" : {
             "type" : [ "integer", "null" ],
-            "format" : "int32",
-            "description" : "Operational capacity of the location.",
-            "example" : null
+            "format" : "int32"
           },
           "userDescription" : {
-            "type" : [ "string", "null" ],
-            "description" : "User-friendly location description.",
-            "example" : "null"
+            "type" : [ "string", "null" ]
           },
           "internalLocationCode" : {
-            "type" : [ "string", "null" ],
-            "example" : "null"
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "agencyId", "description", "locationId", "locationType" ]
@@ -15384,19 +16256,13 @@
         "type" : "object",
         "properties" : {
           "name" : {
-            "type" : "string",
-            "description" : "The name of the group",
-            "example" : "null"
+            "type" : "string"
           },
           "key" : {
-            "type" : "string",
-            "description" : "A key for the group",
-            "example" : "null"
+            "type" : "string"
           },
           "children" : {
             "type" : "array",
-            "description" : "The child groups of this group",
-            "example" : "null",
             "items" : {
               "$ref" : "#/components/schemas/LocationGroup"
             }
@@ -15467,11 +16333,13 @@
           },
           "startTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The start time for this scheduled instance",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time for this scheduled instance",
             "example" : "10:00"
           },
@@ -15590,6 +16458,45 @@
         },
         "required" : [ "activityCategory", "activityId", "allocationId", "autoSuspended", "bookingId", "cancelled", "inCell", "offWing", "onWing", "paidActivity", "possibleAdvanceAttendance", "prisonCode", "prisonerNumber", "scheduledInstanceId", "sessionDate", "suspended", "timeSlot" ]
       },
+      "SliceLong" : {
+        "type" : "object",
+        "properties" : {
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empty" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ActivitySuitabilityCriteria" : {
         "type" : "object",
         "properties" : {
@@ -15619,6 +16526,29 @@
           }
         },
         "required" : [ "isPaid", "minimumEducationLevel", "payRates", "riskLevel" ]
+      },
+      "AlertsUpdatedDetails" : {
+        "type" : "object",
+        "description" : "Alert codes added and/or removed by an alerts-updated event",
+        "properties" : {
+          "alertsAdded" : {
+            "type" : "array",
+            "description" : "The alert codes that were added",
+            "example" : [ "A1", "A2" ],
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "alertsClosed" : {
+            "type" : "array",
+            "description" : "The alert codes that were removed",
+            "example" : [ "C1", "C2" ],
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "alertsAdded", "alertsClosed" ]
       },
       "EventReview" : {
         "type" : "object",
@@ -15681,11 +16611,51 @@
           "eventDescription" : {
             "type" : [ "string", "null" ],
             "description" : "A simple description of the event acton",
-            "enum" : [ "ACTIVITY_SUSPENDED", "ACTIVITY_ENDED", "RELEASED", "PERMANENT_RELEASE", "TEMPORARY_RELEASE" ],
+            "enum" : [ "ACTIVITY_SUSPENDED", "ACTIVITY_ENDED", "RELEASED", "PERMANENT_RELEASE", "TEMPORARY_RELEASE", "ALERT_ADDED", "ALERT_CLOSED", "ALERTS_ADDED_AND_CLOSED", "TRANSFER_OUT", "ARRIVAL_OR_RETURN", "NON_ASSOCIATION", "CELL_MOVE", "INCENTIVE_LEVEL_CHANGED", "PRISONER_MERGED", "APPOINTMENTS_CANCELLED", "APPOINTMENTS_KEPT" ],
             "example" : "ACTIVITY_SUSPENDED"
+          },
+          "activeAllocations" : {
+            "type" : "array",
+            "description" : "The current allocations for the prisoner",
+            "example" : [ "KITCHEN AM", "GYM PM" ],
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "alertDetails" : {
+            "description" : "The alert codes added and/or removed, for alerts-updated events. Null for all other events.",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/AlertsUpdatedDetails"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "incentiveDetails" : {
+            "description" : "The new and previous incentive levels, for incentives-changed events. Null for all other events.",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/IncentiveLevelsChangedDetails"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "prisonerUpdatedDetails" : {
+            "description" : "The previous and new cell locations, for prisoner-updated events. Null for all other events.",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PrisonerUpdatedDetails"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "mergeDetails" : {
+            "description" : "The removed and retained prisoner numbers, for prisoner-merged events. Null for all other events.",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/OffenderMergedDetails"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "eventReviewId" ]
+        "required" : [ "activeAllocations", "eventReviewId" ]
       },
       "EventReviewSearchResults" : {
         "type" : "object",
@@ -15719,6 +16689,54 @@
         },
         "required" : [ "content", "pageNumber", "totalElements", "totalPages" ]
       },
+      "IncentiveLevelsChangedDetails" : {
+        "type" : "object",
+        "description" : "The new and previous incentive levels from an incentives-changed event",
+        "properties" : {
+          "newLevel" : {
+            "type" : [ "string", "null" ],
+            "description" : "The new incentive level",
+            "example" : "STD"
+          },
+          "previousLevel" : {
+            "type" : [ "string", "null" ],
+            "description" : "The previous incentive level",
+            "example" : "BAS"
+          }
+        }
+      },
+      "OffenderMergedDetails" : {
+        "type" : "object",
+        "description" : "The removed and retained prisoner numbers from a prisoner-merged event",
+        "properties" : {
+          "removedPrisonerNumber" : {
+            "type" : [ "string", "null" ],
+            "description" : "The prisoner number that was removed by the merge",
+            "example" : "A1234BC"
+          },
+          "prisonerNumber" : {
+            "type" : [ "string", "null" ],
+            "description" : "The prisoner number that was retained by the merge",
+            "example" : "A1234BD"
+          }
+        }
+      },
+      "PrisonerUpdatedDetails" : {
+        "type" : "object",
+        "description" : "The previous and new cell locations for a prisoner updated (cell-move) event",
+        "properties" : {
+          "previousCell" : {
+            "type" : [ "string", "null" ],
+            "description" : "The cell the prisoner was moved from",
+            "example" : "MDI-1-1-001"
+          },
+          "newCell" : {
+            "type" : [ "string", "null" ],
+            "description" : "The cell the prisoner was moved to",
+            "example" : "MDI-1-1-002"
+          }
+        }
+      },
       "AllAttendance" : {
         "type" : "object",
         "description" : "\n  Represents the key data required to report on attendance \n  ",
@@ -15747,11 +16765,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The start time",
             "example" : "9:00"
           },
           "endTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The end time",
             "example" : "11:30"
           },
@@ -15807,6 +16827,16 @@
             "description" : "Is attendance required?",
             "example" : true
           },
+          "outsideWork" : {
+            "type" : "boolean",
+            "description" : "Determines whether the activity takes place outside of the prison",
+            "example" : true
+          },
+          "paid" : {
+            "type" : "boolean",
+            "description" : "Determines whether the activity is a paid activity",
+            "example" : true
+          },
           "eventTier" : {
             "type" : [ "string", "null" ],
             "description" : "event tier",
@@ -15818,7 +16848,7 @@
             "example" : true
           }
         },
-        "required" : [ "activityId", "activitySummary", "attendanceId", "attendanceRequired", "categoryName", "endTime", "prisonCode", "prisonerNumber", "scheduledInstanceId", "sessionDate", "startTime", "status", "timeSlot" ]
+        "required" : [ "activityId", "activitySummary", "attendanceId", "attendanceRequired", "categoryName", "endTime", "outsideWork", "paid", "prisonCode", "prisonerNumber", "scheduledInstanceId", "sessionDate", "startTime", "status", "timeSlot" ]
       },
       "SuspendedPrisonerActivityAttendance" : {
         "type" : "object",
@@ -15826,10 +16856,12 @@
         "properties" : {
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "the activity start time"
           },
           "endTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "the activity end time"
           },
           "internalLocation" : {
@@ -15895,6 +16927,31 @@
         },
         "required" : [ "attendance", "prisonerNumber" ]
       },
+      "AttendanceSummary" : {
+        "type" : "object",
+        "description" : "Attendance counts for a prisoner over a date range",
+        "properties" : {
+          "acceptableAbsence" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Number of acceptable absences in the period",
+            "example" : 2
+          },
+          "unacceptableAbsence" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Number of unacceptable absences in the period",
+            "example" : 1
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Total number of attendances in the period which have a recorded outcome",
+            "example" : 10
+          }
+        },
+        "required" : [ "acceptableAbsence", "total", "unacceptableAbsence" ]
+      },
       "AppointmentAttendeeByStatus" : {
         "type" : "object",
         "description" : "attendee and appointment details for a given status, ie not records",
@@ -15922,10 +16979,12 @@
             "format" : "date"
           },
           "startTime" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "partial-time"
           },
           "endTime" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "partial-time"
           }
         },
         "required" : [ "appointmentAttendeeId", "appointmentId", "appointmentName", "bookingId", "endTime", "prisonerNumber", "startDate", "startTime" ]
@@ -15950,6 +17009,7 @@
             "description" : "\n    The appointment's name combining the optional custom name with the category description. If custom name has been\n    specified, the name format will be \"Custom name (Category description)\" \n    "
           },
           "internalLocation" : {
+            "description" : "The summary of the internal location this appointment will take place. Will be null if in cell = true",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentLocationSummary"
             }, {
@@ -15968,11 +17028,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The starting time of this appointment",
             "example" : "13:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of this appointment",
             "example" : "13:30"
           },
@@ -16049,6 +17111,7 @@
             "example" : "Meeting with the governor"
           },
           "internalLocation" : {
+            "description" : "\n    The summary of the internal location of the appointment series in the set. Will be null if in cell = true\n    ",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentLocationSummary"
             }, {
@@ -16123,6 +17186,7 @@
             "description" : "\n    The summary of the appointment series' category\n    "
           },
           "tier" : {
+            "description" : "The tier for this appointment, as defined by the Future Prison Regime team",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventTier"
             }, {
@@ -16130,6 +17194,7 @@
             } ]
           },
           "organiser" : {
+            "description" : "The organiser of this appointment",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/EventOrganiser"
             }, {
@@ -16142,6 +17207,7 @@
             "example" : "Meeting with the governor"
           },
           "internalLocation" : {
+            "description" : "\n    The summary of the internal location this appointment series will take place. Will be null if in cell = true\n    ",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentLocationSummary"
             }, {
@@ -16160,15 +17226,18 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The starting time of the appointment or appointments in the series",
             "example" : "09:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of the appointment or appointments in the series",
             "example" : "10:30"
           },
           "schedule" : {
+            "description" : "\n    Describes the schedule of the appointment series i.e. how the appointments in the series repeat. The frequency of\n    those appointments and how many appointments there are in total in the series.\n    If null, the appointment series has only one appointment. Note that the presence of this property does not mean\n    there is more than one appointment as a number of appointments value of one is valid.\n    ",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/AppointmentSeriesSchedule"
             }, {
@@ -16236,11 +17305,13 @@
           },
           "startTime" : {
             "type" : "string",
+            "format" : "partial-time",
             "description" : "The starting time of this appointment",
             "example" : "13:00"
           },
           "endTime" : {
             "type" : [ "string", "null" ],
+            "format" : "partial-time",
             "description" : "The end time of this appointment",
             "example" : "13:30"
           },
@@ -16261,6 +17332,56 @@
           }
         },
         "required" : [ "id", "isCancelled", "isDeleted", "isEdited", "sequenceNumber", "startDate", "startTime" ]
+      },
+      "ExclusionRevision" : {
+        "type" : "object",
+        "description" : "Represents a historical snapshot for an exclusion change.",
+        "properties" : {
+          "weekNumber" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The week number",
+            "example" : 1
+          },
+          "timeSlots" : {
+            "type" : "array",
+            "description" : "The time slots that were affected",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "AM", "PM", "ED" ]
+            }
+          },
+          "dayOfWeek" : {
+            "type" : "string",
+            "description" : "The day of the week",
+            "enum" : [ "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" ],
+            "example" : "MONDAY"
+          },
+          "revisionType" : {
+            "type" : "string",
+            "description" : "The type of revision",
+            "enum" : [ "ADDED", "REMOVED" ],
+            "example" : "ADDED"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The revision number",
+            "example" : 12345
+          },
+          "updatedBy" : {
+            "type" : "string",
+            "description" : "The username of the user that made the change",
+            "example" : "BLOGGSJ"
+          },
+          "updatedDateTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The local date and time",
+            "example" : "2026-06-25T10:15:30"
+          }
+        },
+        "required" : [ "dayOfWeek", "revision", "revisionType", "timeSlots", "updatedBy", "updatedDateTime", "weekNumber" ]
       }
     },
     "securitySchemes" : {
