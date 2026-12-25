@@ -7,7 +7,7 @@
       "name" : "HMPPS Digital Studio",
       "email" : "feedback@digital.justice.gov.uk"
     },
-    "version" : "2026-12-21.2532.52d7872"
+    "version" : "2026-12-23.2545.bc9500c"
   },
   "servers" : [ {
     "url" : "https://nomis-prisoner-api-dev.prison.service.justice.gov.uk",
@@ -414,9 +414,85 @@
         }
       }
     },
-    "/staff/username/{username}/unlock-user" : {
+    "/staff/{staffId}/email" : {
       "put" : {
         "tags" : [ "staff-resource" ],
+        "summary" : "Updates the staff email address",
+        "description" : "Replaces any existing email addresses for the staff member with the single email address supplied. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        "operationId" : "updateStaffEmailAddress",
+        "parameters" : [ {
+          "name" : "staffId",
+          "in" : "path",
+          "description" : "Staff id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Staff id",
+            "example" : 1234
+          },
+          "example" : 1234
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateStaffEmailAddressRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Staff email address updated"
+          },
+          "400" : {
+            "description" : "Invalid request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Staff does not exist",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/staff/username/{username}/unlock-user" : {
+      "put" : {
+        "tags" : [ "staff-user-account-resource" ],
         "summary" : "Unlock user account",
         "description" : "Unlocks the user account. Requires ROLE_MANAGE_NOMIS_USER_ACCOUNT",
         "operationId" : "unlockUser",
@@ -481,9 +557,76 @@
         }
       }
     },
+    "/staff/username/{username}/logon-date" : {
+      "put" : {
+        "tags" : [ "staff-user-account-resource" ],
+        "summary" : "Records the last logon date for a staff user account",
+        "description" : "Sets the last logon date of the staff user account to the current date and time. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        "operationId" : "updateLastLogonDate",
+        "parameters" : [ {
+          "name" : "username",
+          "in" : "path",
+          "description" : "Username",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Username",
+            "example" : "user1",
+            "maxLength" : 30,
+            "minLength" : 1
+          },
+          "example" : "user1"
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Last logon date updated"
+          },
+          "400" : {
+            "description" : "Invalid request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Staff user account does not exist",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/staff/username/{username}/lock-user" : {
       "put" : {
-        "tags" : [ "staff-resource" ],
+        "tags" : [ "staff-user-account-resource" ],
         "summary" : "Lock user account",
         "description" : "Locks the user account. Requires ROLE_MANAGE_NOMIS_USER_ACCOUNT",
         "operationId" : "lockUser",
@@ -517,6 +660,86 @@
           },
           "404" : {
             "description" : "Staff user does not exist",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/staff/username/{username}/active-caseload/{caseloadId}" : {
+      "put" : {
+        "tags" : [ "staff-user-account-resource" ],
+        "summary" : "Sets the active caseload for a staff user account",
+        "description" : "Sets the active (working) caseload of the staff user account. The caseload must already be one of the user's accessible caseloads. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        "operationId" : "updateActiveCaseload",
+        "parameters" : [ {
+          "name" : "username",
+          "in" : "path",
+          "description" : "Username",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Username",
+            "example" : "user1",
+            "maxLength" : 30,
+            "minLength" : 1
+          },
+          "example" : "user1"
+        }, {
+          "name" : "caseloadId",
+          "in" : "path",
+          "description" : "Caseload (prison) id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Caseload (prison) id",
+            "example" : "MDI",
+            "maxLength" : 6,
+            "minLength" : 3
+          },
+          "example" : "MDI"
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Active caseload updated"
+          },
+          "400" : {
+            "description" : "Invalid request or the user does not have access to the caseload",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Staff user account does not exist",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -19125,6 +19348,88 @@
         }
       }
     },
+    "/staff/{staffId}" : {
+      "get" : {
+        "tags" : [ "staff-resource" ],
+        "summary" : "Get staff details",
+        "description" : "Gets staff details. Requires role NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        "operationId" : "getStaffById",
+        "parameters" : [ {
+          "name" : "staffId",
+          "in" : "path",
+          "description" : "staff Id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "staff Id"
+          }
+        }, {
+          "name" : "dpsRolesOnly",
+          "in" : "query",
+          "description" : "Only return dps roles for the staff",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "description" : "Only return dps roles for the staff",
+            "example" : true
+          },
+          "example" : true
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StaffResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/staff/username/{username}" : {
       "get" : {
         "tags" : [ "staff-resource" ],
@@ -19175,6 +19480,71 @@
           },
           "404" : {
             "description" : "Not found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized to access this endpoint",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "staff-user-account-resource" ],
+        "summary" : "Delete staff user account",
+        "description" : "Deletes the staff user account (along with its caseloads and roles) and drops the database user. The staff record itself is retained. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        "operationId" : "deleteUser",
+        "parameters" : [ {
+          "name" : "username",
+          "in" : "path",
+          "description" : "Username",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "Username",
+            "example" : "user1",
+            "maxLength" : 30,
+            "minLength" : 1
+          },
+          "example" : "user1"
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Staff user account deleted"
+          },
+          "400" : {
+            "description" : "Invalid username for staff user",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Staff user account does not exist",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -19388,88 +19758,6 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/StaffIdsPage"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Unauthorized to access this endpoint",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Missing required role. Requires the ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW role",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/staff/id/{staffId}" : {
-      "get" : {
-        "tags" : [ "staff-resource" ],
-        "summary" : "Get staff details",
-        "description" : "Gets staff details. Requires role NOMIS_PRISONER_API__SYNCHRONISATION__RW",
-        "operationId" : "getStaffById",
-        "parameters" : [ {
-          "name" : "staffId",
-          "in" : "path",
-          "description" : "staff Id",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "staff Id"
-          }
-        }, {
-          "name" : "dpsRolesOnly",
-          "in" : "query",
-          "description" : "Only return dps roles for the staff",
-          "required" : false,
-          "schema" : {
-            "type" : "boolean",
-            "description" : "Only return dps roles for the staff",
-            "example" : true
-          },
-          "example" : true
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/StaffResponse"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Invalid request",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "Not found",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -32299,6 +32587,19 @@
           }
         },
         "required" : [ "effectiveDate", "endTime", "startTime" ]
+      },
+      "UpdateStaffEmailAddressRequest" : {
+        "type" : "object",
+        "description" : "A request to replace the email address for a staff member",
+        "properties" : {
+          "emailAddress" : {
+            "type" : "string",
+            "description" : "The email address to hold against the staff member, replacing any existing ones",
+            "example" : "john.smith@internet.co.uk",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "emailAddress" ]
       },
       "UpdateSentenceAdjustmentRequest" : {
         "type" : "object",
