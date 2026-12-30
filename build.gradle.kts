@@ -1,8 +1,8 @@
 import uk.gov.justice.digital.hmpps.domainbuild.domain
 
 plugins {
-  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.5"
-  kotlin("plugin.spring") version "2.4.21"
+  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.7"
+  kotlin("plugin.spring") version "2.5.0"
   id("org.openapi.generator") version "7.28.0"
   id("uk.gov.justice.digital.hmpps.domain-build")
 }
@@ -16,7 +16,7 @@ configurations {
 
 dependencies {
   implementation("uk.gov.justice.service.hmpps:hmpps-kotlin-spring-boot-starter:3.1.0")
-  implementation("uk.gov.justice.service.hmpps:hmpps-sqs-spring-boot-starter:7.7.0-beta")
+  implementation("uk.gov.justice.service.hmpps:hmpps-sqs-spring-boot-starter:7.7.0")
   implementation("org.springframework.boot:spring-boot-starter-data-r2dbc")
   implementation("org.springframework.boot:spring-boot-starter-flyway")
   implementation("org.springframework.boot:spring-boot-starter-security")
@@ -29,9 +29,9 @@ dependencies {
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-jdk8")
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-jdk9")
 
-  implementation("io.opentelemetry:opentelemetry-extension-kotlin:1.65.0")
+  implementation("io.opentelemetry:opentelemetry-extension-kotlin:1.68.0")
 
-  runtimeOnly("org.postgresql:r2dbc-postgresql:1.1.3.RELEASE")
+  runtimeOnly("org.postgresql:r2dbc-postgresql:1.1.4.RELEASE")
   // Pin scram for CVE-2026-53712 whilst waiting for postgresql to upgrade
   constraints {
     implementation("com.ongres.scram:scram-client:3.3")
@@ -45,10 +45,10 @@ dependencies {
   testImplementation("org.springframework.boot:spring-boot-starter-data-r2dbc-test")
   testImplementation("org.springframework.boot:spring-boot-starter-webflux-test")
 
-  testImplementation("org.wiremock:wiremock-standalone:3.13.2")
+  testImplementation("org.wiremock:wiremock-standalone:3.13.3")
   testImplementation("org.testcontainers:localstack:1.21.4")
   testImplementation("com.amazonaws:aws-java-sdk-core:1.12.797")
-  testImplementation("org.awaitility:awaitility-kotlin:4.4.0")
+  testImplementation("org.awaitility:awaitility-kotlin:4.4.1")
   testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
   testImplementation("io.mockk:mockk:1.14.13")
   testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")

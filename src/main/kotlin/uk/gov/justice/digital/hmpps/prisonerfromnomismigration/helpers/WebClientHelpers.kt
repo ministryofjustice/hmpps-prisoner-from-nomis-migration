@@ -6,6 +6,7 @@ import kotlinx.coroutines.reactor.awaitSingleOrNull
 import org.openapitools.client.infrastructure.ApiClient
 import org.openapitools.client.infrastructure.RequestConfig
 import org.springframework.core.ParameterizedTypeReference
+import org.springframework.core.ResolvableType
 import org.springframework.web.reactive.function.client.WebClient
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import org.springframework.web.reactive.function.client.bodyToMono
@@ -59,14 +60,14 @@ suspend inline fun WebClient.ResponseSpec.awaitBodilessEntityAsTrueNotFoundAsFal
 suspend inline fun <reified T : Any> WebClient.ResponseSpec.awaitSuccessOrDuplicate(): SuccessOrDuplicate<T> = this.bodyToMono<Unit>()
   .map { SuccessOrDuplicate<T>() }
   .onErrorResume(WebClientResponseException.Conflict::class.java) {
-    Mono.just(SuccessOrDuplicate(it.getResponseBodyAs(object : ParameterizedTypeReference<DuplicateError<T>>() {})))
+    Mono.just(SuccessOrDuplicate(it.getResponseBodyAs(duplicateErrorTypeOf<T>())))
   }
   .awaitFirstOrDefault(SuccessOrDuplicate())
 
 suspend inline fun <reified R : Any, reified E : Any> WebClient.ResponseSpec.awaitSuccessWithResponseOrDuplicate(): SuccessWithResponseOrDuplicate<R, E> = this.bodyToMono<R>()
   .map { SuccessWithResponseOrDuplicate<R, E>(successResponse = it) }
   .onErrorResume(WebClientResponseException.Conflict::class.java) {
-    Mono.just(SuccessWithResponseOrDuplicate(errorResponse = it.getResponseBodyAs(object : ParameterizedTypeReference<DuplicateError<E>>() {})))
+    Mono.just(SuccessWithResponseOrDuplicate(errorResponse = it.getResponseBodyAs(duplicateErrorTypeOf<E>())))
   }
   .awaitSingle()
 
@@ -114,3 +115,5 @@ data class SuccessOrBadRequest<T>(
 open class ParentEntityNotFoundRetry(message: String) : RuntimeException(message)
 
 class MissingChildEntityRetry(message: String) : RuntimeException(message)
+
+inline fun <reified T : Any> duplicateErrorTypeOf(): ParameterizedTypeReference<DuplicateError<T>> = ParameterizedTypeReference.forType(ResolvableType.forClassWithGenerics(DuplicateError::class.java, T::class.java).type)
