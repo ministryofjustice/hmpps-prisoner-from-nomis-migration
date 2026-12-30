@@ -63,6 +63,7 @@ private val generatorConfigOptions = mapOf(
   "serializationLibrary" to "jackson",
   "enumPropertyNaming" to "original",
   "useSpringBoot3" to "true",
+  "additionalModelTypeAnnotations" to "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)",
 )
 
 internal fun Project.registerModelTasks(projectModels: ProjectModels) {

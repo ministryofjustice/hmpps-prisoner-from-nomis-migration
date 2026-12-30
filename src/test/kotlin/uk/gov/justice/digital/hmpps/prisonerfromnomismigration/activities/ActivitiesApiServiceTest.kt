@@ -327,9 +327,7 @@ internal class ActivitiesApiServiceTest {
                     "friday": false,
                     "saturday": false,
                     "sunday": false,
-                    "daysOfWeek": ["MONDAY"],
-                    "customStartTime": null,
-                    "customEndTime": null
+                    "daysOfWeek": ["MONDAY"]
                   }
   ]
                 }
