@@ -81,7 +81,7 @@ class StaffSynchronisationMultiIntTest(
       @Test
       fun `will not buffer the staff id or synchronise the staff member`() {
         assertThat(runBlocking { staffIdBufferRepository.existsById(nomisStaffId) }).isFalse
-        nomisApiMock.verify(0, getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+        nomisApiMock.verify(0, getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
         dpsApiMock.verify(0, putRequestedFor(urlPathEqualTo("/sync/user/$nomisStaffId")))
       }
     }
@@ -104,7 +104,7 @@ class StaffSynchronisationMultiIntTest(
           await atLeast Duration.ofSeconds(1) untilAsserted {
             dpsApiMock.verify(1, putRequestedFor(urlPathEqualTo("/sync/user/$nomisStaffId")))
           }
-          nomisApiMock.verify(1, getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+          nomisApiMock.verify(1, getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           verifyStaffIdRemovedFromBuffer()
         }
 

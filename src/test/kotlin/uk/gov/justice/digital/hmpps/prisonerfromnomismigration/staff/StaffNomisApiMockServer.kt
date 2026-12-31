@@ -34,7 +34,7 @@ class StaffNomisApiMockServer(private val jsonMapper: JsonMapper) {
   ) {
     staff?.apply {
       nomisApi.stubFor(
-        get(urlPathEqualTo("/staff/id/$nomisStaffId"))
+        get(urlPathEqualTo("/staff/$nomisStaffId"))
           .withQueryParam("dpsRolesOnly", equalTo(dpsRolesOnly.toString()))
           .willReturn(
             aResponse()
@@ -46,7 +46,7 @@ class StaffNomisApiMockServer(private val jsonMapper: JsonMapper) {
     }
       ?: run {
         nomisApi.stubFor(
-          get(urlEqualTo("/staff/id/$nomisStaffId")).willReturn(
+          get(urlEqualTo("/staff/$nomisStaffId")).willReturn(
             aResponse()
               .withHeader("Content-Type", "application/json")
               .withStatus(HttpStatus.NOT_FOUND.value()),

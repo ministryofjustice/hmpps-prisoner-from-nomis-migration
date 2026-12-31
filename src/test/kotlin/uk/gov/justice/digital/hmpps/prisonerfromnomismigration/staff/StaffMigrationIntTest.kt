@@ -137,7 +137,7 @@ class StaffMigrationIntTest(
 
       @Test
       fun `will get details for staff`() {
-        nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/1234")))
+        nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/1234")))
       }
 
       @Test
@@ -377,7 +377,7 @@ class StaffMigrationIntTest(
 
       @Test
       fun `will get details only once`() {
-        nomisApiMock.verify(1, getRequestedFor(urlPathEqualTo("/staff/id/1234")))
+        nomisApiMock.verify(1, getRequestedFor(urlPathEqualTo("/staff/1234")))
       }
 
       @Test
@@ -460,7 +460,7 @@ class StaffMigrationIntTest(
 
       @Test
       fun `will get details for staff only once`() {
-        nomisApiMock.verify(1, getRequestedFor(urlPathEqualTo("/staff/id/1234")))
+        nomisApiMock.verify(1, getRequestedFor(urlPathEqualTo("/staff/1234")))
       }
 
       @Test

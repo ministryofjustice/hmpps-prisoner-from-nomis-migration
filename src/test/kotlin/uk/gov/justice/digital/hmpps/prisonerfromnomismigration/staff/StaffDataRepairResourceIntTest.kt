@@ -71,7 +71,7 @@ class StaffDataRepairResourceIntTest(
 
       @Test
       fun `will retrieve staff details for the staff`() {
-        nomisApiMockServer.verify(getRequestedFor(urlPathEqualTo("/staff/id/$staffId")))
+        nomisApiMockServer.verify(getRequestedFor(urlPathEqualTo("/staff/$staffId")))
       }
 
       @Test
@@ -119,7 +119,7 @@ class StaffDataRepairResourceIntTest(
 
       @Test
       fun `will try to retrieve staff details from Nomis`() {
-        nomisApiMockServer.verify(getRequestedFor(urlPathEqualTo("/staff/id/$staffId")))
+        nomisApiMockServer.verify(getRequestedFor(urlPathEqualTo("/staff/$staffId")))
       }
 
       @Test
