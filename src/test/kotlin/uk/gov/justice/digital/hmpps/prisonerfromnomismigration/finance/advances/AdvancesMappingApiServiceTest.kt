@@ -275,8 +275,7 @@ class AdvancesMappingApiServiceTest {
                   "nomisAdvanceId": 12345,
                   "dpsId": "de2bc56c-ea73-4f3c-8a37-5a46fdb2d79a",
                   "mappingType": "MIGRATED",
-                  "label": "2020-01-01T10:00",
-                  "whenCreated": null
+                  "label": "2020-01-01T10:00"
                 }
               """.trimIndent(),
             ),
@@ -410,8 +409,7 @@ class AdvancesMappingApiServiceTest {
                   "nomisAdvanceId": 12345,
                   "dpsId": "de2bc56c-ea73-4f3c-8a37-5a46fdb2d79a",
                   "mappingType": "MIGRATED",
-                  "label": "2020-01-01T10:00",
-                  "whenCreated": null
+                  "label": "2020-01-01T10:00"
                 }
               """.trimIndent(),
             ),

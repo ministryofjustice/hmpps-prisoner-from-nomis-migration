@@ -5,6 +5,8 @@ import com.github.tomakehurst.wiremock.client.WireMock.equalToJson
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.jsonResponse
+import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
+import com.github.tomakehurst.wiremock.client.WireMock.not
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
@@ -122,7 +124,8 @@ class BedAssignmentSyncIntTest(
 
         bedAssignmentApi.verify(
           postRequestedFor(urlEqualTo(createPath()))
-            .withRequestBody(equalToJson("""{"livingUnitId":987654,"locationId":null}""", true, true)),
+            .withRequestBody(equalToJson("""{"livingUnitId":987654}""", true, true))
+            .withRequestBody(not(matchingJsonPath("$.locationId"))),
         )
       }
     }
