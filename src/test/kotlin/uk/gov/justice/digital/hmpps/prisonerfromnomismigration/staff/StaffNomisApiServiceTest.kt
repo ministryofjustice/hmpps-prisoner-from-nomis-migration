@@ -47,7 +47,7 @@ class StaffNomisApiServiceTest {
       apiService.getStaffDetailsById(staffId = 10000)
 
       mockServer.verify(
-        getRequestedFor(urlPathEqualTo("/staff/id/10000")),
+        getRequestedFor(urlPathEqualTo("/staff/10000")),
       )
     }
 

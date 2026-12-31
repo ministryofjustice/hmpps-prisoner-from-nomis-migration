@@ -81,7 +81,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -152,7 +152,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -303,7 +303,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -378,7 +378,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -453,7 +453,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -527,7 +527,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -601,7 +601,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -683,7 +683,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -758,7 +758,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -907,7 +907,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -986,7 +986,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -1076,7 +1076,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -1159,7 +1159,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -1245,7 +1245,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -1320,7 +1320,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -1403,7 +1403,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -1478,7 +1478,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test
@@ -1553,7 +1553,7 @@ class StaffSynchronisationIntTest(
 
           @Test
           fun `will retrieve the staff details from NOMIS`() {
-            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/id/$nomisStaffId")))
+            nomisApiMock.verify(getRequestedFor(urlPathEqualTo("/staff/$nomisStaffId")))
           }
 
           @Test

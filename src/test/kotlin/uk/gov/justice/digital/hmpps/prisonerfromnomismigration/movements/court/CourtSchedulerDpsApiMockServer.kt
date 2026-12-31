@@ -14,9 +14,9 @@ import org.junit.jupiter.api.extension.ExtensionContext
 import org.springframework.stereotype.Component
 import org.springframework.test.context.junit.jupiter.SpringExtension.getApplicationContext
 import tools.jackson.databind.json.JsonMapper
-import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.courtscheduler.model.CourtEvent
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.courtscheduler.model.CourtEventMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.courtscheduler.model.CourtEventMovement
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.courtscheduler.model.CourtEventRequest
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.courtscheduler.model.CourtMovementMapping
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.courtscheduler.model.ReferenceId
 import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.courtscheduler.model.ResyncResponse
@@ -78,7 +78,7 @@ class CourtSchedulerDpsApiMockServer : WireMockServer(WIREMOCK_PORT) {
         username = "USER",
         activeCaseloadId = "MDI",
       ),
-      courtEvent = CourtEvent(
+      courtEvent = CourtEventRequest(
         dpsId = id ?: UUID.randomUUID(),
         agyLocId = "LEEDMC",
         eventId = 1L,
