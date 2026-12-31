@@ -124,6 +124,10 @@ class CorePersonSynchronisationAddressContactService(
     val telemetry =
       telemetryOf("nomisOffenderId" to event.offenderId, "cprContactId" to event.offenderId, "nomisInternetAddressId" to event.internetAddressId)
 
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("coreperson-email-synchronisation-deleted-skipped", telemetry)
+      return
+    }
     corePersonAddressContactMappingService.getByNomisEmailIdOrNull(nomisInternetAddressId = event.internetAddressId)?.let {
       track("coreperson-email-synchronisation-deleted", telemetry) {
         telemetry["cprContactEmailId"] = it.cprId
@@ -247,6 +251,11 @@ class CorePersonSynchronisationAddressContactService(
       "nomisOffenderId" to event.offenderId,
       "nomisAddressId" to event.addressId,
     )
+
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("coreperson-address-synchronisation-deleted-skipped", telemetry)
+      return
+    }
     corePersonAddressContactMappingService.getByNomisAddressIdOrNull(event.addressId)?.also { mapping ->
       track("coreperson-address-synchronisation-deleted", telemetry) {
         telemetry["cprAddressId"] = mapping.cprId
@@ -384,6 +393,10 @@ class CorePersonSynchronisationAddressContactService(
   suspend fun offenderPhoneDeleted(event: OffenderPhoneEvent) {
     val telemetry = phoneTelemetry(event)
 
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("coreperson-phone-synchronisation-deleted-skipped", telemetry)
+      return
+    }
     corePersonAddressContactMappingService.getByNomisPhoneIdOrNull(event.phoneId)?.also { mapping ->
       track("coreperson-phone-synchronisation-deleted", telemetry) {
         telemetry["cprPhoneId"] = mapping.cprId
@@ -522,6 +535,10 @@ class CorePersonSynchronisationAddressContactService(
   suspend fun offenderAddressUsageDeleted(event: OffenderAddressUsageEvent) {
     val telemetry = event.toAddressUsageTelemetry()
 
+    if (event.originatesInDps) {
+      telemetryClient.trackEvent("coreperson-address-usage-synchronisation-deleted-skipped", telemetry)
+      return
+    }
     corePersonAddressContactMappingService.getByNomisAddressUsageIdOrNull(event.addressId, event.addressUsage)?.also { mapping ->
       track("coreperson-address-usage-synchronisation-deleted", telemetry) {
         telemetry["cprAddressUsageId"] = mapping.cprId

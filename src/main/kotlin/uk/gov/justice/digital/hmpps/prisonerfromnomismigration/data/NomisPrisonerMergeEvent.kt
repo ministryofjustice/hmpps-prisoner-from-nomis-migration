@@ -1,5 +1,6 @@
 package uk.gov.justice.digital.hmpps.prisonerfromnomismigration.data
 
+import uk.gov.justice.digital.hmpps.prisonerfromnomismigration.helpers.EventAudited
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -53,4 +54,5 @@ data class NomisBookingUpsertEvent(
   val bookingId: Long,
   val offenderIdDisplay: String,
   val bookingSequence: Long,
-)
+  override val auditModuleName: String? = null,
+) : EventAudited

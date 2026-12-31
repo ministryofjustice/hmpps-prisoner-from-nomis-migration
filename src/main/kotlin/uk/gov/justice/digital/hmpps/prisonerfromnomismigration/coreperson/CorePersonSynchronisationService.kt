@@ -70,7 +70,7 @@ class CorePersonSynchronisationService(
       "bookingId" to bookingUpsertEvent.bookingId,
       "bookingSequence" to bookingUpsertEvent.bookingSequence,
     )
-    if (bookingUpsertEvent.bookingSequence != 1L) {
+    if (bookingUpsertEvent.originatesInDps || bookingUpsertEvent.bookingSequence != 1L) {
       telemetryClient.trackEvent("coreperson-booking-upsert-synchronisation-skipped", telemetry)
       return
     }
